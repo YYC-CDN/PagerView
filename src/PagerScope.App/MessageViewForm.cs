@@ -9,7 +9,7 @@ public sealed class MessageViewForm : Form
 {
     private static readonly Regex UrlPattern = new(@"(https?://|www\.)[^\s<>""|]+", RegexOptions.IgnoreCase);
 
-    public MessageViewForm(PagerMessage m, string? label, Theme theme)
+    public MessageViewForm(PagerMessage m, string? label, Theme theme, IReadOnlyList<string>? others = null)
     {
         Text = "Page from " + m.CapcodeText;
         Icon = Branding.AppIcon;
@@ -23,7 +23,11 @@ public sealed class MessageViewForm : Form
 
         string header = $"{m.Time:yyyy-MM-dd HH:mm:ss}    {(m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000") + " MHz    " : "")}Capcode {m.CapcodeText}"
             + (string.IsNullOrWhiteSpace(label) ? "" : "    " + label);
-        var top = new Label { Text = header, Dock = DockStyle.Top, Height = 26, Padding = new Padding(8, 6, 8, 0), ForeColor = theme.DimText, UseMnemonic = false };
+        if (others != null && others.Count > 0)
+        {
+            header += $"\nAlso sent to {others.Count} more: " + string.Join(", ", others);
+        }
+        var top = new Label { Text = header, Dock = DockStyle.Top, Height = others != null && others.Count > 0 ? 46 : 26, Padding = new Padding(8, 6, 8, 0), ForeColor = theme.DimText, UseMnemonic = false };
 
         string body = m.Text.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim('\n');
         var box = new RichTextBox

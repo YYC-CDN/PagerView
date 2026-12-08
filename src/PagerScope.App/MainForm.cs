@@ -41,6 +41,7 @@ public sealed partial class MainForm : Form
     private readonly Label _syncLabel = new() { AutoSize = true, Text = "Stopped", Padding = new Padding(6, 4, 6, 4), Margin = new Padding(6, 4, 3, 3), Tag = "pane-title" };
     private readonly CheckBox _hideTone = new() { Text = "Hide tone-only pages" };
     private readonly CheckBox _hideNumeric = new() { Text = "Hide numeric pages" };
+    private readonly CheckBox _groupSame = new() { Text = "Group the same page sent to many pagers (2 min)" };
     private readonly CheckBox _hideUnreadable = new() { Text = "Hide unreadable pages (encrypted or data)" };
     private readonly CheckBox _hideErrors = new() { Text = "Hide damaged pages" };
     private readonly CheckBox _hideTests = new() { Text = "Hide test and keep-alive pages" };
@@ -74,6 +75,11 @@ public sealed partial class MainForm : Form
     {
         // A matched rule puts the page in the favorites pane, except PDW "monitor only" rules (upper list, with label).
         public bool InFavPane => Favorite != null && !Favorite.MonitorOnly;
+
+        // Other capcodes that got this same page within a couple of minutes (shown as "+N" on one row).
+        public List<string> Others { get; } = new();
+
+        public string CapcodeCell => Others.Count == 0 ? Message.CapcodeText : $"{Message.CapcodeText} +{Others.Count}";
     }
 
     private const string PdwFiltersPath = @"C:\pdw3.12-full\filters.ini";
@@ -238,7 +244,8 @@ public sealed partial class MainForm : Form
         if (SelectedMessage(grid) is PagerMessage m)
         {
             string? label = grid.SelectedRows[0].Cells[ColLabel].Value as string;
-            using var view = new MessageViewForm(m, label, _theme);
+            Entry? entry = _all.FirstOrDefault(x => ReferenceEquals(x.Message, m));
+            using var view = new MessageViewForm(m, label, _theme, entry?.Others);
             view.ShowDialog(this);
         }
     }
@@ -312,6 +319,7 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(MenuToggle(_hideTests));
         view.DropDownItems.Add(MenuToggle(_showHidden));
         view.DropDownItems.Add(MenuToggle(_hideNumeric));
+        view.DropDownItems.Add(MenuToggle(_groupSame));
         view.DropDownItems.Add(MenuToggle(_hideTone));
         view.DropDownItems.Add(MenuToggle(_dropDuplicates));
         view.DropDownItems.Add(new ToolStripSeparator());
@@ -672,6 +680,7 @@ public sealed partial class MainForm : Form
     {
         _hideTone.Checked = _settings.HideTone;
         _hideNumeric.Checked = _settings.HideNumeric;
+        _groupSame.Checked = _settings.GroupSamePage;
         _hideUnreadable.Checked = _settings.HideUnreadable;
         _hideErrors.Checked = _settings.HideErrors;
         _hideTests.Checked = _settings.HideTests;
@@ -697,6 +706,7 @@ public sealed partial class MainForm : Form
         }
         _settings.HideTone = _hideTone.Checked;
         _settings.HideNumeric = _hideNumeric.Checked;
+        _settings.GroupSamePage = _groupSame.Checked;
         _settings.HideUnreadable = _hideUnreadable.Checked;
         _settings.HideErrors = _hideErrors.Checked;
         _settings.HideTests = _hideTests.Checked;
@@ -1059,6 +1069,17 @@ public sealed partial class MainForm : Form
                 continue;
             }
             var entry = new Entry(m, hidden == null ? result.FavoriteRule : null, hidden);
+            if (hidden == null && _groupSame.Checked && FindSamePage(entry) is Entry group)
+            {
+                // The same page to another pager: one row with "+N" instead of a new row (like PDW's message-only duplicate check).
+                group.Others.Add(m.CapcodeText);
+                UpdateCapcodeCell(group);
+                if (_logToFile.Checked)
+                {
+                    _log.Write(m, result.Label);
+                }
+                continue;
+            }
             _all.Add(entry);
             if (_logToFile.Checked && hidden == null)
             {
@@ -1156,6 +1177,46 @@ public sealed partial class MainForm : Form
         }
     }
 
+    private static readonly TimeSpan SamePageWindow = TimeSpan.FromMinutes(2);
+
+    private Entry? FindSamePage(Entry e)
+    {
+        PagerMessage m = e.Message;
+        string text = m.Text.Trim();
+        if (text.Length < 6 || m.Type == PageType.Tone)
+        {
+            return null;
+        }
+        for (int i = _all.Count - 1, n = 0; i >= 0 && n < 300; i--, n++)
+        {
+            Entry g = _all[i];
+            if (m.Time - g.Message.Time > SamePageWindow)
+            {
+                break;
+            }
+            if (g.Hidden == null && g.InFavPane == e.InFavPane && g.Message.Capcode != m.Capcode
+                && !g.Others.Contains(m.CapcodeText) && string.Equals(g.Message.Text.Trim(), text, StringComparison.Ordinal))
+            {
+                return g;
+            }
+        }
+        return null;
+    }
+
+    private void UpdateCapcodeCell(Entry g)
+    {
+        DataGridView grid = g.InFavPane ? _favGrid : _grid;
+        foreach (DataGridViewRow row in grid.Rows)
+        {
+            if (ReferenceEquals(row.Tag, g.Message))
+            {
+                row.Cells[ColCapcode].Value = g.CapcodeCell;
+                row.Cells[ColCapcode].ToolTipText = string.Join("\n", new[] { g.Message.CapcodeText }.Concat(g.Others));
+                break;
+            }
+        }
+    }
+
     private bool IsRepeat(PagerMessage m)
     {
         var key = (m.Capcode, m.Text);
@@ -1215,7 +1276,7 @@ public sealed partial class MainForm : Form
         {
             text = $"[hidden: {e.Hidden}]  {text}";
         }
-        object[] cells = { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000") : "", m.CapcodeText, TypeName(m.Type), e.Favorite?.Label ?? "", text };
+        object[] cells = { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000") : "", e.CapcodeCell, TypeName(m.Type), e.Favorite?.Label ?? "", text };
         int i;
         if (_newestFirst.Checked)
         {

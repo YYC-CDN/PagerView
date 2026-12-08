@@ -77,6 +77,8 @@ public sealed class FilterEditorForm : Form
         var save = new Button { Text = "Save", Width = 90, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", Width = 90, DialogResult = DialogResult.Cancel };
         var delete = new Button { Text = "Delete selected", AutoSize = true };
+        var dedupe = new Button { Text = "Remove duplicates", AutoSize = true };
+        dedupe.Click += (_, _) => RemoveDuplicates();
         var up = new Button { Text = "Move up", AutoSize = true };
         var down = new Button { Text = "Move down", AutoSize = true };
         up.Click += (_, _) => MoveSelected(-1);
@@ -84,6 +86,7 @@ public sealed class FilterEditorForm : Form
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(save);
         buttons.Controls.Add(delete);
+        buttons.Controls.Add(dedupe);
         buttons.Controls.Add(down);
         buttons.Controls.Add(up);
         delete.Click += (_, _) =>
@@ -97,6 +100,7 @@ public sealed class FilterEditorForm : Form
             }
         };
         save.Click += (_, _) => Apply();
+        Shown += (_, _) => MarkDuplicates();
         AcceptButton = save;
         CancelButton = cancel;
 
@@ -119,6 +123,71 @@ public sealed class FilterEditorForm : Form
             r.LastHit?.ToString("yyyy-MM-dd HH:mm:ss") ?? "");
         _grid.Rows[i].Tag = r;
         return i;
+    }
+
+    // Two rules are duplicates when they would match exactly the same pages. With "first match wins"
+    // a later copy can never fire, so it is only clutter (the first one, and its place in the list, is kept).
+    private string RowKey(DataGridViewRow row)
+    {
+        string action = row.Cells[0].Value as string ?? "";
+        string kind = row.Cells[1].Value as string ?? "";
+        string capcode = (row.Cells[2].Value as string ?? "").Trim();
+        string text = System.Text.RegularExpressions.Regex.Replace((row.Cells[3].Value as string ?? "").Trim(), @"\s+", " ").ToUpperInvariant();
+        bool exact = row.Cells[ColExact].Value is bool b && b;
+        return $"{kind}|{capcode}|{text}|{exact}";
+    }
+
+    private List<DataGridViewRow> FindDuplicates()
+    {
+        var seen = new HashSet<string>();
+        var dups = new List<DataGridViewRow>();
+        foreach (DataGridViewRow row in _grid.Rows)
+        {
+            if (row.IsNewRow)
+            {
+                continue;
+            }
+            string key = RowKey(row);
+            if (key == "||||False" || key.EndsWith("|||False"))
+            {
+                continue;
+            }
+            if (!seen.Add(key))
+            {
+                dups.Add(row);
+            }
+        }
+        return dups;
+    }
+
+    private void MarkDuplicates()
+    {
+        _grid.EndEdit();
+        List<DataGridViewRow> dups = FindDuplicates();
+        foreach (DataGridViewRow row in _grid.Rows)
+        {
+            row.DefaultCellStyle.BackColor = Color.Empty;
+            row.DefaultCellStyle.ForeColor = Color.Empty;
+        }
+        foreach (DataGridViewRow row in dups)
+        {
+            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 235, 160);
+            row.DefaultCellStyle.ForeColor = Color.Black;
+        }
+        Text = dups.Count == 0 ? "Favorites and ignore rules"
+            : $"Favorites and ignore rules - {dups.Count} duplicate rule(s) marked yellow (they can never fire)";
+    }
+
+    private void RemoveDuplicates()
+    {
+        _grid.EndEdit();
+        List<DataGridViewRow> dups = FindDuplicates();
+        foreach (DataGridViewRow row in dups)
+        {
+            _grid.Rows.Remove(row);
+        }
+        MarkDuplicates();
+        MessageBox.Show(this, dups.Count == 0 ? "No duplicate rules found." : $"Removed {dups.Count} duplicate rule(s). The first copy of each was kept. Press Save to keep this.", Text);
     }
 
     private void MoveSelected(int step)

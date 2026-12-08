@@ -8,6 +8,7 @@ public sealed class AppSettings
     public int SampleRate { get; set; } = 48000;
     public bool HideTone { get; set; }
     public bool HideNumeric { get; set; } = true;
+    public bool GroupSamePage { get; set; } = true;
     public bool HideUnreadable { get; set; } = true;
     public bool HideErrors { get; set; }
     public bool HideTests { get; set; } = true;
