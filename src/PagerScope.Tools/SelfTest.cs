@@ -1,0 +1,260 @@
+using PagerScope.Core;
+
+namespace PagerScope.Tools;
+
+public static class SelfTest
+{
+    public static int Run()
+    {
+        if (Environment.GetEnvironmentVariable("PAGERSCOPE_SNRS") != null)
+        {
+            return IqChecks();
+        }
+        string[] kinds = { "flex1600-2", "flex1600-4", "flex3200-2", "flex3200-4" };
+        int[] rates = { 22050, 44100, 48000 };
+        double[] noises = { 0, 0.08, 0.15 };
+        double[] highPasses = { 0, 150, 300 };
+        int failures = 0;
+        foreach (string kind in kinds)
+        {
+            foreach (int rate in rates)
+            {
+                foreach (double noise in noises)
+                foreach (double hp in highPasses)
+                {
+                    foreach (bool invert in new[] { false, true })
+                    {
+                        var mod = new Modulator(rate, seed: rate + (int)(noise * 1000))
+                        {
+                            Noise = noise,
+                            Invert = invert,
+                            DcOffset = 0.07,
+                            ClockPpm = 150,
+                            HighPassHz = hp
+                        };
+                        Signals.Generate(kind, mod);
+                        var hub = new DecoderHub(rate);
+                        var got = new List<PagerMessage>();
+                        hub.MessageDecoded += got.Add;
+                        hub.Process(mod.Samples);
+                        hub.Flush();
+                        var expected = Expected(kind);
+                        var missing = expected.Where(e => !got.Any(g => Matches(e, g))).ToList();
+                        var extra = got.Where(g => !expected.Any(e => Matches(e, g))).ToList();
+                        // Every page must arrive intact; any other output must be flagged as damaged.
+                        bool pass = missing.Count == 0 && extra.All(g => g.HasErrors);
+                        if (!pass)
+                        {
+                            failures++;
+                        }
+                        Console.WriteLine($"{(pass ? "PASS" : "FAIL")} {kind,-11} {rate,6} Hz noise {noise:F2} hp {hp,3} {(invert ? "inv" : "   ")}  got {got.Count,2}, missing {missing.Count}, extra {extra.Count}, corrected bits {got.Sum(g => g.CorrectedBits)}");
+                        foreach (var m in missing)
+                        {
+                            Console.WriteLine($"     missing {m.Capcode} {m.Type} '{m.Text}'");
+                        }
+                        foreach (var g in extra)
+                        {
+                            Console.WriteLine($"     extra   {g.Capcode} {g.Type} '{g.Text}' {g.Detail}{(g.HasErrors ? " ERR" : "")}");
+                        }
+                    }
+                }
+            }
+        }
+        failures += IqChecks();
+        failures += FilterChecks();
+        Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
+        return failures == 0 ? 0 : 1;
+    }
+
+    // FLEX sent as FM over the air and received as 8-bit IQ (as from an RTL-SDR), through RadioEngine.
+    private static int IqChecks()
+    {
+        int failures = 0;
+        const double IqRate = 2_400_000;
+        const double Offset = 312_500;
+        foreach (string kind in new[] { "flex1600-2", "flex1600-4", "flex3200-2", "flex3200-4" })
+        foreach ((double snrDb, bool neighbour) in Environment.GetEnvironmentVariable("PAGERSCOPE_SNRS") is string snrs
+            ? snrs.Split(',').Select(v => (double.Parse(v), false)).ToArray()
+            : new[] { (30.0, false), (14.0, false), (25.0, true) })
+        {
+            var mod = new Modulator(48000, seed: 7) { ClockPpm = 40 };
+            Signals.Generate(kind, mod);
+            float[] audio = mod.Samples;
+            float peak = audio.Max(Math.Abs);
+            var rng = new Random(11);
+            double noiseAmp = Math.Pow(10, -snrDb / 20) * Math.Sqrt(IqRate / 20_000) * 0.25;
+            int n = (int)(audio.Length * IqRate / 48000);
+            var bytes = new byte[n * 2];
+            double phase = 0, phase2 = 0;
+            for (int k = 0; k < n; k++)
+            {
+                double t = k * 48000.0 / IqRate;
+                int i0 = Math.Min(audio.Length - 1, (int)t);
+                double dev = audio[i0] / peak * 4800;
+                phase += 2 * Math.PI * (Offset + dev) / IqRate;
+                double re = 0.25 * Math.Cos(phase), im = 0.25 * Math.Sin(phase);
+                if (neighbour)
+                {
+                    // A strong carrier with its own FSK one channel (25 kHz) up.
+                    phase2 += 2 * Math.PI * (Offset + 25_000 + ((k / 1500) % 2 == 0 ? 4800 : -4800)) / IqRate;
+                    re += 0.5 * Math.Cos(phase2);
+                    im += 0.5 * Math.Sin(phase2);
+                }
+                re += noiseAmp * Gauss(rng);
+                im += noiseAmp * Gauss(rng);
+                bytes[2 * k] = (byte)Math.Clamp(Math.Round(re * 127 + 127.4), 0, 255);
+                bytes[2 * k + 1] = (byte)Math.Clamp(Math.Round(im * 127 + 127.4), 0, 255);
+            }
+            var engine = new RadioEngine(IqRate) { CenterHz = 0, BandwidthHz = double.Parse(Environment.GetEnvironmentVariable("PAGERSCOPE_BW") ?? "25000") };
+            engine.AddChannel(Offset);
+            var got = new List<PagerMessage>();
+            engine.MessageDecoded += got.Add;
+            var iq = new float[bytes.Length];
+            for (int k = 0; k < bytes.Length; k++)
+            {
+                iq[k] = (bytes[k] - 127.4f) / 128f;
+            }
+            for (int start = 0; start < iq.Length; start += 1 << 18)
+            {
+                engine.ProcessIq(iq.AsSpan(start, Math.Min(1 << 18, iq.Length - start)));
+            }
+            engine.Flush();
+            engine.Dispose();
+            var expected = Expected(kind);
+            var missing = expected.Where(e => !got.Any(g => Matches(e, g))).ToList();
+            var extra = got.Where(g => !expected.Any(e => Matches(e, g))).ToList();
+            bool pass = missing.Count == 0 && extra.All(g => g.HasErrors);
+            if (!pass)
+            {
+                failures++;
+            }
+            Console.WriteLine($"{(pass ? "PASS" : "FAIL")} IQ {kind,-11} SNR {snrDb,2} dB{(neighbour ? " + strong neighbour" : "")}  got {got.Count,2}, missing {missing.Count}, extra {extra.Count}, damaged {got.Count(g => g.HasErrors)}");
+        }
+        return failures;
+    }
+
+    private static double Gauss(Random rng)
+    {
+        double u1 = 1.0 - rng.NextDouble();
+        return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * rng.NextDouble());
+    }
+
+    private static int FilterChecks()
+    {
+        var checks = new (string Name, bool Got, bool Want)[]
+        {
+            ("7-digit padded capcode", FilterRule.CapcodeMatches("0007630", 7630), true),
+            ("9-digit padded capcode", FilterRule.CapcodeMatches("002152340", 2152340), true),
+            ("unpadded capcode", FilterRule.CapcodeMatches("1025940", 1025940), true),
+            ("different capcode", FilterRule.CapcodeMatches("1025940", 1025941), false),
+            ("wildcard capcode", FilterRule.CapcodeMatches("12?????", 1234567), true),
+            ("wildcard too short", FilterRule.CapcodeMatches("12?????", 12345678), false),
+            ("padded wildcard", FilterRule.CapcodeMatches("0021927??", 2192751), true),
+            ("text contains, any case", FilterRule.TextMatches("niagara alarm", "XX Niagara Alarm From 4"), true),
+            ("text missing", FilterRule.TextMatches("Boeing", "Airbus"), false),
+            ("text all words", FilterRule.TextMatches("Call&Jones", "please call mr jones"), true),
+            ("text one word missing", FilterRule.TextMatches("Call&Jones", "please call mr smith"), false),
+            ("text ? wildcard", FilterRule.TextMatches("G1?", "Room G12 now"), true),
+            ("unreadable: random alpha", Readability.LooksUnreadable("mECn@QmH<4:anPYEYeK76<0RB"), true),
+            ("test page: TEST", Housekeeping.LooksLikeTest("TEST"), true),
+            ("test page: This is a test page", Housekeeping.LooksLikeTest("This is a test page."), true),
+            ("test page: KEEP ALIVE 0042", Housekeeping.LooksLikeTest("KEEP ALIVE 0042"), true),
+            ("test page: keepalive", Housekeeping.LooksLikeTest("**KEEPALIVE**"), true),
+            ("test page: real page mentioning a test", Housekeeping.LooksLikeTest("Test results back for room 12, call Dr Lee"), false),
+            ("test page: fire alarm test", Housekeeping.LooksLikeTest("FIRE ALARM TEST AT 1400 BLDG 4"), false),
+            ("test page: timed repeat", TimedRepeat(), true),
+            ("readable: sentence", Readability.LooksUnreadable("Engine 7 respond to 123 Main St, structure fire"), false),
+            ("readable: e-mail", Readability.LooksUnreadable("From: Epic@noreply.utah.edu Message: Bed 12 cleaned"), false),
+            ("readable: URL", Readability.LooksUnreadable("https://voice.google.com/u/0/voicemail"), false),
+            ("readable: tracking number", Readability.LooksUnreadable("Order 12345678 shipped via UPS 1Z999AA10123456784"), false),
+            ("unreadable: bracket soup", Readability.LooksUnreadable("4>[hOI?<EGbh9G9g>5?C;<ET98Qh1:RRJ3J80hREL:9EEVDGT]<LF>ZBeRXBin=Z]4[c"), true),
+            ("unreadable: mixed token", Readability.LooksUnreadable("2IQSGXNWihO:?WZ^\\=ecZ9n56WY8a@IQ38iNFOAJbl?"), true),
+            ("unreadable: hex-ish token", Readability.LooksUnreadable("uC000F7038F08015D5C64v"), true),
+            ("readable: rapid response", Readability.LooksUnreadable("ACTUAL EVENT | SITE: SANHC | Code Rapid Response | Location: ROOM 427 | | Event Specifics:"), false),
+            ("readable: KEN NAG", Readability.LooksUnreadable("KEN NAG 2 #240880 [AZ6/32459]"), false),
+            ("readable: hospital page", Readability.LooksUnreadable("ED-CCMED26 / ED26 Priority: Normal Occupancy Details: Protocols: Standard"), false),
+            ("readable: google voice link", Readability.LooksUnreadable("New voicemail from (801) 555-1212 <https://voice.google.com> Listen"), false),
+            ("readable: mixed case names", Readability.LooksUnreadable("iPhone McDonald's DeWitt MacBook"), false),
+        };
+        int failures = 0;
+        foreach (var c in checks)
+        {
+            bool pass = c.Got == c.Want;
+            if (!pass)
+            {
+                failures++;
+            }
+            Console.WriteLine($"{(pass ? "PASS" : "FAIL")} filter: {c.Name}");
+        }
+        var set = new FilterSet();
+        set.Rules.Add(new FilterRule { Kind = FilterKind.Capcode, Capcode = "1100100", Label = "Medic" });
+        set.Rules.Add(new FilterRule { Kind = FilterKind.Text, Text = "ETA", Reject = true });
+        var m = new PagerMessage { Capcode = 1100100, Text = "Medic 12, ETA 5" };
+        var r = set.Evaluate(m);
+        bool favWins = !r.Rejected && r.Favorite;
+        Console.WriteLine($"{(favWins ? "PASS" : "FAIL")} filter: first matching rule wins (favorite above ignore)");
+        var set2 = new FilterSet();
+        set2.Rules.Add(new FilterRule { Kind = FilterKind.Text, Text = "ETA", Reject = true });
+        set2.Rules.Add(new FilterRule { Kind = FilterKind.Capcode, Capcode = "1100100", Label = "Medic" });
+        bool ignWins = set2.Evaluate(m).Rejected;
+        Console.WriteLine($"{(ignWins ? "PASS" : "FAIL")} filter: first matching rule wins (ignore above favorite)");
+        failures += ignWins ? 0 : 1;
+        var lenRule = new FilterRule { Kind = FilterKind.Capcode, Capcode = "002152340" };
+        bool lenOk = lenRule.Matches(new PagerMessage { Capcode = 2152340, LongAddress = true }) && !lenRule.Matches(new PagerMessage { Capcode = 2152340 })
+            && !new FilterRule { Kind = FilterKind.Capcode, Capcode = "1900222" }.Matches(new PagerMessage { Capcode = 1900222, LongAddress = true });
+        Console.WriteLine($"{(lenOk ? "PASS" : "FAIL")} filter: PDW 7/9-digit capcode length");
+        failures += lenOk ? 0 : 1;
+        bool andOrder = FilterRule.TextMatches("CODE&ROOM", "Code Rapid Response Location ROOM 427") && !FilterRule.TextMatches("ROOM&CODE", "Code Rapid Response Location ROOM 427");
+        Console.WriteLine($"{(andOrder ? "PASS" : "FAIL")} filter: & parts in order");
+        failures += andOrder ? 0 : 1;
+        var g = new FilterSet();
+        g.Rules.Add(new FilterRule { Kind = FilterKind.Text, Text = " <https://accounts.google.com/", Label = "Google" });
+        var gm = new PagerMessage { Capcode = 5, Text = "Sign in<LF><https://accounts.google.com/x" };
+        bool lfOk = g.Evaluate(gm).Favorite;
+        Console.WriteLine($"{(lfOk ? "PASS" : "FAIL")} filter: line break counts as space");
+        var ex = new FilterRule { Kind = FilterKind.Text, Text = "NOT FOR PUBLIC RELEASE", MatchExact = true };
+        bool exOk = ex.Matches(new PagerMessage { Text = "not for public release" }) && !ex.Matches(new PagerMessage { Text = "NOT FOR PUBLIC RELEASE today" });
+        var st = new FilterRule { Kind = FilterKind.Text, Text = "^KEN NAG" };
+        bool stOk = st.Matches(new PagerMessage { Text = "KEN NAG 2 #1" }) && !st.Matches(new PagerMessage { Text = "Call KEN NAG" });
+        var ct = new FilterRule { Kind = FilterKind.Capcode, Capcode = "0357266", Text = "E.R.T Unknown" };
+        bool ctOk = ct.Matches(new PagerMessage { Capcode = 357266, Text = "E.R.T Unknown test" }) && !ct.Matches(new PagerMessage { Capcode = 357266, Text = "hello" });
+        Console.WriteLine($"{(exOk ? "PASS" : "FAIL")} filter: PDW match exact");
+        Console.WriteLine($"{(stOk ? "PASS" : "FAIL")} filter: ^ starts with");
+        Console.WriteLine($"{(ctOk ? "PASS" : "FAIL")} filter: capcode + text needs both");
+        failures += (exOk ? 0 : 1) + (stOk ? 0 : 1) + (ctOk ? 0 : 1);
+        var k = new FilterSet();
+        k.Rules.Add(new FilterRule { Kind = FilterKind.Text, Text = "KEN NAG 2", Reject = true });
+        bool spOk = k.Evaluate(new PagerMessage { Capcode = 7, Text = "ken  nag<LF>2 call" }).Rejected;
+        Console.WriteLine($"{(spOk ? "PASS" : "FAIL")} filter: extra spaces still match");
+        return failures + (favWins ? 0 : 1) + (lfOk ? 0 : 1) + (spOk ? 0 : 1);
+    }
+
+    private static List<TestPage> Expected(string kind)
+    {
+        bool four = kind.EndsWith("-4");
+        bool fast = kind.Contains("3200");
+        var list = new List<TestPage>(Signals.FlexPagesA);
+        if (four || fast)
+        {
+            list.AddRange(Signals.FlexPagesB);
+        }
+        return list;
+    }
+
+    private static bool Matches(TestPage e, PagerMessage g)
+    {
+        return e.Capcode == g.Capcode && e.Type == g.Type && e.Text == g.Text && !g.HasErrors;
+    }
+
+    private static bool TimedRepeat()
+    {
+        var h = new Housekeeping();
+        var t0 = new DateTime(2026, 12, 6, 22, 0, 0);
+        bool last = false;
+        for (int i = 0; i < 4; i++)
+        {
+            last = h.IsTimedRepeat(new PagerMessage { Time = t0.AddSeconds(300 * i + (i == 2 ? 7 : 0)), Capcode = 1234567, Text = "SYS OK" });
+        }
+        return last;
+    }
+}

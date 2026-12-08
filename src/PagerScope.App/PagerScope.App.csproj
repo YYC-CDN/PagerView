@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PagerView</AssemblyName>
+    <RootNamespace>PagerScope.App</RootNamespace>
+    <Version>0.8.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon>assets\PagerView.ico</ApplicationIcon>
+    <Product>PagerView</Product>
+    <Description>FLEX pager decoder</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is referenced directly so the project also builds with SDKs that lack the WindowsDesktop targets. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <Using Include="System.Drawing" />
+    <Using Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="assets\PagerView.ico" LogicalName="PagerView.ico" />
+    <EmbeddedResource Include="assets\logo256.png" LogicalName="logo.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PagerScope.Core\PagerScope.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- RTL-SDR Blog driver library (v1.3.6, x64, libusb linked in). Kept next to the exe, not inside it. -->
+    <None Include="native\rtlsdr.dll" Link="rtlsdr.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+</Project>

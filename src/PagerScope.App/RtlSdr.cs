@@ -1,0 +1,191 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace PagerScope.App;
+
+// Thin wrapper over rtlsdr.dll (the RTL-SDR Blog build, which supports the V4's R828D tuner as well as
+// older dongles). Uses the same WinUSB driver that SDR# uses (installed with Zadig).
+public sealed class RtlSdr : IDisposable
+{
+    private const string Dll = "rtlsdr.dll";
+
+    [DllImport(Dll)] private static extern uint rtlsdr_get_device_count();
+    [DllImport(Dll)] private static extern IntPtr rtlsdr_get_device_name(uint index);
+    [DllImport(Dll)] private static extern int rtlsdr_get_device_usb_strings(uint index, byte[] manufact, byte[] product, byte[] serial);
+    [DllImport(Dll)] private static extern int rtlsdr_open(out IntPtr dev, uint index);
+    [DllImport(Dll)] private static extern int rtlsdr_close(IntPtr dev);
+    [DllImport(Dll)] private static extern int rtlsdr_set_center_freq(IntPtr dev, uint freq);
+    [DllImport(Dll)] private static extern int rtlsdr_set_freq_correction(IntPtr dev, int ppm);
+    [DllImport(Dll)] private static extern int rtlsdr_set_sample_rate(IntPtr dev, uint rate);
+    [DllImport(Dll)] private static extern int rtlsdr_get_tuner_gains(IntPtr dev, [Out] int[]? gains);
+    [DllImport(Dll)] private static extern int rtlsdr_set_tuner_gain_mode(IntPtr dev, int manual);
+    [DllImport(Dll)] private static extern int rtlsdr_set_tuner_gain(IntPtr dev, int gain);
+    [DllImport(Dll)] private static extern int rtlsdr_set_agc_mode(IntPtr dev, int on);
+    [DllImport(Dll)] private static extern int rtlsdr_set_bias_tee(IntPtr dev, int on);
+    [DllImport(Dll)] private static extern int rtlsdr_reset_buffer(IntPtr dev);
+    [DllImport(Dll)] private static extern int rtlsdr_read_sync(IntPtr dev, byte[] buf, int len, out int nRead);
+
+    private IntPtr _dev;
+    private Thread? _thread;
+    private volatile bool _running;
+
+    public static List<string> DeviceNames()
+    {
+        var names = new List<string>();
+        uint count;
+        try
+        {
+            count = rtlsdr_get_device_count();
+        }
+        catch (DllNotFoundException)
+        {
+            return names;
+        }
+        for (uint i = 0; i < count; i++)
+        {
+            string name = Marshal.PtrToStringAnsi(rtlsdr_get_device_name(i)) ?? "RTL-SDR";
+            var m = new byte[256];
+            var p = new byte[256];
+            var s = new byte[256];
+            string label = name;
+            if (rtlsdr_get_device_usb_strings(i, m, p, s) == 0)
+            {
+                string product = CString(p);
+                string serial = CString(s);
+                label = (product.Length > 0 ? product : name) + (serial.Length > 0 ? " SN " + serial : "");
+            }
+            names.Add($"{label} (#{i + 1})");
+        }
+        return names;
+    }
+
+    private static string CString(byte[] b)
+    {
+        int n = Array.IndexOf(b, (byte)0);
+        return Encoding.ASCII.GetString(b, 0, n < 0 ? b.Length : n).Trim();
+    }
+
+    // Raw unsigned 8-bit I/Q blocks, on the USB reader thread.
+    public event Action<byte[], int>? DataAvailable;
+
+    public event Action<string>? Stopped;
+
+    public bool IsOpen => _dev != IntPtr.Zero;
+
+    // Available gains in tenths of a dB.
+    public int[] Gains { get; private set; } = Array.Empty<int>();
+
+    public void Open(int index, uint sampleRate)
+    {
+        Close();
+        int r = rtlsdr_open(out _dev, (uint)index);
+        if (r < 0 || _dev == IntPtr.Zero)
+        {
+            _dev = IntPtr.Zero;
+            throw new InvalidOperationException(
+                $"Could not open the RTL-SDR (error {r}). Close SDR# or any other program using it. " +
+                "If it never worked here, install the WinUSB driver for it with Zadig (as for SDR#).");
+        }
+        Check(rtlsdr_set_sample_rate(_dev, sampleRate), "set the sample rate");
+        int n = rtlsdr_get_tuner_gains(_dev, null);
+        if (n > 0)
+        {
+            var g = new int[n];
+            rtlsdr_get_tuner_gains(_dev, g);
+            Gains = g;
+        }
+    }
+
+    public void SetFrequency(double hz) => Check(rtlsdr_set_center_freq(_dev, (uint)Math.Round(hz)), "tune");
+
+    public void SetPpm(int ppm)
+    {
+        // The driver returns an error when the value does not change; that is harmless.
+        rtlsdr_set_freq_correction(_dev, ppm);
+    }
+
+    // gainTenths < 0 = automatic gain.
+    public void SetGain(int gainTenths)
+    {
+        if (gainTenths < 0)
+        {
+            rtlsdr_set_tuner_gain_mode(_dev, 0);
+            rtlsdr_set_agc_mode(_dev, 1);
+        }
+        else
+        {
+            rtlsdr_set_agc_mode(_dev, 0);
+            rtlsdr_set_tuner_gain_mode(_dev, 1);
+            rtlsdr_set_tuner_gain(_dev, gainTenths);
+        }
+    }
+
+    public bool SetBiasTee(bool on)
+    {
+        try
+        {
+            return rtlsdr_set_bias_tee(_dev, on ? 1 : 0) == 0;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    public void Start()
+    {
+        if (_dev == IntPtr.Zero || _running)
+        {
+            return;
+        }
+        rtlsdr_reset_buffer(_dev);
+        _running = true;
+        _thread = new Thread(ReadLoop) { IsBackground = true, Name = "RTL-SDR reader", Priority = ThreadPriority.AboveNormal };
+        _thread.Start();
+    }
+
+    private void ReadLoop()
+    {
+        // 256 KiB = about 55 ms at 2.4 Msps.
+        const int Length = 256 * 1024;
+        string reason = "";
+        while (_running)
+        {
+            var buffer = new byte[Length];
+            int r = rtlsdr_read_sync(_dev, buffer, Length, out int read);
+            if (r < 0)
+            {
+                reason = $"USB read failed (error {r}). Was the dongle unplugged?";
+                break;
+            }
+            if (read > 0)
+            {
+                DataAvailable?.Invoke(buffer, read);
+            }
+        }
+        _running = false;
+        Stopped?.Invoke(reason);
+    }
+
+    public void Close()
+    {
+        _running = false;
+        _thread?.Join(2000);
+        _thread = null;
+        if (_dev != IntPtr.Zero)
+        {
+            rtlsdr_close(_dev);
+            _dev = IntPtr.Zero;
+        }
+    }
+
+    private static void Check(int result, string what)
+    {
+        if (result < 0)
+        {
+            throw new InvalidOperationException($"The RTL-SDR could not {what} (error {result}).");
+        }
+    }
+
+    public void Dispose() => Close();
+}
