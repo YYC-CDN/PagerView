@@ -105,6 +105,7 @@ public sealed partial class MainForm : Form
         {
             RestoreSplit();
             LoadFilters();
+            AskUsageCount();
         };
 
         _startButton.Click += (_, _) => ToggleRunning();
@@ -356,6 +357,10 @@ public sealed partial class MainForm : Form
 
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
+        var usage = new ToolStripMenuItem("Send anonymous 'app started' count") { CheckOnClick = true, Checked = _settings.UsageCountAllowed, Visible = PagerView.Usage.UsageCounter.Configured };
+        usage.CheckedChanged += (_, _) => { _settings.UsageCountAllowed = usage.Checked; _settings.UsageCountAsked = true; };
+        help.DropDownOpening += (_, _) => usage.Checked = _settings.UsageCountAllowed;
+        help.DropDownItems.Add(usage);
 
         _menu.Items.Add(file);
         _menu.Items.Add(_inputMenu);
@@ -624,6 +629,30 @@ public sealed partial class MainForm : Form
     private static DataGridViewTextBoxColumn Column(string name, int width)
     {
         return new DataGridViewTextBoxColumn { HeaderText = name, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable };
+    }
+
+    // Asked once. Nothing is sent unless the user says yes; Help menu changes it later.
+    private void AskUsageCount()
+    {
+        if (!PagerView.Usage.UsageCounter.Configured)
+        {
+            return;
+        }
+        if (!_settings.UsageCountAsked)
+        {
+            _settings.UsageCountAsked = true;
+            var answer = MessageBox.Show(this,
+                "Help the developer see how many people use PagerView?\n\n" +
+                "If you say Yes, each time PagerView starts it sends one anonymous count containing only " +
+                "\"PagerView " + Branding.Version + " started\". No names, frequencies, settings or pages are ever sent.\n\n" +
+                "You can change this any time under Help.",
+                "PagerView", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            _settings.UsageCountAllowed = answer == DialogResult.Yes;
+        }
+        if (_settings.UsageCountAllowed)
+        {
+            PagerView.Usage.UsageCounter.SendStart(Branding.Version);
+        }
     }
 
     private ContextMenuStrip BuildContextMenu(DataGridView grid)

@@ -98,6 +98,15 @@ See `build/BUILD.txt` for how the release folder is published.
 
 ---
 
+## Privacy
+
+PagerView asks once, on first start, whether it may send an anonymous "app started" count.
+**It is off unless you say Yes**, and you can change it any time under Help.
+If you allow it, each start sends one request to GoatCounter containing only `PagerView <version> started`.
+No names, machine details, frequencies, settings, filters or pages are ever sent. Nothing else in PagerView uses the internet.
+
+---
+
 ## Be responsible
 
 Pager traffic often includes medical and personal information. Laws about receiving it, and especially

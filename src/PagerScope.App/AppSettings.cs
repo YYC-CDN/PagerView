@@ -9,6 +9,8 @@ public sealed class AppSettings
     public bool HideTone { get; set; }
     public bool HideNumeric { get; set; } = true;
     public bool GroupSamePage { get; set; } = true;
+    public bool UsageCountAsked { get; set; }
+    public bool UsageCountAllowed { get; set; }
     public bool HideUnreadable { get; set; } = true;
     public bool HideErrors { get; set; }
     public bool HideTests { get; set; } = true;
