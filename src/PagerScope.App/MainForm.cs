@@ -357,6 +357,7 @@ public sealed partial class MainForm : Form
 
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
+        help.DropDownItems.Add("Report a problem or send feedback...", null, (_, _) => { using var r = new ReportForm(_theme); r.ShowDialog(this); });
         var usage = new ToolStripMenuItem("Send anonymous 'app started' count") { CheckOnClick = true, Checked = _settings.UsageCountAllowed, Visible = PagerView.Usage.UsageCounter.Configured };
         usage.CheckedChanged += (_, _) => { _settings.UsageCountAllowed = usage.Checked; _settings.UsageCountAsked = true; };
         help.DropDownOpening += (_, _) => usage.Checked = _settings.UsageCountAllowed;
@@ -654,6 +655,8 @@ public sealed partial class MainForm : Form
             PagerView.Usage.UsageCounter.SendStart(Branding.Version);
         }
     }
+
+    public Theme CurrentTheme => _theme;
 
     private ContextMenuStrip BuildContextMenu(DataGridView grid)
     {

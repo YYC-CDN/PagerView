@@ -118,6 +118,6 @@ and blur capcodes and message text before posting screenshots.
 ## Status and feedback
 
 PagerView is an early, actively developed hobby project, and it is free. Testers are very welcome: if something
-breaks or decodes oddly, press **F12** for a screenshot and open an [issue](../../issues) describing what happened.
+breaks or decodes oddly, use **Help > Report a problem or send feedback** in the app (it opens a pre-filled GitHub issue you can check before sending), or press **F12** for a screenshot and open an [issue](../../issues).
 
 Built by a radio hobbyist in the USA, with coding help from Claude.
