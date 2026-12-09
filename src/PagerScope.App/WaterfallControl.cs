@@ -43,6 +43,10 @@ public sealed class WaterfallControl : Control
     private double _dragLow, _dragHigh;
     private bool _dragging;
     private bool _draggingLine;
+    private double _dragExcessHz;
+
+    // Dragging past the edge of what the dongle can see asks for the dongle to be retuned by this much (SDR#-style).
+    public event Action<double>? CentreShiftRequested;
     private bool _moved;
     private float[]? _last;
     private Theme _theme = Theme.Dark;
@@ -428,6 +432,7 @@ public sealed class WaterfallControl : Control
             _dragStart = e.Location;
             _dragLow = _viewLowHz;
             _dragHigh = _viewHighHz;
+            _dragExcessHz = 0;
             _moved = false;
             // Grabbing the tuning line drags the tuning; anywhere else drags the view.
             _draggingLine = !double.IsNaN(TunedHz) && Math.Abs(e.X - XOf(TunedHz)) <= 6;
@@ -461,6 +466,8 @@ public sealed class WaterfallControl : Control
             double hzPerPixel = (_dragHigh - _dragLow) / Math.Max(1, Width);
             double shift = -(e.X - _dragStart.X) * hzPerPixel;
             SetView(_dragLow + shift, _dragHigh + shift);
+            // Whatever the view could not move (already at the edge, or zoomed all the way out) moves the dongle instead.
+            _dragExcessHz = (_dragLow + shift) - _viewLowHz;
         }
     }
 
@@ -472,6 +479,10 @@ public sealed class WaterfallControl : Control
             if (_draggingLine && _moved)
             {
                 TuneRequested?.Invoke(TunedHz);
+            }
+            else if (_dragging && _moved && Math.Abs(_dragExcessHz) >= 5_000)
+            {
+                CentreShiftRequested?.Invoke(Math.Round(_dragExcessHz / 5_000) * 5_000);
             }
             else if (!_moved)
             {

@@ -198,6 +198,7 @@ public sealed partial class MainForm
         foreach (WaterfallControl v in Views)
         {
             v.ChannelAddRequested += AddChannel;
+            v.CentreShiftRequested += delta => SetCentre(_settings.CenterHz + delta);
             v.ChannelRemoveRequested += RemoveChannel;
             v.ChannelMonitorRequested += SetMonitor;
             v.TuneRequested += Tune;
