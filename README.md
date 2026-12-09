@@ -1,4 +1,6 @@
-# PagerView
+<p align="center"><img src="docs/icon.png" width="160" alt="PagerView icon"></p>
+
+<h1 align="center">PagerView</h1>
 
 **A FLEX pager decoder for Windows that runs straight off an RTL-SDR.**
 No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
