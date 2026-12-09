@@ -313,6 +313,10 @@ public sealed partial class MainForm
         strip.Controls.Add(_savedFreqs);
         strip.Controls.Add(save);
         strip.Controls.Add(delete);
+        var channels = new Button { Text = "Channels...", AutoSize = true, Height = 24, Margin = new Padding(8, 8, 0, 0) };
+        tips.SetToolTip(channels, "Pick which saved frequencies to decode at the same time (Ctrl+K)");
+        channels.Click += (_, _) => PickChannels();
+        strip.Controls.Add(channels);
         _freqStrip = strip;
         return strip;
     }
@@ -323,6 +327,7 @@ public sealed partial class MainForm
     private ToolStripMenuItem BuildRadioMenu()
     {
         var radio = new ToolStripMenuItem("&Radio");
+        radio.DropDownItems.Add(new ToolStripMenuItem("Channels to decode...", null, (_, _) => PickChannels(), Keys.Control | Keys.K) { Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
@@ -582,6 +587,53 @@ public sealed partial class MainForm
     }
 
     // Keeps every channel inside the dongle's band, away from the centre spike the RTL-SDR has at 0 Hz.
+    // Tick saved frequencies to decode them all at once (one dongle, about 2 MHz wide).
+    private void PickChannels()
+    {
+        using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate * 0.84, _theme);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+        foreach (SavedFrequency f in form.Added)
+        {
+            _settings.SavedFrequencies.RemoveAll(x => Math.Abs(x.Hz - f.Hz) < 1);
+            _settings.SavedFrequencies.Add(f);
+        }
+        if (form.Added.Count > 0)
+        {
+            RefreshSavedFrequencies();
+        }
+        List<double> wanted = form.Selected;
+        foreach (double hz in _settings.Channels.ToList())
+        {
+            if (!wanted.Any(w => Math.Abs(w - hz) < 1000))
+            {
+                RemoveChannel(hz);
+            }
+        }
+        foreach (double hz in wanted)
+        {
+            if (!_settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
+            {
+                _settings.Channels.Add(hz);
+                _engine?.AddChannel(hz);
+            }
+        }
+        _settings.Channels.Sort();
+        if (_settings.Channels.Count > 0 && !_settings.Channels.Any(c => Math.Abs(c - _settings.MonitorHz) < 1000))
+        {
+            _settings.MonitorHz = _settings.Channels[0];
+            if (_engine != null)
+            {
+                _engine.MonitorFrequencyHz = _settings.MonitorHz;
+            }
+        }
+        EnsureCoverage();
+        UpdateMarkers();
+        _statusText.Text = _settings.Channels.Count == 0 ? "No channels ticked." : $"Decoding {_settings.Channels.Count} channel(s): " + string.Join(", ", _settings.Channels.Select(c => ChannelName(c)));
+    }
+
     private void EnsureCoverage()
     {
         if (_settings.Channels.Count == 0)
