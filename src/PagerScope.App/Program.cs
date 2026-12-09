@@ -8,11 +8,7 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.ThreadException += (_, e) =>
-        {
-            LogCrash(e.Exception);
-            OfferReport(e.Exception);
-        };
+        Application.ThreadException += (_, e) => LogCrash(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
 
         // Show the splash straight away, then build the main window behind it.
@@ -29,31 +25,6 @@ internal static class Program
             main.Activate();
         };
         Application.Run(main);
-    }
-
-    private static bool _reporting;
-
-    // After a UI error, offer (once at a time) to send a report. The app keeps running.
-    private static void OfferReport(Exception ex)
-    {
-        if (_reporting)
-        {
-            return;
-        }
-        _reporting = true;
-        try
-        {
-            Theme theme = Application.OpenForms.OfType<MainForm>().FirstOrDefault()?.CurrentTheme ?? Theme.Dark;
-            using var r = new ReportForm(theme, ex.ToString());
-            r.ShowDialog();
-        }
-        catch (Exception)
-        {
-        }
-        finally
-        {
-            _reporting = false;
-        }
     }
 
     // Problems go to Documents\PagerView\errors.txt so they can be sent in.
