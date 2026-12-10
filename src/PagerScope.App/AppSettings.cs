@@ -14,7 +14,9 @@ public sealed class AppSettings
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }
-    public bool DecodePocsag { get; set; }
+    public bool DecodePocsag { get; set; } = true;
+    /// <summary>Set once 0.9.2 has switched POCSAG on for older settings files.</summary>
+    public bool PocsagDefaultApplied { get; set; } = true;
     public int SamePageMinutes { get; set; } = 10;
     public string SkippedUpdateVersion { get; set; } = "";
     public bool HideUnreadable { get; set; } = true;
@@ -71,7 +73,11 @@ public sealed class AppSettings
         {
             if (File.Exists(FilePath))
             {
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                var json = File.ReadAllText(FilePath);
+                var s = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                // 0.9.2: POCSAG is on by default. Switch it on once for settings saved by older versions.
+                if (!json.Contains("\"PocsagDefaultApplied\"")) { s.DecodePocsag = true; s.PocsagDefaultApplied = true; }
+                return s;
             }
         }
         catch (Exception)
