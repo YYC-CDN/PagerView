@@ -341,6 +341,27 @@ public sealed partial class MainForm
         };
         autoStart.CheckedChanged += (_, _) => { _settings.AutoStart = autoStart.Checked; _settings.Save(); };
         radio.DropDownItems.Add(autoStart);
+        var pocsag = new ToolStripMenuItem("Also decode POCSAG")
+        {
+            CheckOnClick = true,
+            Checked = _settings.DecodePocsag,
+            AutoToolTip = false,
+            ToolTipText = "Decodes POCSAG (512, 1200 and 2400 bit/s) on your channels as well as FLEX.\nLeave it off if your area only has FLEX: it saves a little CPU.",
+        };
+        pocsag.CheckedChanged += (_, _) =>
+        {
+            _settings.DecodePocsag = pocsag.Checked;
+            _settings.Save();
+            if (_engine is RadioEngine e)
+            {
+                e.DecodePocsag = pocsag.Checked;
+            }
+            if (_hub is DecoderHub h)
+            {
+                h.DecodePocsag = pocsag.Checked;
+            }
+        };
+        radio.DropDownItems.Add(pocsag);
         radio.DropDown.ShowItemToolTips = true;
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
@@ -574,7 +595,7 @@ public sealed partial class MainForm
             _engine.MonitorFrequencyHz = hz;
         }
         UpdateMarkers();
-        _statusText.Text = $"Decoding FLEX on {hz / 1e6:0.0000} MHz ({_settings.Channels.Count} channels)";
+        _statusText.Text = $"Decoding {(_settings.DecodePocsag ? "FLEX + POCSAG" : "FLEX")} on {hz / 1e6:0.0000} MHz ({_settings.Channels.Count} channels)";
     }
 
     private void RemoveChannel(double hz)
@@ -615,7 +636,7 @@ public sealed partial class MainForm
 
     private void AskForChannel()
     {
-        using var form = new Form { Text = "Add a FLEX channel", Width = 320, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false };
+        using var form = new Form { Text = "Add a channel", Width = 320, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false };
         var label = new Label { Text = "Frequency in MHz (for example 929.6625):", AutoSize = true, Left = 12, Top = 14 };
         var box = new TextBox { Left = 12, Top = 38, Width = 280 };
         var ok = new Button { Text = "Add", DialogResult = DialogResult.OK, Left = 136, Top = 72, Width = 75 };
@@ -819,7 +840,7 @@ public sealed partial class MainForm
             return false;
         }
 
-        var engine = new RadioEngine(_settings.SdrSampleRate) { CenterHz = _settings.CenterHz, BandwidthHz = _settings.BandwidthHz };
+        var engine = new RadioEngine(_settings.SdrSampleRate) { CenterHz = _settings.CenterHz, BandwidthHz = _settings.BandwidthHz, DecodePocsag = _settings.DecodePocsag };
         foreach (double hz in _settings.Channels)
         {
             engine.AddChannel(hz);
@@ -866,7 +887,7 @@ public sealed partial class MainForm
         _engine = engine;
         _sdr = sdr;
         sdr.Start();
-        _statusText.Text = $"Listening on {_sdrNames[index]}, {_settings.Channels.Count} FLEX channel(s)";
+        _statusText.Text = $"Listening on {_sdrNames[index]}, {_settings.Channels.Count} {(_settings.DecodePocsag ? "FLEX/POCSAG" : "FLEX")} channel(s)";
         UpdateMarkers();
         return true;
     }

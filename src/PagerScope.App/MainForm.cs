@@ -1028,7 +1028,7 @@ public sealed partial class MainForm : Form
         DecoderHub? hub = _hub;
         if (_running && _engine != null)
         {
-            _syncLabel.Text = RadioSynced ? "FLEX sync" : _engine.Channels.Count == 0 ? "No channel" : "Searching";
+            _syncLabel.Text = RadioSynced ? "Sync" : _engine.Channels.Count == 0 ? "No channel" : "Searching";
             _syncLabel.BackColor = RadioSynced ? _theme.SyncBack : _theme.PaneTitle;
         }
         else if (!_running || hub == null)
@@ -1038,7 +1038,7 @@ public sealed partial class MainForm : Form
         }
         else if (hub.Synced)
         {
-            _syncLabel.Text = "FLEX sync";
+            _syncLabel.Text = "Sync";
             _syncLabel.BackColor = _theme.SyncBack;
         }
         else if (hub.InputLevel < 0.01)
@@ -1068,7 +1068,7 @@ public sealed partial class MainForm : Form
 
     private DecoderHub CreateHub(int rate)
     {
-        var hub = new DecoderHub(rate);
+        var hub = new DecoderHub(rate) { DecodePocsag = _settings.DecodePocsag };
         hub.MessageDecoded += m => _incoming.Enqueue(m);
         return hub;
     }

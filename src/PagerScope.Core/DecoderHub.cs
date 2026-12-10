@@ -73,6 +73,22 @@ public sealed class DecoderHub
 
     public double SampleRate { get; }
 
+    // Also decode POCSAG (512, 1200 and 2400 bit/s) from the same audio.
+    public bool DecodePocsag
+    {
+        get => _pocsag.Length > 0;
+        set
+        {
+            if (value == DecodePocsag)
+            {
+                return;
+            }
+            _pocsag = value ? new[] { 512, 1200, 2400 }.Select(b => new PocsagDecoder(SampleRate, b) { MessageDecoded = m => MessageDecoded?.Invoke(m) }).ToArray() : Array.Empty<PocsagDecoder>();
+        }
+    }
+
+    private PocsagDecoder[] _pocsag = Array.Empty<PocsagDecoder>();
+
     public float Gain { get; set; } = 1f;
 
     public event Action<PagerMessage>? MessageDecoded;
@@ -83,7 +99,7 @@ public sealed class DecoderHub
 
     public double InputLevel { get; private set; }
 
-    public bool Synced => _chains.Any(c => c.Decoder.Synced);
+    public bool Synced => _chains.Any(c => c.Decoder.Synced) || _pocsag.Any(p => p.Synced);
 
     public int FramesDecoded { get; private set; }
 
@@ -106,6 +122,11 @@ public sealed class DecoderHub
             {
                 _chains[i].Decoder.Process(_chains[i].Compensator.Process(s));
             }
+            PocsagDecoder[] pocsag = _pocsag;
+            for (int i = 0; i < pocsag.Length; i++)
+            {
+                pocsag[i].Process(s);
+            }
         }
         _samples += samples.Length;
         InputLevel = peak;
@@ -117,6 +138,10 @@ public sealed class DecoderHub
     {
         FlushPending(true);
         _joiner.Flush();
+        foreach (PocsagDecoder p in _pocsag)
+        {
+            p.Flush();
+        }
     }
 
     private void OnFrame(int chain, FlexFrame frame)

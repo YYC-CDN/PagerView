@@ -25,7 +25,7 @@ switch (args[0])
     case "decode":
     {
         float[] samples = WavFile.Read(args[1], out int rate);
-        var hub = new DecoderHub(rate, fromIq: Flag("--iq"));
+        var hub = new DecoderHub(rate, fromIq: Flag("--iq")) { DecodePocsag = Flag("--pocsag") };
         int count = 0;
         if (Flag("--frames"))
         {
@@ -187,7 +187,14 @@ switch (args[0])
             Invert = Flag("--invert"),
             ClockPpm = double.Parse(Opt("--ppm", "0"))
         };
-        Signals.Generate(args[1], mod);
+        if (args[1].StartsWith("pocsag", StringComparison.Ordinal))
+        {
+            PocsagEncoder.Modulate(mod, PocsagEncoder.Codewords(SelfTest.PocsagTestPages), int.Parse(args[1].Substring(6)));
+        }
+        else
+        {
+            Signals.Generate(args[1], mod);
+        }
         WavFile.Write16(args[2], mod.Samples, rate);
         return 0;
     }

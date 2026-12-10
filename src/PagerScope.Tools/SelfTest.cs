@@ -66,6 +66,7 @@ public static class SelfTest
         failures += SamePageChecks();
         failures += MeterChecks();
         failures += SoftChecks();
+        failures += PocsagChecks();
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         return failures == 0 ? 0 : 1;
     }
@@ -326,6 +327,48 @@ public static class SelfTest
             bool ok = wrongShare < 0.02;
             fails += ok ? 0 : 1;
             Console.WriteLine($"{(ok ? "PASS" : "FAIL")} soft: noise {sigma:0.00}: hard decoder gave up on {hardFail}, Chase repaired {fixedOk} correctly, {fixedWrong} wrongly ({wrongShare:P1}); hard miscorrections {hardWrong}");
+        }
+        return fails;
+    }
+
+    public static PocsagEncoder.Page[] PocsagTestPages => PocsagPages;
+
+    private static readonly PocsagEncoder.Page[] PocsagPages =
+    {
+        new(1234567, 0, PageType.Numeric, "5551234"),
+        new(1234568, 3, PageType.Alpha, "POCSAG test: Engine 7 respond to 12 Main St, smoke showing"),
+        new(200001, 1, PageType.Tone, ""),
+        new(1999999, 3, PageType.Alpha, "Short page"),
+        new(7, 0, PageType.Numeric, "911-[123] 45"),
+        new(1048575, 3, PageType.Alpha, "A longer alphanumeric page that spans several batches so the decoder has to follow sync words across batch boundaries without losing its place in the text."),
+    };
+
+    private static int PocsagChecks()
+    {
+        int fails = 0;
+        bool bchOk = Bch3121.TryCorrect(PocsagDecoder.Sync, out uint s1, out int e1) && s1 == PocsagDecoder.Sync && e1 == 0
+            && Bch3121.TryCorrect(PocsagDecoder.Idle, out uint s2, out int e2) && s2 == PocsagDecoder.Idle && e2 == 0;
+        Console.WriteLine($"{(bchOk ? "PASS" : "FAIL")} pocsag: sync and idle are valid BCH codewords");
+        fails += bchOk ? 0 : 1;
+        foreach (int baud in new[] { 512, 1200, 2400 })
+        foreach (int rate in new[] { 22050, 48000 })
+        foreach (double noise in new[] { 0.0, 0.15 })
+        foreach (bool invert in new[] { false, true })
+        {
+            var mod = new Modulator(rate, seed: baud + rate) { Noise = noise, Invert = invert, ClockPpm = 100, DcOffset = 0.05 };
+            PocsagEncoder.Modulate(mod, PocsagEncoder.Codewords(PocsagPages), baud);
+            var hub = new DecoderHub(rate) { DecodePocsag = true };
+            var got = new List<PagerMessage>();
+            hub.MessageDecoded += got.Add;
+            hub.Process(mod.Samples);
+            hub.Flush();
+            var missing = PocsagPages.Where(p => !got.Any(g => g.Capcode == p.Capcode && g.Type == p.Type && g.Text == p.Text && !g.HasErrors && g.Protocol == "POCSAG " + baud)).ToList();
+            var wrong = got.Where(g => !g.HasErrors && !PocsagPages.Any(p => g.Capcode == p.Capcode && g.Text == p.Text)).ToList();
+            bool ok = missing.Count == 0 && wrong.Count == 0;
+            fails += ok ? 0 : 1;
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} pocsag {baud,4} {rate} Hz noise {noise:0.00} {(invert ? "inv" : "   ")} got {got.Count}, missing {missing.Count}, wrong {wrong.Count}");
+            foreach (var m in missing) Console.WriteLine($"     missing {m.Capcode} {m.Type} '{m.Text}'");
+            foreach (var g in got.Where(g => !PocsagPages.Any(p => g.Capcode == p.Capcode && g.Text == p.Text))) Console.WriteLine($"     got {g.Protocol} {g.Capcode} {g.Type} '{g.Text}'{(g.HasErrors ? " ERR" : "")}");
         }
         return fails;
     }

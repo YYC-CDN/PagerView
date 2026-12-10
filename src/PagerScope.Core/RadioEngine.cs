@@ -55,6 +55,22 @@ public sealed class RadioEngine : IDisposable
     // Channel filter width for channels added from now on.
     public double BandwidthHz { get; set; } = 25_000;
 
+    // Also decode POCSAG on every channel (FLEX is always decoded).
+    public bool DecodePocsag
+    {
+        get => _decodePocsag;
+        set
+        {
+            _decodePocsag = value;
+            foreach (Channel c in _channels)
+            {
+                c.Hub.DecodePocsag = value;
+            }
+        }
+    }
+
+    private bool _decodePocsag;
+
     public bool SignedSamples { get; }
 
     public int FftSize => _spectrum.Size;
@@ -115,7 +131,7 @@ public sealed class RadioEngine : IDisposable
                 return false;
             }
             var iq = new IqChannel(SampleRate, frequencyHz - _centerHz, BandwidthHz);
-            var hub = new DecoderHub(iq.OutputRate, fromIq: true);
+            var hub = new DecoderHub(iq.OutputRate, fromIq: true) { DecodePocsag = _decodePocsag };
             double f = frequencyHz;
             hub.MessageDecoded += m =>
             {

@@ -4,11 +4,11 @@
 
 <p align="center"><a href="../../releases"><img src="https://img.shields.io/github/downloads/YYC-CDN/PagerView/total?label=downloads&color=2ea043" alt="Downloads"></a> <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/YYC-CDN/PagerView?label=latest" alt="Latest release"></a></p>
 
-**A FLEX pager decoder for Windows that runs straight off an RTL-SDR.**
+**A FLEX and POCSAG pager decoder for Windows that runs straight off an RTL-SDR.**
 No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
 
-PagerView does one thing: FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted
-a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know. Need POCSAG? I'm thinking about adding it in the near future, I just don't have any strong signals near me. 
+PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted
+a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know. Need POCSAG? Since 0.9.1 it decodes that too (512, 1200 and 2400 bit/s): Radio > Also decode POCSAG. I don't have strong POCSAG signals near me, so reports from POCSAG areas are very welcome.
 
 
 ![PagerView decoding several FLEX channels](docs/screenshot-1.png)
