@@ -23,6 +23,11 @@ public sealed class IqChannel
     private int _bufferCount;
     private double _powerSum;
     private int _powerCount;
+    // Short-block power (about 5 ms) so a burst is measured at full strength, not diluted by the silence around it.
+    private double _blockSum;
+    private int _blockCount;
+    private readonly int _blockLength;
+    private double _peakBlock;
 
     // bandwidthHz: total channel filter width (default 25 kHz; FLEX itself needs about 15 kHz).
     public IqChannel(double inputRate, double offsetHz, double bandwidthHz = 25_000)
@@ -36,13 +41,19 @@ public sealed class IqChannel
         _outRate = rate1 / d2;
         // Stage 1 only has to stop what would fold onto the wanted band; stage 2 does the real channel filtering.
         _stage1 = d1 > 1 ? new Decimator(Design(inputRate, 45_000, rate1 - 45_000), d1) : new Decimator(new[] { 1.0 }, 1);
-        _stage2 = d2 > 1 ? new Decimator(Design(rate1, bandwidthHz / 2 - 1_500, bandwidthHz / 2 + 3_500), d2) : new Decimator(new[] { 1.0 }, 1);
+        double[] channelTaps = d2 > 1 ? Design(rate1, bandwidthHz / 2 - 1_500, bandwidthHz / 2 + 3_500) : Design(inputRate, 45_000, rate1 - 45_000);
+        _stage2 = d2 > 1 ? new Decimator(channelTaps, d2) : new Decimator(new[] { 1.0 }, 1);
+        // Noise-equivalent bandwidth of the channel filter (taps are normalised to unity gain at 0 Hz).
+        NoiseBandwidthHz = (d2 > 1 ? rate1 : inputRate) * channelTaps.Sum(h => h * h);
+        _blockLength = Math.Max(16, (int)(_outRate * 0.005));
         OffsetHz = offsetHz;
     }
 
     public double InputRate { get; }
 
     public double BandwidthHz { get; }
+
+    public double NoiseBandwidthHz { get; }
 
     public double OutputRate => _outRate;
 
@@ -67,6 +78,18 @@ public sealed class IqChannel
         double p = _powerCount > 0 ? _powerSum / _powerCount : 0;
         _powerSum = 0;
         _powerCount = 0;
+        return 10 * Math.Log10(p + 1e-12);
+    }
+
+    // Strongest ~5 ms of channel power since the last read, in dB (full scale = 0 dB).
+    public double ReadPeakPowerDb()
+    {
+        double p = _peakBlock;
+        if (_blockCount > 0)
+        {
+            p = Math.Max(p, _blockSum / _blockCount);
+        }
+        _peakBlock = 0;
         return 10 * Math.Log10(p + 1e-12);
     }
 
@@ -97,8 +120,16 @@ public sealed class IqChannel
             {
                 continue;
             }
-            _powerSum += r2 * r2 + i2 * i2;
+            double pw = r2 * r2 + i2 * i2;
+            _powerSum += pw;
             _powerCount++;
+            _blockSum += pw;
+            if (++_blockCount >= _blockLength)
+            {
+                _peakBlock = Math.Max(_peakBlock, _blockSum / _blockCount);
+                _blockSum = 0;
+                _blockCount = 0;
+            }
             // FM discriminator: phase step between successive samples.
             double dr = r2 * _prevRe + i2 * _prevIm;
             double di = i2 * _prevRe - r2 * _prevIm;

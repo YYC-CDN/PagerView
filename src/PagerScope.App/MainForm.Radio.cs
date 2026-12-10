@@ -12,6 +12,8 @@ public sealed partial class MainForm
     private RtlSdr? _sdr;
     private RadioEngine? _engine;
     private readonly ConcurrentQueue<float[]> _spectrumRows = new();
+    private double _snrHold;
+    private DateTime _snrHoldAt;
     private readonly WaterfallControl _waterfall = new() { Dock = DockStyle.Fill, ShowSpectrum = false };
     private readonly WaterfallControl _spectrumView = new() { Dock = DockStyle.Top, ShowWaterfall = false, Height = 80 };
     private readonly Splitter _spectrumSplitter = new() { Dock = DockStyle.Top, Height = 5 };
@@ -913,17 +915,21 @@ public sealed partial class MainForm
         _adc.Caption = overload ? "ADC overload" : $"ADC {engine.AdcPeak * 100:0}%";
         _adc.Alert = overload;
 
-        // Signal bar: the monitored channel's signal-to-noise ratio, 0-40 dB across the bar.
+        // Signal bar: the monitored channel's signal-to-noise ratio, 0-40 dB across the bar. Uses the strongest
+        // ~5 ms of each reading (pages are bursts) and holds the peak for about a second, then falls back.
         RadioEngine.Channel? monitored = engine.Channels.FirstOrDefault(c => Math.Abs(c.FrequencyHz - _settings.MonitorHz) < 1000);
         if (monitored != null && _lastRow != null)
         {
-            float[] sorted = (float[])_lastRow.Clone();
-            Array.Sort(sorted);
-            double noisePerBin = sorted[sorted.Length / 2];
-            double noiseInChannel = noisePerBin + 10 * Math.Log10(19_000 / (engine.SampleRate / sorted.Length));
-            double snr = Math.Max(0, monitored.PowerDb - noiseInChannel);
-            _level.Value = (float)(snr / 40);
-            _level.Caption = $"{snr:0} dB  {monitored.FrequencyHz / 1e6:0.0000}";
+            double noise = SignalMeter.NoiseInChannelDb(_lastRow, engine.SampleRate, monitored.NoiseBandwidthHz, engine.SpectrumBlocksPerRow);
+            double snr = SignalMeter.SnrDb(monitored.PeakPowerDb, noise);
+            DateTime now = DateTime.Now;
+            if (snr >= _snrHold || (now - _snrHoldAt).TotalSeconds > 1.0)
+            {
+                _snrHold = (now - _snrHoldAt).TotalSeconds > 1.0 && snr < _snrHold ? Math.Max(snr, _snrHold - 3) : snr;
+                _snrHoldAt = snr >= _snrHold ? now : _snrHoldAt;
+            }
+            _level.Value = (float)(_snrHold / 40);
+            _level.Caption = $"{_snrHold:0} dB  {monitored.FrequencyHz / 1e6:0.0000}";
         }
         else
         {

@@ -21,6 +21,8 @@ public sealed class RadioEngine : IDisposable
 
         // Channel power in dB relative to full scale, updated a few times a second.
         public double PowerDb { get; internal set; } = -120;
+        public double PeakPowerDb { get; internal set; } = -120;
+        public double NoiseBandwidthHz => Iq.NoiseBandwidthHz;
 
         public bool Synced => Hub.Synced;
     }
@@ -56,6 +58,7 @@ public sealed class RadioEngine : IDisposable
     public bool SignedSamples { get; }
 
     public int FftSize => _spectrum.Size;
+    public int SpectrumBlocksPerRow => _spectrum.BlocksPerRow;
 
     public double CenterHz
     {
@@ -215,6 +218,7 @@ public sealed class RadioEngine : IDisposable
             foreach (Channel c in channels)
             {
                 c.PowerDb = c.Iq.ReadPowerDb();
+                c.PeakPowerDb = c.Iq.ReadPeakPowerDb();
             }
         }
     }

@@ -64,6 +64,7 @@ public static class SelfTest
         failures += FilterChecks();
         failures += ReleaseChecks();
         failures += SamePageChecks();
+        failures += MeterChecks();
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         return failures == 0 ? 0 : 1;
     }
@@ -241,6 +242,49 @@ public static class SelfTest
             && !SamePage.Similar("CODE BLUE RM 12", "CODE BLUE RM 14") && SamePage.Similar("CODE BLUE RM 12", "CODE BLUE  RM 12");
         Console.WriteLine($"{(ok ? "PASS" : "FAIL")} group: same page with a few garbled characters");
         return ok ? 0 : 1;
+    }
+
+    // Feeds a FLEX-like FM burst of known strength in white noise and checks the signal bar reads it within 1.5 dB.
+    private static int MeterChecks()
+    {
+        const double fs = 2_048_000, offset = 200_000, noiseVar = 0.01;
+        int fails = 0;
+        foreach (double bw in new[] { 16_000.0, 25_000.0 })
+        foreach (double wantSnr in new[] { 10.0, 20.0, 30.0 })
+        {
+            var rng = new Random(7);
+            var iqc = new IqChannel(fs, offset, bw);
+            var spec = new Spectrum(4096) { BlocksPerRow = 3 };
+            float[]? row = null;
+            double nebw = iqc.NoiseBandwidthHz;
+            double amp = Math.Sqrt(Math.Pow(10, wantSnr / 10) * noiseVar * nebw / fs);
+            int total = (int)(fs * 0.4);
+            var iq = new float[total * 2];
+            double ph = 0;
+            for (int k = 0; k < total; k++)
+            {
+                double u1 = 1 - rng.NextDouble(), u2 = rng.NextDouble();
+                double g = Math.Sqrt(-2 * Math.Log(u1)), a = 2 * Math.PI * u2;
+                double nr = g * Math.Cos(a) * Math.Sqrt(noiseVar / 2), ni = g * Math.Sin(a) * Math.Sqrt(noiseVar / 2);
+                // Burst only in the middle 50 ms: the meter must not be diluted by the silence around it.
+                bool on = k > fs * 0.2 && k < fs * 0.25;
+                double dev = ((k / 640) % 2 == 0 ? 4800 : -4800);
+                ph += 2 * Math.PI * (offset + dev) / fs;
+                iq[2 * k] = (float)(nr + (on ? amp * Math.Cos(ph) : 0));
+                iq[2 * k + 1] = (float)(ni + (on ? amp * Math.Sin(ph) : 0));
+            }
+            iqc.ReadPeakPowerDb();
+            iqc.Process(iq, _ => { });
+            double peak = iqc.ReadPeakPowerDb();
+            // Noise row from the first (quiet) part, like the live meter between bursts.
+            spec.Process(iq.AsSpan(0, (int)(fs * 0.1) * 2), r => row = r);
+            double noise = SignalMeter.NoiseInChannelDb(row!, fs, nebw, 3);
+            double got = SignalMeter.SnrDb(peak, noise);
+            bool ok = Math.Abs(got - wantSnr) <= 1.5;
+            fails += ok ? 0 : 1;
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} meter: {bw / 1000:0} kHz channel, {wantSnr:0} dB burst reads {got:0.0} dB");
+        }
+        return fails;
     }
 
     private static int ReleaseChecks()
