@@ -405,6 +405,7 @@ public sealed partial class MainForm : Form
         _menu.Items.Add(view);
         _menu.Items.Add(filters);
         _menu.Items.Add(help);
+        StickyMenus.Attach(_menu);
     }
 
     // The Input menu lists the recording devices as a pick-one list, then the sample rate and Start.
