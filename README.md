@@ -127,3 +127,17 @@ PagerView is an early, actively developed hobby project, and it is free. Testers
 breaks or decodes oddly, press **F12** for a screenshot and open an [issue](../../issues) describing what happened.
 
 Built by a radio hobbyist in the USA, with coding help from Claude.
+
+---
+
+## License
+
+Copyright (C) 2026 MrBungle.
+
+PagerView is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License version 3](LICENSE) (or, at your option, any later version).
+In short: you may use, share and change it, but any copy or fork you share must stay open source
+under the same license, keep this copyright notice, and say what you changed.
+It comes with NO WARRANTY.
+
+PagerView ships `rtlsdr.dll` from the [RTL-SDR Blog drivers](https://github.com/rtlsdrblog/rtl-sdr-blog) (GPL-2.0-or-later).
