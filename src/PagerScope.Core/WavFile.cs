@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Minimal WAV reader/writer: PCM 8/16/24/32-bit or 32-bit float, any channel count (the first channel is used).

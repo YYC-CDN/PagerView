@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.App;
 
 // Signal monitor: the last few milliseconds of SDR# audio as a waveform, plus a level histogram.

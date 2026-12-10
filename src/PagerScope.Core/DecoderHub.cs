@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Runs several FLEX decoders side by side on the same audio and keeps, for each frame, the copy

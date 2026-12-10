@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Recovers symbols from FM discriminator audio (2- or 4-level FSK, NRZ).

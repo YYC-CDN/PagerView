@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 public delegate void AudioHandler(ReadOnlySpan<float> audio);

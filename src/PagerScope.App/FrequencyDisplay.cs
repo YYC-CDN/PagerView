@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.App;
 
 // Big SDR#-style frequency readout ("929.937.500"). Turn the mouse wheel over a digit to step that digit;

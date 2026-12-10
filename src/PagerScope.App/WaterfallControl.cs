@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 

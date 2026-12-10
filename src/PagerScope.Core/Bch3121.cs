@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // BCH(31,21) with an even parity bit, as used by FLEX.

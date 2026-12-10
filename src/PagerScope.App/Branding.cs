@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.App;
 
 /// <summary>Logo, icon and the start-up splash screen.</summary>

@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Spots pages whose text is random-looking characters (encrypted or binary data sent as alpha),

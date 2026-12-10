@@ -1,3 +1,6 @@
+# Produced by MrBungle
+# 2026-12-10
+
 from PIL import Image, ImageDraw, ImageFilter
 S=1024
 def logo(size, detail=True):

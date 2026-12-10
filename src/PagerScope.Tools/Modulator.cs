@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Tools;
 
 // Turns symbols (-1..+1 levels) into audio like an FM discriminator would give:

@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.App;
 
 // Saves the audio PagerView receives to a 32-bit float mono WAV file (float, because demodulated radio

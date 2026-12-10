@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.App;
 
 // Menu behaviour Rob asked for: clicking a tick-box option keeps the menu open so the change can be

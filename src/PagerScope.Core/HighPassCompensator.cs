@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Undoes a first-order high-pass (a DC-blocking audio stage) with corner frequency cornerHz.

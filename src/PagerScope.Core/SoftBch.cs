@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Chase-II soft-decision decoding for FLEX's BCH(31,21)+parity words. The hard decoder fixes up to two

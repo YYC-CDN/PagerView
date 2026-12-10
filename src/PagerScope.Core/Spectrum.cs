@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Power spectrum of wideband IQ for the waterfall: Blackman-Harris window, radix-2 FFT, averaged

@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // FLEX sends a long alphanumeric page in fragments, one per frame: the first carries fragment number 3,

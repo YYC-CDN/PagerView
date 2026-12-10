@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Signal-to-noise for the signal bar: channel power (strongest ~5 ms) against the background noise

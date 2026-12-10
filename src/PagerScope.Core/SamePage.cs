@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 namespace PagerScope.Core;
 
 // Decides whether two pages are the same text sent to different pagers, allowing for a few

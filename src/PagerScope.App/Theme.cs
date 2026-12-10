@@ -1,3 +1,6 @@
+// Produced by MrBungle
+// 2026-12-10
+
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
