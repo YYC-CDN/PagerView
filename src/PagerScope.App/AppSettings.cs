@@ -13,6 +13,7 @@ public sealed class AppSettings
     public bool UsageCountAllowed { get; set; }
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
+    public int SamePageMinutes { get; set; } = 10;
     public string SkippedUpdateVersion { get; set; } = "";
     public bool HideUnreadable { get; set; } = true;
     public bool HideErrors { get; set; }

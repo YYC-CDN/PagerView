@@ -8,7 +8,6 @@ namespace PagerScope.App;
 public sealed partial class MainForm : Form
 {
     private const int MaxRows = 20000;
-    private static readonly TimeSpan DuplicateWindow = TimeSpan.FromSeconds(60);
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly AudioInput _audio = new();
@@ -21,7 +20,8 @@ public sealed partial class MainForm : Form
     private FilterSet _filters = new();
     private int _ignoredCount;
     private bool _filtersDirty;
-    private readonly Dictionary<(long, string), DateTime> _recent = new();
+    private readonly List<(long Capcode, string Text, DateTime Time)> _recent = new();
+    private TimeSpan SamePageWindow => TimeSpan.FromMinutes(Math.Clamp(_settings.SamePageMinutes, 1, 60));
     private readonly object _hubLock = new();
     private DecoderHub? _hub;
     private bool _running;
@@ -41,14 +41,14 @@ public sealed partial class MainForm : Form
     private readonly Label _syncLabel = new() { AutoSize = true, Text = "Stopped", Padding = new Padding(6, 4, 6, 4), Margin = new Padding(6, 4, 3, 3), Tag = "pane-title" };
     private readonly CheckBox _hideTone = new() { Text = "Hide tone-only pages" };
     private readonly CheckBox _hideNumeric = new() { Text = "Hide numeric pages" };
-    private readonly CheckBox _groupSame = new() { Text = "Group the same page sent to many pagers (2 min)" };
+    private readonly CheckBox _groupSame = new() { Text = "Group the same page sent to many pagers" };
     private readonly CheckBox _hideUnreadable = new() { Text = "Hide unreadable pages (encrypted or data)" };
     private readonly CheckBox _hideErrors = new() { Text = "Hide damaged pages" };
     private readonly CheckBox _hideTests = new() { Text = "Hide test and keep-alive pages" };
     private readonly CheckBox _showHidden = new() { Text = "Show hidden pages too (greyed, with the reason)" };
     private readonly Housekeeping _housekeeping = new();
     private int _testCount;
-    private readonly CheckBox _dropDuplicates = new() { Text = "Drop repeats (60 s)" };
+    private readonly CheckBox _dropDuplicates = new() { Text = "Drop repeats of a page to the same pager" };
     private readonly CheckBox _autoScroll = new() { Text = "Auto-scroll to new pages" };
     private readonly CheckBox _newestFirst = new() { Text = "Newest pages at the top" };
     private readonly CheckBox _logToFile = new() { Text = "Save to log" };
@@ -342,6 +342,21 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(MenuToggle(_groupSame));
         view.DropDownItems.Add(MenuToggle(_hideTone));
         view.DropDownItems.Add(MenuToggle(_dropDuplicates));
+        var window = new ToolStripMenuItem("Same page if repeated within");
+        foreach (int min in new[] { 2, 5, 10, 15, 30 })
+        {
+            var item = new ToolStripMenuItem($"{min} minutes") { Tag = min };
+            item.Click += (_, _) => { _settings.SamePageMinutes = min; _settings.Save(); };
+            window.DropDownItems.Add(item);
+        }
+        window.DropDownOpening += (_, _) =>
+        {
+            foreach (ToolStripMenuItem i in window.DropDownItems.OfType<ToolStripMenuItem>())
+            {
+                i.Checked = (int)i.Tag! == _settings.SamePageMinutes;
+            }
+        };
+        view.DropDownItems.Add(window);
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(MenuToggle(_showFrequency));
         view.DropDownItems.Add(MenuToggle(_showFreqName));
@@ -1389,7 +1404,6 @@ public sealed partial class MainForm : Form
         }
     }
 
-    private static readonly TimeSpan SamePageWindow = TimeSpan.FromMinutes(2);
 
     private Entry? FindSamePage(Entry e)
     {
@@ -1430,18 +1444,27 @@ public sealed partial class MainForm : Form
         }
     }
 
+    // The same page to the same pager again within the window (paging systems resend), even with a few garbled characters.
     private bool IsRepeat(PagerMessage m)
     {
-        var key = (m.Capcode, m.Text);
-        bool repeat = _recent.TryGetValue(key, out DateTime seen) && m.Time - seen < DuplicateWindow;
-        _recent[key] = m.Time;
-        if (_recent.Count > 5000)
+        TimeSpan window = SamePageWindow;
+        _recent.RemoveAll(r => m.Time - r.Time > window);
+        bool repeat = false;
+        for (int i = _recent.Count - 1; i >= 0; i--)
         {
-            DateTime cutoff = m.Time - DuplicateWindow;
-            foreach (var k in _recent.Where(p => p.Value < cutoff).Select(p => p.Key).ToList())
+            if (_recent[i].Capcode == m.Capcode && (_recent[i].Text == m.Text || SamePage.Similar(_recent[i].Text, m.Text)))
             {
-                _recent.Remove(k);
+                repeat = true;
+                break;
             }
+        }
+        if (!repeat && m.Text.Trim().Length > 0)
+        {
+            _recent.Add((m.Capcode, m.Text, m.Time));
+        }
+        if (_recent.Count > 3000)
+        {
+            _recent.RemoveRange(0, _recent.Count - 3000);
         }
         return repeat;
     }
