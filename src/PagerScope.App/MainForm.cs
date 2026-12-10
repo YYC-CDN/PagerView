@@ -106,6 +106,17 @@ public sealed partial class MainForm : Form
             RestoreSplit();
             LoadFilters();
             AskUsageCount();
+            Updater.CleanUpAfterUpdate();
+            if (Program.JustUpdated)
+            {
+                _statusText.Text = $"Updated to PagerView {Branding.Version}";
+            }
+            if (_settings.CheckUpdatesAtStart)
+            {
+                var t = new System.Windows.Forms.Timer { Interval = 4000 };
+                t.Tick += (_, _) => { t.Stop(); t.Dispose(); CheckForUpdates(false); };
+                t.Start();
+            }
         };
 
         _startButton.Click += (_, _) => ToggleRunning();
@@ -375,6 +386,18 @@ public sealed partial class MainForm : Form
         usage.CheckedChanged += (_, _) => { _settings.UsageCountAllowed = usage.Checked; _settings.UsageCountAsked = true; };
         help.DropDownOpening += (_, _) => usage.Checked = _settings.UsageCountAllowed;
         help.DropDownItems.Add(usage);
+        help.DropDownItems.Add(new ToolStripSeparator());
+        help.DropDownItems.Add("Check for updates...", null, (_, _) => CheckForUpdates(true));
+        var autoUpdate = new ToolStripMenuItem("Check for updates when PagerView starts")
+        {
+            CheckOnClick = true,
+            Checked = _settings.CheckUpdatesAtStart,
+            AutoToolTip = false,
+            ToolTipText = "Asks GitHub whether a newer PagerView has been released. Nothing about you is sent.\n" +
+                          "If there is one, you choose: Update now, Skip this version, or Later.",
+        };
+        autoUpdate.CheckedChanged += (_, _) => _settings.CheckUpdatesAtStart = autoUpdate.Checked;
+        help.DropDownItems.Add(autoUpdate);
 
         _menu.Items.Add(file);
         _menu.Items.Add(_inputMenu);
@@ -657,6 +680,87 @@ public sealed partial class MainForm : Form
         {
             PagerView.Usage.UsageCounter.SendStart(Branding.Version);
         }
+    }
+
+    private bool _updateDialogOpen;
+
+    // Help > Check for updates (manual) or the quiet check a few seconds after start.
+    private async void CheckForUpdates(bool manual)
+    {
+        if (_updateDialogOpen)
+        {
+            return;
+        }
+        ReleaseInfo? r;
+        try
+        {
+            r = await Updater.GetLatestAsync();
+        }
+        catch (Exception ex)
+        {
+            if (manual && MessageBox.Show(this, $"Couldn't reach GitHub to check for updates.\n\n{ex.Message}\n\nOpen the releases page instead?",
+                    "PagerView", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            {
+                Updater.OpenPage("");
+            }
+            return;
+        }
+        if (r == null || !r.IsNewerThan(Branding.Version))
+        {
+            if (manual)
+            {
+                MessageBox.Show(this, $"You have the latest version (PagerView {Branding.Version}).", "PagerView");
+            }
+            return;
+        }
+        if (!manual && r.VersionText == _settings.SkippedUpdateVersion)
+        {
+            return;
+        }
+
+        _updateDialogOpen = true;
+        string? zip;
+        using (var form = new UpdateForm(r, _theme))
+        {
+            DialogResult res = form.ShowDialog(this);
+            _updateDialogOpen = false;
+            if (form.SkipThisVersion)
+            {
+                _settings.SkippedUpdateVersion = r.VersionText;
+                _settings.Save();
+                return;
+            }
+            zip = res == DialogResult.OK ? form.ZipPath : null;
+        }
+        if (zip == null)
+        {
+            return;
+        }
+
+        string exe;
+        try
+        {
+            exe = Updater.Install(zip, r.VersionText);
+        }
+        catch (Exception ex)
+        {
+            if (MessageBox.Show(this, "The update couldn't be installed, so nothing was changed.\n\n" + ex.Message +
+                    "\n\nOpen the release page to download it yourself?", "PagerView", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+            {
+                Updater.OpenPage(r.PageUrl);
+            }
+            return;
+        }
+        try
+        {
+            Updater.Restart(exe);
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(this, $"PagerView {r.VersionText} is installed. Close PagerView and start it again to use it.", "PagerView");
+            return;
+        }
+        Close();
     }
 
     private ContextMenuStrip BuildContextMenu(DataGridView grid)

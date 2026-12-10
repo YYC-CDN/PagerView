@@ -11,6 +11,8 @@ public sealed class AppSettings
     public bool GroupSamePage { get; set; } = true;
     public bool UsageCountAsked { get; set; }
     public bool UsageCountAllowed { get; set; }
+    public bool CheckUpdatesAtStart { get; set; } = true;
+    public string SkippedUpdateVersion { get; set; } = "";
     public bool HideUnreadable { get; set; } = true;
     public bool HideErrors { get; set; }
     public bool HideTests { get; set; } = true;

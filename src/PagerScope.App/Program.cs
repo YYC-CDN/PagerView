@@ -2,9 +2,28 @@ namespace PagerScope.App;
 
 internal static class Program
 {
+    public static bool JustUpdated { get; private set; }
+
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        // After a self-update the new copy waits for the old one to close (it frees the dongle and saves settings).
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--wait-pid" && i + 1 < args.Length && int.TryParse(args[i + 1], out int pid))
+            {
+                try
+                {
+                    using var old = System.Diagnostics.Process.GetProcessById(pid);
+                    old.WaitForExit(20000);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            JustUpdated |= args[i] == "--updated";
+        }
+
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

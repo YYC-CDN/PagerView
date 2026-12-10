@@ -62,6 +62,7 @@ public static class SelfTest
         }
         failures += IqChecks();
         failures += FilterChecks();
+        failures += ReleaseChecks();
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         return failures == 0 ? 0 : 1;
     }
@@ -227,6 +228,20 @@ public static class SelfTest
         bool spOk = k.Evaluate(new PagerMessage { Capcode = 7, Text = "spam  alert<LF>2 call" }).Rejected;
         Console.WriteLine($"{(spOk ? "PASS" : "FAIL")} filter: extra spaces still match");
         return failures + (favWins ? 0 : 1) + (lfOk ? 0 : 1) + (spOk ? 0 : 1);
+    }
+
+    private static int ReleaseChecks()
+    {
+        string json = "{\"tag_name\":\"Version0.8.6\",\"draft\":false,\"prerelease\":false,\"html_url\":\"https://github.com/x/y/releases/tag/Version0.8.6\",\"body\":\"notes\","
+            + "\"assets\":[{\"name\":\"PagerView-0.8.6-update.zip\",\"browser_download_url\":\"u1\",\"size\":5},"
+            + "{\"name\":\"PagerView-0.8.6-win-x64.zip\",\"browser_download_url\":\"u2\",\"size\":65000000}]}";
+        ReleaseInfo? r = ReleaseInfo.Parse(json);
+        bool ok = r != null && r.VersionText == "0.8.6" && r.ZipUrl == "u2" && r.ZipSize == 65000000
+            && r.IsNewerThan("0.8.5") && !r.IsNewerThan("0.8.6") && !r.IsNewerThan("0.9")
+            && ReleaseInfo.ParseVersion("Version0.8.10")! > ReleaseInfo.ParseVersion("0.8.9")!
+            && ReleaseInfo.Parse("{\"tag_name\":\"v1.0\",\"prerelease\":true}") == null;
+        Console.WriteLine($"{(ok ? "PASS" : "FAIL")} update: read GitHub release and compare versions");
+        return ok ? 0 : 1;
     }
 
     private static List<TestPage> Expected(string kind)

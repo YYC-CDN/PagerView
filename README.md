@@ -27,6 +27,7 @@ a single, modern program for watching pager traffic, with the favorites and igno
 ### Messages
 - **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize).
 - **Frequency column with names**: View > Show frequency column, then View > Show frequency name instead of MHz to see your saved names (e.g. "American Messaging"). Handy for seeing which channel is busiest.
+- **Updates itself, and stays portable**: when a new release is out, PagerView offers Update now / Skip this version / Later. Update now downloads the release, swaps the files in your PagerView folder and restarts. Nothing is installed in Windows, and your settings and favorites are kept.
 - **Double-click any page** (or press Enter) to read the whole thing, wrapped, with clickable links and Copy / Open link buttons.
 - **One row per page, not per pager**: when the same page goes out to a dozen pagers within 2 minutes, it shows once with "+11" after the capcode. Hover the capcode, or double-click the page, to see them all.
 - **Hide the junk** (each one can be switched off in the View menu):
@@ -104,7 +105,9 @@ See `build/BUILD.txt` for how the release folder is published.
 PagerView sends an anonymous "app started" count so the developer can see how many people use it.
 **You can turn it off any time** by unticking Help > Developer Logging (hover it for details).
 Each start sends one request to GoatCounter containing only `PagerView <version> started`.
-No names, machine details, frequencies, settings, filters or pages are ever sent. Nothing else in PagerView uses the internet.
+No names, machine details, frequencies, settings, filters or pages are ever sent.
+
+PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off under Help > Check for updates when PagerView starts. Nothing else in PagerView uses the internet.
 
 ---
 
