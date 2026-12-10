@@ -36,11 +36,16 @@ public sealed class UpdateForm : Form
         {
             Text = $"PagerView {release.VersionText} is available. You have {Branding.Version}.{size}\n" +
                    "Updating replaces the files in your PagerView folder and restarts it. Your settings, favorites and logs are kept.",
-            Dock = DockStyle.Top,
-            Height = 52,
-            Padding = new Padding(8, 8, 8, 0),
+            AutoSize = true,
+            Padding = new Padding(8, 8, 8, 6),
             UseMnemonic = false,
         };
+        // Wraps to the window width and grows as tall as the text needs (no cut-off lines at any DPI).
+        var topPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        topPanel.Controls.Add(top);
+        void FitTop() => top.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
+        Resize += (_, _) => FitTop();
+        Load += (_, _) => FitTop();
         var notes = new TextBox
         {
             Multiline = true,
@@ -50,7 +55,7 @@ public sealed class UpdateForm : Form
             BorderStyle = BorderStyle.None,
             BackColor = theme.GridBack,
             ForeColor = theme.Text,
-            Text = string.IsNullOrWhiteSpace(release.Notes) ? "(No release notes.)" : release.Notes.Replace("\r\n", "\n").Replace("\n", "\r\n"),
+            Text = string.IsNullOrWhiteSpace(release.Notes) ? "(No release notes.)" : PlainNotes(release.Notes),
         };
         var notesPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8), BackColor = theme.GridBack };
         notesPanel.Controls.Add(notes);
@@ -91,7 +96,21 @@ public sealed class UpdateForm : Form
         Controls.Add(_status);
         Controls.Add(_bar);
         Controls.Add(buttons);
-        Controls.Add(top);
+        Controls.Add(topPanel);
+    }
+
+    // GitHub release notes are Markdown; show them as plain text (no ##, ** or backticks).
+    private static string PlainNotes(string md)
+    {
+        var lines = md.Replace("\r\n", "\n").Split('\n').Select(l =>
+        {
+            string t = System.Text.RegularExpressions.Regex.Replace(l, @"^\s{0,3}#{1,6}\s*", "");
+            t = t.Replace("**", "").Replace("__", "").Replace("`", "");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"^(\s*)[-*]\s+", "$1•  ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\[([^\]]+)\]\([^)]+\)", "$1");
+            return t;
+        });
+        return string.Join("\r\n", lines).Trim();
     }
 
     private async Task UpdateNow()
