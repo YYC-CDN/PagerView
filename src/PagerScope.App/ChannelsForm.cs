@@ -16,15 +16,14 @@ public sealed class ChannelsForm : Form
         Text = "Channels to decode";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterParent;
-        Size = new Size(460, 460);
+        Size = new Size(560, 480);
         MinimumSize = new Size(360, 300);
         Font = new Font("Segoe UI", 9f);
 
         var help = new Label
         {
-            Dock = DockStyle.Top,
-            Height = 40,
-            Padding = new Padding(8, 6, 8, 0),
+            AutoSize = true,
+            Padding = new Padding(8, 6, 8, 6),
             UseMnemonic = false,
             Text = "Tick the frequencies to decode together. They all come from one dongle, so keep them within about " +
                    $"{maxSpanHz / 1e6:0.0} MHz of each other."
@@ -71,7 +70,13 @@ public sealed class ChannelsForm : Form
         Controls.Add(_list);
         Controls.Add(_span);
         Controls.Add(buttons);
-        Controls.Add(help);
+        // Wraps to the window width and grows as tall as the text needs (no cut-off lines at any DPI).
+        var helpPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        helpPanel.Controls.Add(help);
+        void FitHelp() => help.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
+        Resize += (_, _) => FitHelp();
+        Load += (_, _) => FitHelp();
+        Controls.Add(helpPanel);
         theme.Apply(this);
         _list.BackColor = theme.GridBack;
         _list.ForeColor = theme.Text;

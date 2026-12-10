@@ -28,7 +28,12 @@ public sealed class MessageViewForm : Form
         {
             header += $"\nAlso sent to {others.Count} more: " + string.Join(", ", others);
         }
-        var top = new Label { Text = header, Dock = DockStyle.Top, Height = others != null && others.Count > 0 ? 46 : 26, Padding = new Padding(8, 6, 8, 0), ForeColor = theme.DimText, UseMnemonic = false };
+        var top = new Label { Text = header, AutoSize = true, Padding = new Padding(8, 6, 8, 4), ForeColor = theme.DimText, UseMnemonic = false };
+        var topPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        topPanel.Controls.Add(top);
+        void FitTop() => top.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
+        Resize += (_, _) => FitTop();
+        Load += (_, _) => FitTop();
 
         string body = m.Text.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim('\n');
         var box = new RichTextBox
@@ -74,7 +79,7 @@ public sealed class MessageViewForm : Form
 
         Controls.Add(bodyPanel);
         Controls.Add(buttons);
-        Controls.Add(top);
+        Controls.Add(topPanel);
     }
 
     private void OpenLink(string url)

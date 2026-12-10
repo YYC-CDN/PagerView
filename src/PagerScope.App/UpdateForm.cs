@@ -72,6 +72,13 @@ public sealed class UpdateForm : Form
         }
         _status.ForeColor = theme.DimText;
         AcceptButton = _update;
+        // A read-only text box that gets focus selects all its text; start with the Update button focused instead.
+        Shown += (_, _) =>
+        {
+            ActiveControl = _update;
+            notes.SelectionStart = 0;
+            notes.SelectionLength = 0;
+        };
 
         _update.Click += async (_, _) => await UpdateNow();
         _skip.Click += (_, _) => { SkipThisVersion = true; DialogResult = DialogResult.Cancel; };

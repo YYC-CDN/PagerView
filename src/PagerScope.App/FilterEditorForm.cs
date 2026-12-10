@@ -28,10 +28,9 @@ public sealed class FilterEditorForm : Form
 
         var help = new Label
         {
-            Dock = DockStyle.Top,
-            Height = 70,
+            AutoSize = true,
             UseMnemonic = false,
-            Padding = new Padding(8, 6, 8, 0),
+            Padding = new Padding(8, 6, 8, 6),
             Text = "Capcode rules: '?' matches any digit (12????? = every capcode starting with 12). " +
                    "Text rules: not case sensitive; join words with & to require all of them; '?' matches any one character; " +
                    "start with ^ for 'page starts with'; tick Exact for 'whole page is exactly this'. A capcode rule with text needs both.\n" +
@@ -106,7 +105,12 @@ public sealed class FilterEditorForm : Form
 
         Controls.Add(_grid);
         Controls.Add(buttons);
-        Controls.Add(help);
+        var helpPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        helpPanel.Controls.Add(help);
+        void FitHelp() => help.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
+        Resize += (_, _) => FitHelp();
+        Load += (_, _) => FitHelp();
+        Controls.Add(helpPanel);
     }
 
     private int AddRow(FilterRule r, bool atTop = false)
