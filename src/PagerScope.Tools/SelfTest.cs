@@ -63,6 +63,7 @@ public static class SelfTest
         failures += IqChecks();
         failures += FilterChecks();
         failures += ReleaseChecks();
+        failures += SamePageChecks();
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         return failures == 0 ? 0 : 1;
     }
@@ -228,6 +229,18 @@ public static class SelfTest
         bool spOk = k.Evaluate(new PagerMessage { Capcode = 7, Text = "spam  alert<LF>2 call" }).Rejected;
         Console.WriteLine($"{(spOk ? "PASS" : "FAIL")} filter: extra spaces still match");
         return failures + (favWins ? 0 : 1) + (lfOk ? 0 : 1) + (spOk ? 0 : 1);
+    }
+
+    private static int SamePageChecks()
+    {
+        string a = "SECURITY CALLS  NEEDS: Patient Standby  LOCATION: Emergency Dept  PROBLEM:  Standby in ED 47.     CALLER: Brian  CALLBACK #: Radio";
+        string b = "SECURITY CALLS  NEEDS: Patient Standby  LOCATION: Emergency DeptROBLEM:  Standby irt7D 47.     CALLER: Bri7P\" CALLBACK #: RadioR:";
+        string c = "SECURITY CALLS  NEEDS: Patient Standby  LOCATION: Emergency Dept  PROBLEM:  Standby in ED 47.     CALLE07Pan  CALLBACK #: Radio!y4";
+        string d = "SECURITY CALLS  NEEDS: Wheelchair  LOCATION: Main Lobby  PROBLEM:  Visitor needs help at front desk.  CALLER: Sam  CALLBACK #: 5551234";
+        bool ok = SamePage.Similar(a, b) && SamePage.Similar(a, c) && SamePage.Similar(b, c) && !SamePage.Similar(a, d)
+            && !SamePage.Similar("CODE BLUE RM 12", "CODE BLUE RM 14") && SamePage.Similar("CODE BLUE RM 12", "CODE BLUE  RM 12");
+        Console.WriteLine($"{(ok ? "PASS" : "FAIL")} group: same page with a few garbled characters");
+        return ok ? 0 : 1;
     }
 
     private static int ReleaseChecks()

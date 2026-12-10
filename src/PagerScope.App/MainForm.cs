@@ -1125,6 +1125,22 @@ public sealed partial class MainForm : Form
         return (hz / 1e6).ToString("0.0000");
     }
 
+    // Widens (never narrows) a short column so names like "American Messaging" and "420012345 +3" are not cut off.
+    private static void FitColumn(DataGridView grid, int col, string text)
+    {
+        DataGridViewColumn c = grid.Columns[col];
+        if (string.IsNullOrEmpty(text) || !c.Visible || c.AutoSizeMode == DataGridViewAutoSizeColumnMode.Fill)
+        {
+            return;
+        }
+        Font font = grid.DefaultCellStyle.Font ?? grid.Font;
+        int need = TextRenderer.MeasureText(text, font).Width + 14;
+        if (need > c.Width && need < 400)
+        {
+            c.Width = need;
+        }
+    }
+
     private void RefreshFreqCells()
     {
         foreach (DataGridView grid in new[] { _grid, _favGrid })
@@ -1139,6 +1155,7 @@ public sealed partial class MainForm : Form
                 if (row.Tag is PagerMessage m)
                 {
                     row.Cells[ColFreq].Value = FreqCell(m.FrequencyHz);
+                    FitColumn(grid, ColFreq, (string)row.Cells[ColFreq].Value);
                 }
             }
         }
@@ -1248,8 +1265,20 @@ public sealed partial class MainForm : Form
             if (hidden == null && _groupSame.Checked && FindSamePage(entry) is Entry group)
             {
                 // The same page to another pager: one row with "+N" instead of a new row (like PDW's message-only duplicate check).
-                group.Others.Add(m.CapcodeText);
-                UpdateCapcodeCell(group);
+                if (group.Message.HasErrors && !m.HasErrors)
+                {
+                    // Show the clean copy instead of the damaged one; the damaged one's capcode joins the "+N" list.
+                    var better = new Entry(m, group.Favorite, null);
+                    better.Others.Add(group.Message.CapcodeText);
+                    better.Others.AddRange(group.Others);
+                    _all[_all.IndexOf(group)] = better;
+                    RebuildGrid();
+                }
+                else
+                {
+                    group.Others.Add(m.CapcodeText);
+                    UpdateCapcodeCell(group);
+                }
                 if (_logToFile.Checked)
                 {
                     _log.Write(m, result.Label);
@@ -1371,7 +1400,7 @@ public sealed partial class MainForm : Form
                 break;
             }
             if (g.Hidden == null && g.InFavPane == e.InFavPane && g.Message.Capcode != m.Capcode
-                && !g.Others.Contains(m.CapcodeText) && string.Equals(g.Message.Text.Trim(), text, StringComparison.Ordinal))
+                && !g.Others.Contains(m.CapcodeText) && SamePage.Similar(g.Message.Text, text))
             {
                 return g;
             }
@@ -1388,6 +1417,7 @@ public sealed partial class MainForm : Form
             {
                 row.Cells[ColCapcode].Value = g.CapcodeCell;
                 row.Cells[ColCapcode].ToolTipText = string.Join("\n", new[] { g.Message.CapcodeText }.Concat(g.Others));
+                FitColumn(grid, ColCapcode, g.CapcodeCell);
                 break;
             }
         }
@@ -1465,6 +1495,8 @@ public sealed partial class MainForm : Form
         }
         DataGridViewRow row = grid.Rows[i];
         row.Tag = m;
+        FitColumn(grid, ColFreq, (string)cells[ColFreq]);
+        FitColumn(grid, ColCapcode, (string)cells[ColCapcode]);
         if (e.Hidden != null)
         {
             row.DefaultCellStyle.ForeColor = _theme.DimText;
