@@ -121,6 +121,7 @@ public sealed partial class MainForm : Form
         _showType.CheckedChanged += (_, _) => ApplyColumns();
         _showLabel.CheckedChanged += (_, _) => ApplyColumns();
         _showFrequency.CheckedChanged += (_, _) => ApplyColumns();
+        _showFreqName.CheckedChanged += (_, _) => { if (_showFreqName.Checked && !_showFrequency.Checked) { _showFrequency.Checked = true; } RefreshFreqCells(); };
         _newestFirst.CheckedChanged += (_, _) => RebuildGrid();
         _showHidden.CheckedChanged += (_, _) => RebuildGrid();
         _showScope.CheckedChanged += (_, _) => _scope.Visible = _showScope.Checked;
@@ -256,6 +257,7 @@ public sealed partial class MainForm : Form
         foreach (DataGridView grid in new[] { _grid, _favGrid })
         {
             grid.Columns[ColFreq].Visible = _showFrequency.Checked;
+            grid.Columns[ColFreq].HeaderText = _showFreqName.Checked ? "Frequency" : "MHz";
             grid.Columns[ColCapcode].Visible = _showCapcode.Checked;
             grid.Columns[ColType].Visible = _showType.Checked;
             grid.Columns[ColLabel].Visible = _showLabel.Checked;
@@ -325,6 +327,7 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(MenuToggle(_dropDuplicates));
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(MenuToggle(_showFrequency));
+        view.DropDownItems.Add(MenuToggle(_showFreqName));
         view.DropDownItems.Add(MenuToggle(_showCapcode));
         view.DropDownItems.Add(MenuToggle(_showType));
         view.DropDownItems.Add(MenuToggle(_showLabel));
@@ -631,25 +634,10 @@ public sealed partial class MainForm : Form
         return new DataGridViewTextBoxColumn { HeaderText = name, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable };
     }
 
-    // Asked once. Nothing is sent unless the user says yes; Help menu changes it later.
+    // Opt-in only, from the Help menu. Nothing is sent unless the user ticks it there.
     private void AskUsageCount()
     {
-        if (!PagerView.Usage.UsageCounter.Configured)
-        {
-            return;
-        }
-        if (!_settings.UsageCountAsked)
-        {
-            _settings.UsageCountAsked = true;
-            var answer = MessageBox.Show(this,
-                "Help the developer see how many people use PagerView?\n\n" +
-                "If you say Yes, each time PagerView starts it sends one anonymous count containing only " +
-                "\"PagerView " + Branding.Version + " started\". No names, frequencies, settings or pages are ever sent.\n\n" +
-                "You can change this any time under Help.",
-                "PagerView", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            _settings.UsageCountAllowed = answer == DialogResult.Yes;
-        }
-        if (_settings.UsageCountAllowed)
+        if (PagerView.Usage.UsageCounter.Configured && _settings.UsageCountAllowed)
         {
             PagerView.Usage.UsageCounter.SendStart(Branding.Version);
         }
@@ -724,6 +712,7 @@ public sealed partial class MainForm : Form
         _showScope.Checked = _settings.ShowScope;
         _showRadio.Checked = _settings.ShowRadio;
         _showFrequency.Checked = _settings.ShowFrequency;
+        _showFreqName.Checked = _settings.ShowFrequencyName;
         _log.Folder = _settings.LogFolder;
     }
 
@@ -753,6 +742,7 @@ public sealed partial class MainForm : Form
         _settings.ShowScope = _showScope.Checked;
         _settings.ShowRadio = _showRadio.Checked;
         _settings.ShowFrequency = _showFrequency.Checked;
+        _settings.ShowFrequencyName = _showFreqName.Checked;
         _settings.Save();
     }
 
@@ -995,6 +985,43 @@ public sealed partial class MainForm : Form
         string t = DisplayText(m.Text).Trim();
         _lastRejected = $"{what} : {m.CapcodeText} " + (t.Length > 60 ? t.Substring(0, 60) + "..." : t);
         _lastRejectedAt = DateTime.Now;
+    }
+
+    // Frequency column: MHz, or the saved-frequency name (falls back to MHz when it has no name).
+    private string FreqCell(double hz)
+    {
+        if (hz <= 0)
+        {
+            return "";
+        }
+        if (_showFreqName.Checked)
+        {
+            SavedFrequency? saved = _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name));
+            if (saved != null)
+            {
+                return saved.Name;
+            }
+        }
+        return (hz / 1e6).ToString("0.0000");
+    }
+
+    private void RefreshFreqCells()
+    {
+        foreach (DataGridView grid in new[] { _grid, _favGrid })
+        {
+            grid.Columns[ColFreq].HeaderText = _showFreqName.Checked ? "Frequency" : "MHz";
+            if (_showFreqName.Checked && grid.Columns[ColFreq].Width < 140)
+            {
+                grid.Columns[ColFreq].Width = 140;
+            }
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                if (row.Tag is PagerMessage m)
+                {
+                    row.Cells[ColFreq].Value = FreqCell(m.FrequencyHz);
+                }
+            }
+        }
     }
 
     private string ChannelName(double hz)
@@ -1305,7 +1332,7 @@ public sealed partial class MainForm : Form
         {
             text = $"[hidden: {e.Hidden}]  {text}";
         }
-        object[] cells = { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000") : "", e.CapcodeCell, TypeName(m.Type), e.Favorite?.Label ?? "", text };
+        object[] cells = { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), FreqCell(m.FrequencyHz), e.CapcodeCell, TypeName(m.Type), e.Favorite?.Label ?? "", text };
         int i;
         if (_newestFirst.Checked)
         {

@@ -26,6 +26,7 @@ a single, modern program for watching pager traffic, with the favorites and igno
 
 ### Messages
 - **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize).
+- **Frequency column with names**: View > Show frequency column, then View > Show frequency name instead of MHz to see your saved names (e.g. "American Messaging"). Handy for seeing which channel is busiest.
 - **Double-click any page** (or press Enter) to read the whole thing, wrapped, with clickable links and Copy / Open link buttons.
 - **One row per page, not per pager**: when the same page goes out to a dozen pagers within 2 minutes, it shows once with "+11" after the capcode. Hover the capcode, or double-click the page, to see them all.
 - **Hide the junk** (each one can be switched off in the View menu):
@@ -100,8 +101,8 @@ See `build/BUILD.txt` for how the release folder is published.
 
 ## Privacy
 
-PagerView asks once, on first start, whether it may send an anonymous "app started" count.
-**It is off unless you say Yes**, and you can change it any time under Help.
+PagerView can send an anonymous "app started" count to help the developer see how many people use it.
+**It is off unless you turn it on** under Help > Send anonymous 'app started' count. PagerView never asks or nags about it.
 If you allow it, each start sends one request to GoatCounter containing only `PagerView <version> started`.
 No names, machine details, frequencies, settings, filters or pages are ever sent. Nothing else in PagerView uses the internet.
 

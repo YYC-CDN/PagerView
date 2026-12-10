@@ -23,6 +23,7 @@ public sealed partial class MainForm
     private readonly Splitter _radioSplitter = new() { Dock = DockStyle.Top, Height = 5 };
     private readonly CheckBox _showRadio = new() { Text = "Radio panel (waterfall)" };
     private readonly CheckBox _showFrequency = new() { Text = "Show frequency column" };
+    private readonly CheckBox _showFreqName = new() { Text = "Show frequency name instead of MHz" };
     private readonly TrackBar _gainBar = new() { Width = 84, Minimum = 0, Maximum = 28, TickStyle = TickStyle.None, AutoSize = false, Height = 22, Margin = new Padding(0, 2, 0, 0) };
     private readonly Label _gainText = new() { AutoSize = true, Text = "Auto", Padding = new Padding(0, 5, 0, 0), MinimumSize = new Size(40, 0) };
     private readonly LevelMeter _adc = new() { Width = 170, Height = 14, Margin = new Padding(3, 2, 3, 2), Caption = "ADC" };
@@ -384,6 +385,7 @@ public sealed partial class MainForm
         _settings.SavedFrequencies.Add(new SavedFrequency { Hz = hz, Name = name.Trim() });
         _settings.Save();
         RefreshSavedFrequencies();
+        RefreshFreqCells();
         _statusText.Text = $"Saved {hz / 1e6:0.0000} MHz";
     }
 

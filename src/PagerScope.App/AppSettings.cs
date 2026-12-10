@@ -30,6 +30,7 @@ public sealed class AppSettings
     public bool ShowLabel { get; set; }
     public bool ShowScope { get; set; } = true;
     public bool ShowFrequency { get; set; }
+    public bool ShowFrequencyName { get; set; }
 
     // Radio (RTL-SDR) input.
     public string Source { get; set; } = "sdr"; // "sdr" or "audio"
