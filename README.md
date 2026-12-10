@@ -8,7 +8,7 @@
 No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
 
 PagerView does one thing: FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted
-a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know. Need POCSAG? I'm thinking about adding it. 
+a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know. Need POCSAG? I'm thinking about adding it in the near future, I just don't have any strong signals near me. 
 
 
 ![PagerView decoding several FLEX channels](docs/screenshot-1.png)
@@ -107,7 +107,7 @@ See `build/BUILD.txt` for how the release folder is published.
 PagerView sends an anonymous "app started" count so the developer can see how many people use it.
 **You can turn it off any time** by unticking Help > Developer Logging (hover it for details).
 Each start sends one request to GoatCounter containing only `PagerView <version> started`.
-No names, machine details, frequencies, settings, filters or pages are ever sent.
+No names, machine details, frequencies, settings, filters, pages, IP addresses or anything else are ever sent.
 
 PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off under Help > Check for updates when PagerView starts. Nothing else in PagerView uses the internet.
 
@@ -117,7 +117,7 @@ PagerView also asks GitHub whether a newer release is out (a few seconds after s
 
 Pager traffic often includes medical and personal information. Laws about receiving it, and especially
 about sharing or acting on it, vary by country and state. Listen for the hobby, keep what you hear to yourself,
-and blur capcodes and message text before posting screenshots.
+and blur capcodes and message text before posting screenshots. 
 
 ---
 
