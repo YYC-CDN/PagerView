@@ -39,7 +39,8 @@ public sealed class FilterEditorForm : Form
         };
 
         _grid.Dock = DockStyle.Fill;
-        _grid.AllowUserToAddRows = true;
+        // No add-row at the bottom: new rules start on an empty line at the TOP (Add new rule / Ctrl+N).
+        _grid.AllowUserToAddRows = false;
         _grid.AllowUserToDeleteRows = true;
         _grid.RowHeadersWidth = 24;
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -56,11 +57,6 @@ public sealed class FilterEditorForm : Form
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Label", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Hits", Width = 60, ReadOnly = true });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Last hit", Width = 130, ReadOnly = true });
-        _grid.DefaultValuesNeeded += (_, e) =>
-        {
-            e.Row.Cells[0].Value = Favorite;
-            e.Row.Cells[1].Value = ByCapcode;
-        };
 
         foreach (FilterRule r in set.Rules)
         {
@@ -71,6 +67,11 @@ public sealed class FilterEditorForm : Form
             int i = AddRow(newRule, atTop: true);
             _grid.CurrentCell = _grid.Rows[i].Cells[newRule.Kind == FilterKind.Capcode ? ColLabel : 3];
         }
+        else
+        {
+            // Ready to type: an empty line at the top (left out on Save if nothing is typed in it).
+            AddEmptyRowAtTop(edit: false);
+        }
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
         var save = new Button { Text = "Save", Width = 90, DialogResult = DialogResult.OK };
@@ -78,6 +79,17 @@ public sealed class FilterEditorForm : Form
         var delete = new Button { Text = "Delete selected", AutoSize = true };
         var dedupe = new Button { Text = "Remove duplicates", AutoSize = true };
         dedupe.Click += (_, _) => RemoveDuplicates();
+        var add = new Button { Text = "Add new rule", AutoSize = true };
+        add.Click += (_, _) => AddEmptyRowAtTop(edit: true);
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            if (e.Control && e.KeyCode == Keys.N)
+            {
+                AddEmptyRowAtTop(edit: true);
+                e.Handled = e.SuppressKeyPress = true;
+            }
+        };
         var up = new Button { Text = "Move up", AutoSize = true };
         var down = new Button { Text = "Move down", AutoSize = true };
         up.Click += (_, _) => MoveSelected(-1);
@@ -88,6 +100,7 @@ public sealed class FilterEditorForm : Form
         buttons.Controls.Add(dedupe);
         buttons.Controls.Add(down);
         buttons.Controls.Add(up);
+        buttons.Controls.Add(add);
         delete.Click += (_, _) =>
         {
             foreach (DataGridViewRow row in _grid.SelectedRows)
@@ -111,6 +124,29 @@ public sealed class FilterEditorForm : Form
         Resize += (_, _) => FitHelp();
         Load += (_, _) => FitHelp();
         Controls.Add(helpPanel);
+    }
+
+    private static bool IsEmptyRow(DataGridViewRow row) =>
+        string.IsNullOrWhiteSpace(row.Cells[2].Value as string) && string.IsNullOrEmpty(row.Cells[3].Value as string);
+
+    // Puts an empty rule (Favorite, by capcode) at the top and puts the cursor in its Capcode cell.
+    // Reuses the top line if it is already empty, so clicking twice doesn't stack up blank lines.
+    private void AddEmptyRowAtTop(bool edit)
+    {
+        _grid.EndEdit();
+        if (_grid.Rows.Count == 0 || _grid.Rows[0].Tag != null || !IsEmptyRow(_grid.Rows[0]))
+        {
+            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "");
+        }
+        _grid.FirstDisplayedScrollingRowIndex = 0;
+        _grid.ClearSelection();
+        _grid.CurrentCell = _grid.Rows[0].Cells[2];
+        _grid.Rows[0].Selected = true;
+        if (edit)
+        {
+            _grid.Focus();
+            _grid.BeginEdit(true);
+        }
     }
 
     private int AddRow(FilterRule r, bool atTop = false)
