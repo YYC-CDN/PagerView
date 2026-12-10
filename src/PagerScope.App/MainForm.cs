@@ -851,6 +851,7 @@ public sealed partial class MainForm : Form
         _showCapcode.Checked = _settings.ShowCapcode;
         _showType.Checked = _settings.ShowType;
         _showLabel.Checked = _settings.ShowLabel;
+        _showHidden.Checked = _settings.ShowHidden;
         _showScope.Checked = _settings.ShowScope;
         _showRadio.Checked = _settings.ShowRadio;
         _showFrequency.Checked = _settings.ShowFrequency;
@@ -881,6 +882,7 @@ public sealed partial class MainForm : Form
         _settings.ShowCapcode = _showCapcode.Checked;
         _settings.ShowType = _showType.Checked;
         _settings.ShowLabel = _showLabel.Checked;
+        _settings.ShowHidden = _showHidden.Checked;
         _settings.ShowScope = _showScope.Checked;
         _settings.ShowRadio = _showRadio.Checked;
         _settings.ShowFrequency = _showFrequency.Checked;
