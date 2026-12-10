@@ -6,7 +6,7 @@ namespace PagerScope.App;
 /// <summary>Logo, icon and the start-up splash screen.</summary>
 internal static class Branding
 {
-    public const string Version = "0.9.3";
+    public const string Version = "0.9.4";
 
     private static Icon? _icon;
 

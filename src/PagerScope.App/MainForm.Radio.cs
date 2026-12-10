@@ -366,6 +366,7 @@ public sealed partial class MainForm
         };
         radio.DropDownItems.Add(pocsag);
         radio.DropDown.ShowItemToolTips = true;
+        radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
         radio.DropDownItems.Add("Rename the selected saved frequency...", null, (_, _) => RenameSavedFrequency());
@@ -377,10 +378,12 @@ public sealed partial class MainForm
         radio.DropDownOpening += (_, _) => ppm.Text = $"Frequency correction (PPM: {_ppm.Value})...";
         radio.DropDownItems.Add(ppm);
         radio.DropDownItems.Add(new ToolStripSeparator());
-        radio.DropDownItems.Add(new ToolStripMenuItem("Zoom in", null, (_, _) => _waterfall.Zoom(2), Keys.Control | Keys.Oemplus));
-        radio.DropDownItems.Add(new ToolStripMenuItem("Zoom out", null, (_, _) => _waterfall.Zoom(0.5), Keys.Control | Keys.OemMinus));
-        radio.DropDownItems.Add("Show the whole band", null, (_, _) => _waterfall.ResetView());
-        radio.DropDownItems.Add("Reset waterfall view", null, (_, _) => ResetRadioView());
+        var waterfall = new ToolStripMenuItem("Waterfall");
+        waterfall.DropDownItems.Add(new ToolStripMenuItem("Zoom in", null, (_, _) => _waterfall.Zoom(2), Keys.Control | Keys.Oemplus));
+        waterfall.DropDownItems.Add(new ToolStripMenuItem("Zoom out", null, (_, _) => _waterfall.Zoom(0.5), Keys.Control | Keys.OemMinus));
+        waterfall.DropDownItems.Add("Show the whole band", null, (_, _) => _waterfall.ResetView());
+        waterfall.DropDownItems.Add("Reset waterfall view (whole band, default floor and range)", null, (_, _) => ResetRadioView());
+        radio.DropDownItems.Add(waterfall);
         return radio;
     }
 

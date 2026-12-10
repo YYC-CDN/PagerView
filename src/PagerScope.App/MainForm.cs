@@ -312,39 +312,40 @@ public sealed partial class MainForm : Form
 
     private void BuildMenu()
     {
+        // File: recordings, the page log and screenshots.
         var file = new ToolStripMenuItem("&File");
         file.DropDownItems.Add("Decode a recording...", null, async (_, _) => await DecodeFileAsync());
         _recordItem.Click += (_, _) => ToggleRecording();
         file.DropDownItems.Add(_recordItem);
-        var diag = new ToolStripMenuItem("Write a troubleshooting log") { CheckOnClick = true };
-        diag.CheckedChanged += (_, _) =>
-        {
-            _diagPath = diag.Checked ? Path.Combine(_log.Folder, $"troubleshooting-{DateTime.Now:yyyy-MM-dd-HHmmss}.txt") : null;
-            _statusText.Text = diag.Checked ? "Writing every decoded page, shown or not, to " + _diagPath : "Troubleshooting log stopped";
-        };
-        file.DropDownItems.Add(diag);
-        file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
+        file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add(MenuToggle(_logToFile));
         file.DropDownItems.Add("Open log folder", null, (_, _) => OpenLogFolder());
+        file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
 
         _startItem.ShortcutKeys = Keys.F5;
         _startItem.Click += (_, _) => ToggleRunning();
 
+        // View: what the window shows. The long lists of options are grouped in sub-menus.
         var view = new ToolStripMenuItem("&View");
         view.DropDownItems.Add(MenuToggle(_darkTheme));
         view.DropDownItems.Add(MenuToggle(_showRadio));
         view.DropDownItems.Add(MenuToggle(_showScope));
-        view.DropDownItems.Add("Reset waterfall view", null, (_, _) => ResetRadioView());
         view.DropDownItems.Add(new ToolStripSeparator());
-        view.DropDownItems.Add(MenuToggle(_hideErrors));
-        view.DropDownItems.Add(MenuToggle(_hideUnreadable));
-        view.DropDownItems.Add(MenuToggle(_hideTests));
+
+        var hide = new ToolStripMenuItem("Hide pages");
+        hide.DropDownItems.Add(MenuToggle(_hideErrors));
+        hide.DropDownItems.Add(MenuToggle(_hideUnreadable));
+        hide.DropDownItems.Add(MenuToggle(_hideTests));
+        hide.DropDownItems.Add(MenuToggle(_hideNumeric));
+        hide.DropDownItems.Add(MenuToggle(_hideTone));
+        view.DropDownItems.Add(hide);
         view.DropDownItems.Add(MenuToggle(_showHidden));
-        view.DropDownItems.Add(MenuToggle(_hideNumeric));
-        view.DropDownItems.Add(MenuToggle(_groupSame));
-        view.DropDownItems.Add(MenuToggle(_hideTone));
-        view.DropDownItems.Add(MenuToggle(_dropDuplicates));
+
+        var repeats = new ToolStripMenuItem("Repeated pages");
+        repeats.DropDownItems.Add(MenuToggle(_groupSame));
+        repeats.DropDownItems.Add(MenuToggle(_dropDuplicates));
         var window = new ToolStripMenuItem("Same page if repeated within");
         foreach (int min in new[] { 2, 5, 10, 15, 30 })
         {
@@ -359,43 +360,51 @@ public sealed partial class MainForm : Form
                 i.Checked = (int)i.Tag! == _settings.SamePageMinutes;
             }
         };
-        view.DropDownItems.Add(window);
-        view.DropDownItems.Add(new ToolStripSeparator());
-        view.DropDownItems.Add(MenuToggle(_showFrequency));
-        view.DropDownItems.Add(MenuToggle(_showFreqName));
-        view.DropDownItems.Add(MenuToggle(_showCapcode));
-        view.DropDownItems.Add(MenuToggle(_showType));
-        view.DropDownItems.Add(MenuToggle(_showLabel));
+        repeats.DropDownItems.Add(window);
+        view.DropDownItems.Add(repeats);
+
+        var columns = new ToolStripMenuItem("Columns");
+        columns.DropDownItems.Add(MenuToggle(_showFrequency));
+        columns.DropDownItems.Add(MenuToggle(_showFreqName));
+        columns.DropDownItems.Add(MenuToggle(_showCapcode));
+        columns.DropDownItems.Add(MenuToggle(_showType));
+        columns.DropDownItems.Add(MenuToggle(_showLabel));
+        view.DropDownItems.Add(columns);
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(MenuToggle(_newestFirst));
         view.DropDownItems.Add(MenuToggle(_autoScroll));
-        view.DropDownItems.Add(MenuToggle(_logToFile));
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
         view.DropDownItems.Add("Clear the favorites list (bottom)", null, (_, _) => ClearList(favorites: true));
         view.DropDownItems.Add(new ToolStripMenuItem("Clear both lists", null, (_, _) => ClearMessages(), Keys.Control | Keys.Shift | Keys.Delete));
 
+        // Favorites: the rules, the report, and how the rules behave.
         var filters = new ToolStripMenuItem("F&avorites");
-        filters.DropDownItems.Add("Edit favorites and ignore rules...", null, (_, _) => EditFilters(null));
+        filters.DropDownItems.Add(new ToolStripMenuItem("Edit favorites and ignore rules...", null, (_, _) => EditFilters(null)) { Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
         filters.DropDownItems.Add(new ToolStripMenuItem("Favorites report...", null, (_, _) => MakeFavoritesReport()) { ShortcutKeys = Keys.Control | Keys.R });
-        filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
-        filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
         filters.DropDownItems.Add(new ToolStripSeparator());
-        var beep = new ToolStripMenuItem("Beep on a favorite") { CheckOnClick = true, Checked = _settings.BeepOnFavorite };
-        beep.CheckedChanged += (_, _) => _settings.BeepOnFavorite = beep.Checked;
-        filters.DropDownItems.Add(beep);
         var useIgnore = new ToolStripMenuItem("Use ignore rules") { CheckOnClick = true, Checked = _settings.UseIgnoreRules };
         useIgnore.CheckedChanged += (_, _) => _settings.UseIgnoreRules = useIgnore.Checked;
         filters.DropDownOpening += (_, _) => useIgnore.Checked = _settings.UseIgnoreRules;
         filters.DropDownItems.Add(useIgnore);
-        filters.DropDownItems.Add("Clear the favorites list", null, (_, _) =>
-        {
-            _all.RemoveAll(e => e.InFavPane);
-            RebuildGrid();
-        });
+        var beep = new ToolStripMenuItem("Beep on a favorite") { CheckOnClick = true, Checked = _settings.BeepOnFavorite };
+        beep.CheckedChanged += (_, _) => _settings.BeepOnFavorite = beep.Checked;
+        filters.DropDownItems.Add(beep);
+        filters.DropDownItems.Add(new ToolStripSeparator());
+        filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
+        filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
 
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
+        help.DropDownItems.Add("PagerView on GitHub (news, issues, source)", null, (_, _) => OpenUrl("https://github.com/" + Updater.Repo));
+        help.DropDownItems.Add(new ToolStripSeparator());
+        var diag = new ToolStripMenuItem("Write a troubleshooting log") { CheckOnClick = true };
+        diag.CheckedChanged += (_, _) =>
+        {
+            _diagPath = diag.Checked ? Path.Combine(_log.Folder, $"troubleshooting-{DateTime.Now:yyyy-MM-dd-HHmmss}.txt") : null;
+            _statusText.Text = diag.Checked ? "Writing every decoded page, shown or not, to " + _diagPath : "Troubleshooting log stopped";
+        };
+        help.DropDownItems.Add(diag);
         var usage = new ToolStripMenuItem("Developer Logging")
         {
             CheckOnClick = true,
@@ -423,6 +432,12 @@ public sealed partial class MainForm : Form
         };
         autoUpdate.CheckedChanged += (_, _) => _settings.CheckUpdatesAtStart = autoUpdate.Checked;
         help.DropDownItems.Add(autoUpdate);
+        help.DropDownItems.Add(new ToolStripSeparator());
+        help.DropDownItems.Add("About PagerView", null, (_, _) => MessageBox.Show(this,
+            $"PagerView {Branding.Version}\nA FLEX and POCSAG pager decoder for RTL-SDR.\n\n" +
+            "Produced by MrBungle. Copyright (C) 2026 MrBungle.\n" +
+            "Free software under the GNU General Public License v3 or later (see LICENSE.txt). It comes with NO WARRANTY.\n\n" +
+            "https://github.com/" + Updater.Repo, "About PagerView"));
 
         _menu.Items.Add(file);
         _menu.Items.Add(_inputMenu);
@@ -1736,6 +1751,18 @@ public sealed partial class MainForm : Form
     private static string FormatLine(PagerMessage m)
     {
         return $"{m.Time:yyyy-MM-dd HH:mm:ss}\t{m.CapcodeText}\t{m.Type}\t{m.Text}";
+    }
+
+    private void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not open " + url + "\n" + ex.Message, Text);
+        }
     }
 
     private void OpenLogFolder()
