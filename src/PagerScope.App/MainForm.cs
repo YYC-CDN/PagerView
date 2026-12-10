@@ -111,6 +111,12 @@ public sealed partial class MainForm : Form
             {
                 _statusText.Text = $"Updated to PagerView {Branding.Version}";
             }
+            if (_settings.AutoStart && !_running)
+            {
+                var go = new System.Windows.Forms.Timer { Interval = 500 };
+                go.Tick += (_, _) => { go.Stop(); go.Dispose(); if (!_running) { ToggleRunning(); } };
+                go.Start();
+            }
             if (_settings.CheckUpdatesAtStart)
             {
                 var t = new System.Windows.Forms.Timer { Interval = 4000 };

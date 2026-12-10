@@ -330,6 +330,16 @@ public sealed partial class MainForm
     {
         var radio = new ToolStripMenuItem("&Radio");
         radio.DropDownItems.Add(new ToolStripMenuItem("Channels to decode...", null, (_, _) => PickChannels(), Keys.Control | Keys.K) { Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
+        var autoStart = new ToolStripMenuItem("Start decoding when PagerView opens")
+        {
+            CheckOnClick = true,
+            Checked = _settings.AutoStart,
+            AutoToolTip = false,
+            ToolTipText = "Starts listening on your channels as soon as PagerView opens, as if you clicked Start.",
+        };
+        autoStart.CheckedChanged += (_, _) => { _settings.AutoStart = autoStart.Checked; _settings.Save(); };
+        radio.DropDownItems.Add(autoStart);
+        radio.DropDown.ShowItemToolTips = true;
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
