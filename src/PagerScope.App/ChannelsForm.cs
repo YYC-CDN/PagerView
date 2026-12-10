@@ -49,7 +49,9 @@ public sealed class ChannelsForm : Form
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         var add = new Button { Text = "Add frequency...", AutoSize = true };
         var none = new Button { Text = "Untick all", AutoSize = true };
+        var rename = new Button { Text = "Rename...", AutoSize = true };
         add.Click += (_, _) => AddFrequency();
+        rename.Click += (_, _) => RenameSelected();
         none.Click += (_, _) =>
         {
             for (int i = 0; i < _list.Items.Count; i++)
@@ -62,6 +64,7 @@ public sealed class ChannelsForm : Form
         buttons.Controls.Add(ok);
         buttons.Controls.Add(none);
         buttons.Controls.Add(add);
+        buttons.Controls.Add(rename);
         AcceptButton = ok;
         CancelButton = cancel;
 
@@ -94,6 +97,43 @@ public sealed class ChannelsForm : Form
         _span.Text = $"{hz.Count} channel{(hz.Count == 1 ? "" : "s")}, spanning {span / 1e6:0.000} MHz. " +
                      (fits ? "Fits in one dongle." : $"Too wide for one dongle ({_maxSpanHz / 1e6:0.0} MHz): the outer ones will not decode.");
         _span.ForeColor = fits ? Color.FromArgb(60, 200, 110) : Color.OrangeRed;
+    }
+
+    // New names given with Rename... (applied even if the window is cancelled).
+    public Dictionary<double, string> Renamed { get; } = new();
+
+    private void RenameSelected()
+    {
+        if (_list.SelectedItem is not SavedFrequency sf)
+        {
+            MessageBox.Show(this, "Click a frequency in the list first, then Rename.", Text);
+            return;
+        }
+        string? name = AskName(sf);
+        if (name == null)
+        {
+            return;
+        }
+        sf.Name = name;
+        Renamed[sf.Hz] = name;
+        int i = _list.SelectedIndex;
+        bool ticked = _list.GetItemChecked(i);
+        _list.Items[i] = sf; // redraw with the new name
+        _list.SetItemChecked(i, ticked);
+    }
+
+    public static string? AskName(SavedFrequency sf, IWin32Window? owner = null)
+    {
+        using var f = new Form { Text = "Rename frequency", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(340, 104), MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false };
+        var l = new Label { Text = $"Name for {sf.Hz / 1e6:0.0000} MHz:", Left = 10, Top = 12, AutoSize = true };
+        var box = new TextBox { Left = 10, Top = 34, Width = 320, Text = sf.Name };
+        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 174, Top = 66, Width = 75 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 255, Top = 66, Width = 75 };
+        f.Controls.AddRange(new Control[] { l, box, ok, cancel });
+        f.AcceptButton = ok;
+        f.CancelButton = cancel;
+        f.Shown += (_, _) => box.SelectAll();
+        return f.ShowDialog(owner) == DialogResult.OK ? box.Text.Trim() : null;
     }
 
     private void AddFrequency()

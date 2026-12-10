@@ -342,6 +342,7 @@ public sealed partial class MainForm
         radio.DropDown.ShowItemToolTips = true;
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
+        radio.DropDownItems.Add("Rename the selected saved frequency...", null, (_, _) => RenameSavedFrequency());
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
         radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(MenuToggle(_autoGain));
@@ -397,6 +398,41 @@ public sealed partial class MainForm
         RefreshSavedFrequencies();
         RefreshFreqCells();
         _statusText.Text = $"Saved {hz / 1e6:0.0000} MHz";
+    }
+
+    private void SetSavedName(double hz, string name)
+    {
+        SavedFrequency? f = _settings.SavedFrequencies.FirstOrDefault(x => Math.Abs(x.Hz - hz) < 1000);
+        if (f != null)
+        {
+            f.Name = name;
+        }
+        else
+        {
+            _settings.SavedFrequencies.Add(new SavedFrequency { Hz = hz, Name = name });
+        }
+    }
+
+    // Rename the frequency picked in the Saved frequencies box (or the tuned one if it is saved).
+    private void RenameSavedFrequency()
+    {
+        SavedFrequency? f = _savedFreqs.SelectedItem as SavedFrequency
+            ?? _settings.SavedFrequencies.FirstOrDefault(x => Math.Abs(x.Hz - (_settings.MonitorHz > 0 ? _settings.MonitorHz : _freqDisplay.Hz)) < 1000);
+        if (f == null)
+        {
+            MessageBox.Show(this, "Pick a frequency in the Saved frequencies box first (or use Channels... > Rename).", Text);
+            return;
+        }
+        string? name = ChannelsForm.AskName(f, this);
+        if (name == null)
+        {
+            return;
+        }
+        SetSavedName(f.Hz, name);
+        _settings.Save();
+        RefreshSavedFrequencies();
+        RefreshFreqCells();
+        _statusText.Text = $"Renamed {f.Hz / 1e6:0.0000} MHz";
     }
 
     private void DeleteSavedFrequency()
@@ -604,7 +640,18 @@ public sealed partial class MainForm
     private void PickChannels()
     {
         using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate * 0.84, _theme);
-        if (form.ShowDialog(this) != DialogResult.OK)
+        DialogResult answer = form.ShowDialog(this);
+        if (form.Renamed.Count > 0)
+        {
+            foreach (var (hz, name) in form.Renamed)
+            {
+                SetSavedName(hz, name);
+            }
+            _settings.Save();
+            RefreshSavedFrequencies();
+            RefreshFreqCells();
+        }
+        if (answer != DialogResult.OK)
         {
             return;
         }
