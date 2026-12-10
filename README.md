@@ -101,9 +101,9 @@ See `build/BUILD.txt` for how the release folder is published.
 
 ## Privacy
 
-PagerView can send an anonymous "app started" count to help the developer see how many people use it.
-**It is off unless you turn it on** under Help > Send anonymous 'app started' count. PagerView never asks or nags about it.
-If you allow it, each start sends one request to GoatCounter containing only `PagerView <version> started`.
+PagerView sends an anonymous "app started" count so the developer can see how many people use it.
+**You can turn it off any time** by unticking Help > Developer Logging (hover it for details).
+Each start sends one request to GoatCounter containing only `PagerView <version> started`.
 No names, machine details, frequencies, settings, filters or pages are ever sent. Nothing else in PagerView uses the internet.
 
 ---

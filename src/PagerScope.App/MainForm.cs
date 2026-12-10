@@ -360,7 +360,18 @@ public sealed partial class MainForm : Form
 
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
-        var usage = new ToolStripMenuItem("Send anonymous 'app started' count") { CheckOnClick = true, Checked = _settings.UsageCountAllowed, Visible = PagerView.Usage.UsageCounter.Configured };
+        var usage = new ToolStripMenuItem("Developer Logging")
+        {
+            CheckOnClick = true,
+            Checked = _settings.UsageCountAllowed,
+            Visible = PagerView.Usage.UsageCounter.Configured,
+            AutoToolTip = false,
+            ToolTipText = "Helps the developer see how many people use PagerView.\n" +
+                          "Each time PagerView starts it sends one anonymous count: \"PagerView " + Branding.Version + " started\".\n" +
+                          "No names, frequencies, settings, filters or pages are ever sent.\n" +
+                          "Untick to turn it off.",
+        };
+        help.DropDown.ShowItemToolTips = true;
         usage.CheckedChanged += (_, _) => { _settings.UsageCountAllowed = usage.Checked; _settings.UsageCountAsked = true; };
         help.DropDownOpening += (_, _) => usage.Checked = _settings.UsageCountAllowed;
         help.DropDownItems.Add(usage);
@@ -634,9 +645,14 @@ public sealed partial class MainForm : Form
         return new DataGridViewTextBoxColumn { HeaderText = name, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable };
     }
 
-    // Opt-in only, from the Help menu. Nothing is sent unless the user ticks it there.
+    // Help > Developer Logging: on by default, untick to stop. A "No" given to the 0.8.3 pop-up is kept.
     private void AskUsageCount()
     {
+        if (!_settings.UsageCountAsked)
+        {
+            _settings.UsageCountAsked = true;
+            _settings.UsageCountAllowed = true;
+        }
         if (PagerView.Usage.UsageCounter.Configured && _settings.UsageCountAllowed)
         {
             PagerView.Usage.UsageCounter.SendStart(Branding.Version);
