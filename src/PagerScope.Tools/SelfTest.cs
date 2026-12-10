@@ -65,6 +65,7 @@ public static class SelfTest
         failures += ReleaseChecks();
         failures += SamePageChecks();
         failures += MeterChecks();
+        failures += SoftChecks();
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         return failures == 0 ? 0 : 1;
     }
@@ -283,6 +284,48 @@ public static class SelfTest
             bool ok = Math.Abs(got - wantSnr) <= 1.5;
             fails += ok ? 0 : 1;
             Console.WriteLine($"{(ok ? "PASS" : "FAIL")} meter: {bw / 1000:0} kHz channel, {wantSnr:0} dB burst reads {got:0.0} dB");
+        }
+        return fails;
+    }
+
+    // Words through noise with known content: how many words the hard decoder gives up on does Chase repair,
+    // and how many of its repairs are wrong. Wrong repairs must stay rare.
+    private static int SoftChecks()
+    {
+        int fails = 0;
+        foreach (double sigma in new[] { 0.40, 0.50, 0.60 })
+        {
+            var rng = new Random(3);
+            int hardFail = 0, fixedOk = 0, fixedWrong = 0, hardWrong = 0;
+            var rel = new float[32];
+            for (int t = 0; t < 200_000; t++)
+            {
+                uint word = Bch3121.Encode((uint)rng.Next(1 << 21));
+                uint rx = 0;
+                for (int k = 0; k < 32; k++)
+                {
+                    double v = (((word >> k) & 1) == 1 ? 1 : -1) + sigma * Gauss(rng);
+                    if (v > 0)
+                    {
+                        rx |= 1u << k;
+                    }
+                    rel[k] = (float)Math.Abs(v);
+                }
+                if (Bch3121.TryCorrect(rx, out uint hard, out _))
+                {
+                    hardWrong += hard != word ? 1 : 0;
+                    continue;
+                }
+                hardFail++;
+                if (SoftBch.TryChase(rx, rel, out uint soft, out _))
+                {
+                    if (soft == word) fixedOk++; else fixedWrong++;
+                }
+            }
+            double wrongShare = fixedOk + fixedWrong > 0 ? fixedWrong / (double)(fixedOk + fixedWrong) : 0;
+            bool ok = wrongShare < 0.02;
+            fails += ok ? 0 : 1;
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} soft: noise {sigma:0.00}: hard decoder gave up on {hardFail}, Chase repaired {fixedOk} correctly, {fixedWrong} wrongly ({wrongShare:P1}); hard miscorrections {hardWrong}");
         }
         return fails;
     }

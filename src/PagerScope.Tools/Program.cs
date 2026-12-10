@@ -34,7 +34,7 @@ switch (args[0])
         hub.MessageDecoded += m =>
         {
             count++;
-            Console.WriteLine($"{m.Protocol,-12} {m.CapcodeText,10} {m.Type,-7} {m.Detail,-22} {m.Text}{(m.HasErrors ? " [ERR]" : "")}");
+            Console.WriteLine($"{m.Protocol,-12} {m.CapcodeText,10} {m.Type,-7} {m.Detail,-22} {m.Text}{(m.HasErrors ? " [ERR]" : "")}{(m.RepairedWords > 0 ? $" [SOFT {m.RepairedWords}]" : "")}");
         };
         int chunk = int.Parse(Opt("--chunk", "0"));
         if (chunk > 0)

@@ -92,6 +92,10 @@ public sealed class SymbolSlicer
 
     public double Level => (_hi - _lo) / 2;
 
+    // The last symbol's sampled value relative to the levels: about -1, -1/3, +1/3, +1 for symbols 0..3.
+    // How far it sits from a decision line says how sure the decision was (used for soft-decision decoding).
+    public double LastSoft { get; private set; }
+
     public bool HasSignal => _quietSymbols < 64;
 
     // When true, the levels shrink if almost every symbol on both sides decides as inner (a weaker signal).
@@ -205,6 +209,7 @@ public sealed class SymbolSlicer
             _quietSymbols++;
         }
 
+        LastSoft = half > 0 ? mean / half : 0;
         double threshold = half * FourLevelThreshold;
         int symbol;
         if (mean >= 0)

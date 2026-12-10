@@ -18,6 +18,8 @@ public sealed class PagerMessage
     public int Function { get; init; } = -1;
     public string Text { get; init; } = "";
     public int CorrectedBits { get; init; }
+    // Words rebuilt by soft-decision decoding (more than two bad bits, fixed using bit confidence).
+    public int RepairedWords { get; init; }
     public bool HasErrors { get; init; }
     public string Detail { get; init; } = "";
 

@@ -42,6 +42,12 @@ public sealed class FlexDecoder
     private int _dataSymbols;
     private readonly byte[] _dataBuffer = new byte[3200 * 1760 / 1000 + 2];
     private readonly uint[][] _phaseTx = { new uint[PhaseWords], new uint[PhaseWords], new uint[PhaseWords], new uint[PhaseWords] };
+    private readonly float[] _dataSoft = new float[3200 * 1760 / 1000 + 2];
+    // Per phase, per word, per bit (index = bit number in the transmitted word): how sure the bit decision was.
+    private readonly float[][][] _phaseRel = Enumerable.Range(0, 4).Select(_ => Enumerable.Range(0, PhaseWords).Select(_ => new float[32]).ToArray()).ToArray();
+
+    // Soft-decision (Chase) repair of words with more than two bad bits. PAGERSCOPE_SOFT=0 turns it off for tests.
+    public static bool SoftDecision = Environment.GetEnvironmentVariable("PAGERSCOPE_SOFT") != "0";
 
     // adaptiveCornerHz: when set, the slicer learns the audio path's high-pass, starting from this corner.
     public FlexDecoder(double sampleRate, bool decisionFeedback = false, double? adaptiveCornerHz = null, double baselineGain = 0)
@@ -115,6 +121,7 @@ public sealed class FlexDecoder
                 break;
             case State.Data:
                 _dataBuffer[_dataSymbols] = (byte)rectified;
+                _dataSoft[_dataSymbols] = (float)(_inverted ? -_slicer.LastSoft : _slicer.LastSoft);
                 _dataSymbols++;
                 if (_dataSymbols >= _baud * 1760 / 1000 + 2)
                 {
@@ -238,6 +245,10 @@ public sealed class FlexDecoder
             int position = (counter >> 3) & 31;
             _phaseTx[first][word] |= bitA << (31 - position);
             _phaseTx[first + 1][word] |= bitB << (31 - position);
+            // Bit A is the sign (distance from the zero line); bit B is inner/outer (distance from the 2/3 lines).
+            float v = Math.Abs(_dataSoft[n + offset]);
+            _phaseRel[first][word][31 - position] = v;
+            _phaseRel[first + 1][word][31 - position] = Math.Abs(v - 2f / 3f);
         }
     }
 
@@ -315,9 +326,21 @@ public sealed class FlexDecoder
         var value = new uint[PhaseWords];
         var ok = new bool[PhaseWords];
         var fixedBits = new int[PhaseWords];
+        var repaired = new bool[PhaseWords];
         for (int i = 0; i < PhaseWords; i++)
         {
             ok[i] = TryWord(tx[i], out value[i], out fixedBits[i]);
+            if (!ok[i] && SoftDecision && SoftBch.TryChase(tx[i], _phaseRel[index][i], out uint fixedWord, out int flips))
+            {
+                ok[i] = true;
+                repaired[i] = true;
+                value[i] = ReverseData(fixedWord >> 11);
+                fixedBits[i] = flips;
+            }
+        }
+        if (repaired[0])
+        {
+            return; // the block information word must decode on its own
         }
         if (!ok[0])
         {
@@ -333,6 +356,16 @@ public sealed class FlexDecoder
         if (vectorStart < addressStart || vectorStart + (vectorStart - addressStart) > PhaseWords)
         {
             return;
+        }
+        // Soft repairs are only trusted inside message areas: address and vector words decide whether a page
+        // exists at all, so they must decode on their own (otherwise noise could be turned into fake pages).
+        for (int i = 0; i < vectorStart + (vectorStart - addressStart) && i < PhaseWords; i++)
+        {
+            if (repaired[i])
+            {
+                repaired[i] = false;
+                ok[i] = false;
+            }
         }
 
         string protocol = "FLEX " + _baud + "/" + _levels;
@@ -369,7 +402,7 @@ public sealed class FlexDecoder
             }
             uint viw = value[j];
             int type = (int)((viw >> 4) & 7);
-            var ctx = new PageContext(value, ok, fixedBits, j, longAddress, protocol, capcode, name);
+            var ctx = new PageContext(value, ok, fixedBits, repaired, j, longAddress, protocol, capcode, name);
             switch (type)
             {
                 case 5:
@@ -397,7 +430,7 @@ public sealed class FlexDecoder
         }
     }
 
-    private readonly record struct PageContext(uint[] Value, bool[] Ok, int[] FixedBits, int Vector, bool LongAddress, string Protocol, long Capcode, char Phase);
+    private readonly record struct PageContext(uint[] Value, bool[] Ok, int[] FixedBits, bool[] Repaired, int Vector, bool LongAddress, string Protocol, long Capcode, char Phase);
 
     private void EmitAlpha(PageContext c, uint viw, bool secure)
     {
@@ -418,6 +451,7 @@ public sealed class FlexDecoder
         var sb = new StringBuilder();
         bool errors = !c.Ok[headerIndex];
         int fixedBits = c.FixedBits[headerIndex];
+        int soft = c.Repaired[headerIndex] ? 1 : 0;
         for (int w = first; w <= end; w++)
         {
             if (!c.Ok[w])
@@ -426,8 +460,14 @@ public sealed class FlexDecoder
                 errors = true;
                 continue;
             }
-            fixedBits += c.FixedBits[w];
             uint dw = c.Value[w];
+            // All-zero / all-one words are idle fill (three NULs or three DELs), never text.
+            if (dw == 0 || dw == 0x1FFFFF)
+            {
+                continue;
+            }
+            fixedBits += c.FixedBits[w];
+            soft += c.Repaired[w] ? 1 : 0;
             for (int k = 0; k < 3; k++)
             {
                 // The first character of a first fragment is the message signature, not text.
@@ -444,7 +484,7 @@ public sealed class FlexDecoder
             }
         }
         string flag = continued == 1 ? "F" : fragment == 3 ? "K" : "C";
-        Emit(c, secure ? PageType.Binary : PageType.Alpha, TextUtil.TrimTrailingControl(sb.ToString()), errors, fixedBits, "frag " + flag, secure ? -1 : fragment, continued == 1);
+        Emit(c, secure ? PageType.Binary : PageType.Alpha, TextUtil.TrimTrailingControl(sb.ToString()), errors, fixedBits, "frag " + flag, secure ? -1 : fragment, continued == 1, soft);
     }
 
     private void EmitNumeric(PageContext c, uint viw, bool numbered)
@@ -550,7 +590,20 @@ public sealed class FlexDecoder
         Emit(c, PageType.Binary, sb.ToString().Trim(), errors, 0, "");
     }
 
-    private void Emit(PageContext c, PageType type, string text, bool errors, int fixedBits, string detail, int fragment = -1, bool more = false)
+    // Pages other than alpha: count repaired words among the address/vector words and the message area.
+    private static int CountRepaired(PageContext c)
+    {
+        int n = c.Repaired[c.Vector] ? 1 : 0;
+        uint viw = c.Value[c.Vector];
+        int start = (int)((viw >> 7) & 0x7F), length = (int)((viw >> 14) & 0x7F);
+        for (int w = start; w < start + length && w < c.Repaired.Length; w++)
+        {
+            n += c.Repaired[w] ? 1 : 0;
+        }
+        return n;
+    }
+
+    private void Emit(PageContext c, PageType type, string text, bool errors, int fixedBits, string detail, int fragment = -1, bool more = false, int repairedWords = -1)
     {
         string d = $"{_cycle:D2}.{_frame:D3} {c.Phase}";
         if (detail.Length > 0)
@@ -566,6 +619,7 @@ public sealed class FlexDecoder
             Text = text,
             HasErrors = errors,
             CorrectedBits = fixedBits,
+            RepairedWords = repairedWords >= 0 ? repairedWords : CountRepaired(c),
             Detail = d,
             Fragment = fragment,
             MoreFollows = more,

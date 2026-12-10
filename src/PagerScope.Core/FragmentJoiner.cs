@@ -11,6 +11,7 @@ public sealed class FragmentJoiner
         public readonly System.Text.StringBuilder Text = new();
         public bool Errors;
         public int Bits;
+        public int Repaired;
         public int Parts;
         public double LastSeconds;
     }
@@ -42,7 +43,7 @@ public sealed class FragmentJoiner
         }
         if (first && !m.MoreFollows)
         {
-            MessageReady?.Invoke(Clean(m, m.Text, m.HasErrors, m.CorrectedBits, 1, complete: true));
+            MessageReady?.Invoke(Clean(m, m.Text, m.HasErrors, m.CorrectedBits, 1, complete: true, m.RepairedWords));
             return;
         }
         if (open == null)
@@ -58,6 +59,7 @@ public sealed class FragmentJoiner
         open.Text.Append(m.Text);
         open.Errors |= m.HasErrors;
         open.Bits += m.CorrectedBits;
+        open.Repaired += m.RepairedWords;
         open.Parts++;
         open.LastSeconds = nowSeconds;
         if (!m.MoreFollows)
@@ -94,10 +96,10 @@ public sealed class FragmentJoiner
     private void Finish(Partial p, bool complete)
     {
         string text = p.Text.ToString();
-        MessageReady?.Invoke(Clean(p.First, complete ? text : text + " [...]", p.Errors, p.Bits, p.Parts, complete));
+        MessageReady?.Invoke(Clean(p.First, complete ? text : text + " [...]", p.Errors, p.Bits, p.Parts, complete, p.Repaired));
     }
 
-    private static PagerMessage Clean(PagerMessage m, string text, bool errors, int bits, int parts, bool complete)
+    private static PagerMessage Clean(PagerMessage m, string text, bool errors, int bits, int parts, bool complete, int repaired)
     {
         // Pages often begin with a line break; it only wastes the start of the line.
         while (text.StartsWith("<LF>", StringComparison.Ordinal) || text.StartsWith("<CR>", StringComparison.Ordinal))
@@ -122,6 +124,7 @@ public sealed class FragmentJoiner
             Function = m.Function,
             Text = text.TrimStart(),
             CorrectedBits = bits,
+            RepairedWords = repaired,
             HasErrors = errors,
             Detail = detail,
             Fragment = m.Fragment,
