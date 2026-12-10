@@ -8,7 +8,8 @@
 No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
 
 PagerView does one thing: FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted
-a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
+a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know. Need POCSAG? I'm thinking about adding it. 
+
 
 ![PagerView decoding several FLEX channels](docs/screenshot-1.png)
 
