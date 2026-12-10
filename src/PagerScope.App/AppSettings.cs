@@ -25,6 +25,8 @@ public sealed class AppSettings
     public bool DropDuplicates { get; set; } = true;
     public bool AutoScroll { get; set; } = true;
     public bool LogToFile { get; set; } = true;
+    public int ReportRange { get; set; }
+    public bool ReportGrouped { get; set; } = true;
     public string LogFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PagerView");
     public string Filter { get; set; } = "";
     public string FiltersPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PagerView", "filters.ini");

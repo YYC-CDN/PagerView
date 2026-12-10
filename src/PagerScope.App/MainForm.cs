@@ -374,6 +374,7 @@ public sealed partial class MainForm : Form
 
         var filters = new ToolStripMenuItem("F&avorites");
         filters.DropDownItems.Add("Edit favorites and ignore rules...", null, (_, _) => EditFilters(null));
+        filters.DropDownItems.Add(new ToolStripMenuItem("Favorites report...", null, (_, _) => MakeFavoritesReport()) { ShortcutKeys = Keys.Control | Keys.R });
         filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
         filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
         filters.DropDownItems.Add(new ToolStripSeparator());
@@ -1129,6 +1130,47 @@ public sealed partial class MainForm : Form
         string t = DisplayText(m.Text).Trim();
         _lastRejected = $"{what} : {m.CapcodeText} " + (t.Length > 60 ? t.Substring(0, 60) + "..." : t);
         _lastRejectedAt = DateTime.Now;
+    }
+
+    // Favorites > Favorites report: every favorite page in a date range on one readable page in the browser.
+    private void MakeFavoritesReport()
+    {
+        using var form = new FavoritesReportForm(_settings.ReportRange, _settings.ReportGrouped, _logToFile.Checked);
+        _theme.Apply(form);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+        _settings.ReportRange = form.RangeIndex;
+        _settings.ReportGrouped = form.Grouped;
+        _settings.Save();
+        try
+        {
+            Cursor = Cursors.WaitCursor;
+            List<FavoritesReport.Item> items = FavoritesReport.Collect(_log.Folder, form.From, form.To, _filters, _settings.UseIgnoreRules, SamePageWindow);
+            string html = FavoritesReport.Html(items, form.RangeName, form.From, form.To, form.Grouped, _theme == Theme.Dark, ReportFreqName);
+            string folder = Path.Combine(_log.Folder, "reports");
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, $"favorites-{DateTime.Now:yyyy-MM-dd-HHmmss}.html");
+            File.WriteAllText(path, html, System.Text.Encoding.UTF8);
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+            _statusText.Text = $"Favorites report: {items.Count} page(s), saved in {folder}";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not make the report:\n" + ex.Message, Text);
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
+        }
+    }
+
+    private string ReportFreqName(double hz)
+    {
+        string mhz = (hz / 1e6).ToString("0.0000");
+        SavedFrequency? saved = _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name));
+        return saved != null ? $"{saved.Name} ({mhz})" : mhz;
     }
 
     // Frequency column: MHz, or the saved-frequency name (falls back to MHz when it has no name).

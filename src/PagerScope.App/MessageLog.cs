@@ -24,7 +24,9 @@ public sealed class MessageLog
                 m.Detail,
                 m.HasErrors ? "ERR" : "",
                 label.Replace('\t', ' '),
-                m.Text.Replace('\t', ' '));
+                m.Text.Replace('\t', ' '),
+                // Added in 0.9.3, after the text so older readers still see the same first 8 columns.
+                m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture) : "");
             File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
             LastError = null;
         }

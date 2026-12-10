@@ -202,7 +202,7 @@ public sealed class FilterSet
     // ignore rule. The first favorite with a label gives the label.
     // Exactly like PDW: the FIRST rule in the list that matches decides. An ignore rule drops the page;
     // any other rule shows it in the favorites pane (or, for "monitor only", in the upper list with its label).
-    public FilterResult Evaluate(PagerMessage m, bool useIgnoreRules = true)
+    public FilterResult Evaluate(PagerMessage m, bool useIgnoreRules = true, bool countHit = true)
     {
         foreach (FilterRule r in Rules)
         {
@@ -210,7 +210,10 @@ public sealed class FilterSet
             {
                 continue;
             }
-            Hit(r, m.Time);
+            if (countHit)
+            {
+                Hit(r, m.Time);
+            }
             return r.Reject ? new FilterResult(r, null) : new FilterResult(null, r);
         }
         return FilterResult.None;
