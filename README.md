@@ -19,7 +19,7 @@ a single, modern program for watching pager traffic, with the favorites and igno
 
 ### Radio
 - **Talks directly to RTL-SDR dongles** (RTL-SDR Blog V3/V4, Nooelec and other RTL2832U sticks). The rtl-sdr-blog driver DLL is included.
-- **Decodes several FLEX channels at once from one dongle.** Any channels within about 2 MHz of each other can be decoded at the same time. Each channel's marker turns green when it locks.
+- **Decodes several FLEX channels at once from one dongle.** Any channels within about 2 MHz of each other can be decoded at the same time. Each channel's marker turns green when it locks. No need to run multiple SDR's- one will decode as many signals within it's bandwidth as you can provide. 
 - **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
 - Gain slider and auto gain, Bias-T, PPM correction, ADC level bar, saved frequencies with names.
