@@ -504,7 +504,7 @@ public sealed partial class MainForm
     // A one-line text question; null when cancelled.
     private string? Prompt(string title, string question, string initial)
     {
-        using var form = new Form { Text = title, Width = 340, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false };
+        using var form = new Form { Text = title, Width = 340, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen, MinimizeBox = false, MaximizeBox = false };
         var label = new Label { Text = question, AutoSize = true, Left = 12, Top = 14 };
         var box = new TextBox { Left = 12, Top = 38, Width = 300, Text = initial };
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 156, Top = 72, Width = 75 };
@@ -665,7 +665,7 @@ public sealed partial class MainForm
 
     private void AskForChannel()
     {
-        using var form = new Form { Text = "Add a channel", Width = 320, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false };
+        using var form = new Form { Text = "Add a channel", Width = 320, Height = 150, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen, MinimizeBox = false, MaximizeBox = false };
         var label = new Label { Text = "Frequency in MHz (for example 929.6625):", AutoSize = true, Left = 12, Top = 14 };
         var box = new TextBox { Left = 12, Top = 38, Width = 280 };
         var ok = new Button { Text = "Add", DialogResult = DialogResult.OK, Left = 136, Top = 72, Width = 75 };

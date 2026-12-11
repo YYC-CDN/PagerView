@@ -132,7 +132,7 @@ internal sealed class AboutForm : Form
     {
         _url = url;
         FormBorderStyle = FormBorderStyle.None;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = false;
         KeyPreview = true;
         Rectangle screen = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1366, 728);

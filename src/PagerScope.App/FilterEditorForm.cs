@@ -36,7 +36,7 @@ public sealed class FilterEditorForm : Form
         Text = "Favorites and ignore rules";
         Width = 1000;
         Height = 600;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9f);
 
         var help = new Label

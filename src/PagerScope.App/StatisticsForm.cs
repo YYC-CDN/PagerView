@@ -33,7 +33,7 @@ public sealed class StatisticsForm : Form
         _theme = theme;
         Text = "PagerView Statistics";
         Icon = Branding.AppIcon;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(720, 560);
         MinimumSize = new Size(560, 460);
         ShowInTaskbar = false;

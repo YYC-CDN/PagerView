@@ -18,7 +18,7 @@ public sealed class ChannelsForm : Form
         _maxSpanHz = maxSpanHz;
         Text = "Channels to decode";
         Icon = Branding.AppIcon;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(560, 480);
         MinimumSize = new Size(360, 300);
         Font = new Font("Segoe UI", 9f);
@@ -132,7 +132,7 @@ public sealed class ChannelsForm : Form
 
     public static string? AskName(SavedFrequency sf, IWin32Window? owner = null)
     {
-        using var f = new Form { Text = "Rename frequency", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(340, 104), MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false };
+        using var f = new Form { Text = "Rename frequency", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(340, 104), MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false };
         var l = new Label { Text = $"Name for {sf.Hz / 1e6:0.0000} MHz:", Left = 10, Top = 12, AutoSize = true };
         var box = new TextBox { Left = 10, Top = 34, Width = 320, Text = sf.Name };
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 174, Top = 66, Width = 75 };
@@ -146,7 +146,7 @@ public sealed class ChannelsForm : Form
 
     private void AddFrequency()
     {
-        using var f = new Form { Text = "Add frequency", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(320, 120), MinimizeBox = false, MaximizeBox = false };
+        using var f = new Form { Text = "Add frequency", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(320, 120), MinimizeBox = false, MaximizeBox = false };
         var l1 = new Label { Text = "MHz:", Left = 10, Top = 14, Width = 60 };
         var mhz = new TextBox { Left = 80, Top = 10, Width = 220 };
         var l2 = new Label { Text = "Name:", Left = 10, Top = 46, Width = 60 };

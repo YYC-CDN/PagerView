@@ -16,7 +16,7 @@ public sealed class MessageViewForm : Form
     {
         Text = "Page from " + m.CapcodeText;
         Icon = Branding.AppIcon;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(640, 380);
         MinimumSize = new Size(360, 220);
         BackColor = theme.Back;

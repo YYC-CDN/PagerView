@@ -25,7 +25,7 @@ public sealed class UpdateForm : Form
         _release = release;
         Text = "PagerView update";
         Icon = Branding.AppIcon;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(560, 400);
         MinimumSize = new Size(420, 260);
         BackColor = theme.Back;
