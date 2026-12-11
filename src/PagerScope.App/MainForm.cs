@@ -439,6 +439,11 @@ public sealed partial class MainForm : Form
         fontMenu.DropDownItems.Add("Segoe UI (regular, not lined up)", null, (_, _) => SetMessageFont("Segoe UI", _settings.MessageFontSize));
         fontMenu.DropDownItems.Add("Back to the standard font (Consolas 9.5)", null, (_, _) => SetMessageFont("Consolas", 9.5f));
         view.DropDownItems.Add(fontMenu);
+        var ruleColours = new ToolStripMenuItem("Use rule colours") { CheckOnClick = true, Checked = _settings.UseRuleColours, AutoToolTip = false,
+            ToolTipText = "Shows favorite pages in their rule's colour (set in the rules window's Colour column; PDW's label colours)." };
+        ruleColours.CheckedChanged += (_, _) => { _settings.UseRuleColours = ruleColours.Checked; _settings.Save(); RebuildGrid(); };
+        view.DropDownItems.Add(ruleColours);
+        view.DropDown.ShowItemToolTips = true;
         view.DropDownItems.Add(MenuToggle(_newestFirst));
         view.DropDownItems.Add(MenuToggle(_autoScroll));
         view.DropDownItems.Add(new ToolStripSeparator());
@@ -1676,7 +1681,7 @@ public sealed partial class MainForm : Form
         {
             row.DefaultCellStyle.ForeColor = _theme.ToneText;
         }
-        if (e.Favorite != null)
+        if (e.Favorite != null && _settings.UseRuleColours)
         {
             // PDW-style label colour: shown on the whole favorite row so it is visible without the Label column.
             Color c = _theme.LabelColour(e.Favorite.ColourIndex);

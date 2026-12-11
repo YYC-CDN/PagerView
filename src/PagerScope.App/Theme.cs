@@ -88,6 +88,13 @@ public sealed class Theme
         Color.FromArgb(0, 0, 255), Color.FromArgb(200, 0, 200), Color.FromArgb(0, 150, 170), Color.FromArgb(60, 60, 60)
     };
 
+    // Names for the rules window, same order as LabelColours (0 = none).
+    public static readonly string[] LabelColourNames =
+    {
+        "(none)", "Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Grey",
+        "Silver", "Red", "Bright green", "Gold", "Blue", "Magenta", "Aqua", "Dark grey"
+    };
+
     // A label colour that stays readable on this theme's background.
     public Color LabelColour(int index)
     {

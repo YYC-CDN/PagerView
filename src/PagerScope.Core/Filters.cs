@@ -30,7 +30,20 @@ public sealed class FilterRule
     public int Hits { get; set; }
     public DateTime? LastHit { get; set; }
 
-    public int ColourIndex => Extra.Length > 2 && int.TryParse(Extra[2], out int c) ? c : 0;
+    public int ColourIndex
+    {
+        get => Extra.Length > 2 && int.TryParse(Extra[2], out int c) ? c : 0;
+        set
+        {
+            if (Extra.Length < 5)
+            {
+                string[] grown = { "0", "0", "0", "0", "" };
+                Array.Copy(Extra, grown, Extra.Length);
+                Extra = grown;
+            }
+            Extra[2] = Math.Clamp(value, 0, 16).ToString(CultureInfo.InvariantCulture);
+        }
+    }
 
     // PDW's "Match exact message" box: bit 16 of field f8 (PDW source, FILTERS.INI notes). The whole page must equal the text.
     public bool MatchExact

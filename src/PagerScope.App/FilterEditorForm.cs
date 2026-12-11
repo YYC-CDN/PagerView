@@ -15,7 +15,7 @@ public sealed class FilterEditorForm : Form
     private const string ByCapcode = "Capcode";
     private const string ByText = "Text";
 
-    private const int ColExact = 4, ColLabel = 5, ColHits = 6, ColOrder = 8;
+    private const int ColExact = 4, ColLabel = 5, ColHits = 6, ColColour = 8, ColOrder = 9;
 
     // Clicking a column header sorts the VIEW only (1st click A-Z / high-low, 2nd click reversed,
     // 3rd click back to rule order). The first matching rule wins, so the rules are always saved,
@@ -69,7 +69,23 @@ public sealed class FilterEditorForm : Form
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Label", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Hits", Width = 60, ReadOnly = true });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Last hit", Width = 130, ReadOnly = true });
+        var colour = new DataGridViewComboBoxColumn { HeaderText = "Colour", Width = 105, FlatStyle = FlatStyle.Flat, ToolTipText = "Colour of this rule's pages in the lists (PDW's label colour). View > Use rule colours turns colours on or off." };
+        colour.Items.AddRange(Theme.LabelColourNames);
+        _grid.Columns.Add(colour);
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Order", Visible = false, ReadOnly = true });
+        // Show each colour name in its own colour, so you can see what you picked.
+        _grid.CellFormatting += (_, e) =>
+        {
+            if (e.ColumnIndex == ColColour && e.RowIndex >= 0 && e.CellStyle != null)
+            {
+                int i = Array.IndexOf(Theme.LabelColourNames, e.Value as string ?? "");
+                Color shown = i > 0 ? ((_grid.DefaultCellStyle.BackColor.IsEmpty ? BackColor : _grid.DefaultCellStyle.BackColor).GetBrightness() < 0.5f ? Theme.Dark.LabelColour(i) : Theme.Light.LabelColour(i)) : Color.Empty;
+                if (shown != Color.Empty)
+                {
+                    e.CellStyle.ForeColor = shown;
+                }
+            }
+        };
         foreach (DataGridViewColumn c in _grid.Columns)
         {
             c.SortMode = DataGridViewColumnSortMode.Programmatic;
@@ -288,7 +304,7 @@ public sealed class FilterEditorForm : Form
         _grid.EndEdit();
         if (_grid.Rows.Count == 0 || _grid.Rows[0].Tag != null || !IsEmptyRow(_grid.Rows[0]))
         {
-            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "", MinOrder() - 1);
+            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "", Theme.LabelColourNames[0], MinOrder() - 1);
         }
         _grid.FirstDisplayedScrollingRowIndex = 0;
         _grid.ClearSelection();
@@ -312,7 +328,8 @@ public sealed class FilterEditorForm : Form
             r.MatchExact,
             r.Label,
             r.Hits > 0 ? r.Hits.ToString(CultureInfo.InvariantCulture) : "",
-            r.LastHit?.ToString("yyyy-MM-dd HH:mm:ss") ?? "");
+            r.LastHit?.ToString("yyyy-MM-dd HH:mm:ss") ?? "",
+            Theme.LabelColourNames[Math.Clamp(r.ColourIndex, 0, Theme.LabelColourNames.Length - 1)]);
         _grid.Rows[i].Tag = r;
         return i;
     }
@@ -458,6 +475,7 @@ public sealed class FilterEditorForm : Form
             r.Text = text;
             r.MatchExact = row.Cells[ColExact].Value is bool exact && exact;
             r.Label = row.Cells[ColLabel].Value as string ?? "";
+            r.ColourIndex = Math.Max(0, Array.IndexOf(Theme.LabelColourNames, row.Cells[ColColour].Value as string ?? ""));
             rules.Add(r);
         }
         _set.Rules.Clear();
