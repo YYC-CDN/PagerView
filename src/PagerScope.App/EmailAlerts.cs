@@ -1,8 +1,6 @@
 // Produced by MrBungle
 // 2026-12-10
 
-using System.Net;
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
@@ -124,32 +122,18 @@ public sealed class EmailAlerts : IDisposable
     // Sends right away (Send test button). Throws with the server's reason on failure.
     public static async Task SendNowAsync(EmailSettings s, string subject, string body)
     {
-        using var client = new SmtpClient(s.Host.Trim(), s.Port)
-        {
-            EnableSsl = s.UseSsl,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            Timeout = 20000,
-        };
-        if (s.User.Trim().Length > 0)
-        {
-            client.Credentials = new NetworkCredential(s.User.Trim(), s.Password);
-        }
         string from = s.From.Trim().Length > 0 ? s.From.Trim() : s.User.Trim();
-        using var mail = new MailMessage { From = new MailAddress(from, "PagerView"), Subject = subject, Body = body, BodyEncoding = Encoding.UTF8, SubjectEncoding = Encoding.UTF8 };
-        foreach (string to in s.To.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
-        {
-            mail.To.Add(to.Trim());
-        }
-        // SmtpClient's Timeout only covers the old blocking Send, not SendMailAsync: without our own
-        // time limit a stalled connection waited forever and every later alert queued up behind it.
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var to = s.To.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
+        var transcript = new List<string>();
         try
         {
-            await client.SendMailAsync(mail, cts.Token).ConfigureAwait(false);
+            await SmtpSender.SendAsync(s.Host.Trim(), s.Port, s.UseSsl, s.User.Trim(), s.Password, from, to, subject, body, transcript).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (Exception)
         {
-            throw new TimeoutException($"No answer from {s.Host.Trim()} port {s.Port} within 30 seconds.");
+            // What the server and PagerView said, so the log shows exactly where it stopped (no password in it).
+            Log("conversation with " + s.Host.Trim() + ":\r\n        " + string.Join("\r\n        ", transcript));
+            throw;
         }
     }
 
@@ -179,7 +163,7 @@ public sealed class EmailAlerts : IDisposable
         {
             sb.Append(" / ").Append(inner.Message);
         }
-        if (ex is SmtpException smtp)
+        if (ex is System.Net.Mail.SmtpException smtp)
         {
             sb.Append(" (SMTP status ").Append(smtp.StatusCode).Append(')');
         }
