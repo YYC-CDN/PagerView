@@ -23,7 +23,7 @@ public sealed class StatisticsForm : Form
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
         ScrollBars = ScrollBars.None,
     };
-    private readonly Label _summary = new() { Dock = DockStyle.Top, Height = 70, Padding = new Padding(6, 6, 6, 0) };
+    private readonly Label _summary = new() { Dock = DockStyle.Top, Height = 78, Padding = new Padding(6, 6, 6, 0) };
     private readonly Panel _chart = new() { Dock = DockStyle.Fill, MinimumSize = new Size(0, 120) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
 
@@ -34,8 +34,8 @@ public sealed class StatisticsForm : Form
         Text = "PagerView Statistics";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(720, 560);
-        MinimumSize = new Size(560, 460);
+        Size = new Size(860, 640);
+        MinimumSize = new Size(700, 540);
         ShowInTaskbar = false;
         Font = new Font("Segoe UI", 9f);
 
@@ -99,7 +99,8 @@ public sealed class StatisticsForm : Form
         _chart.BackColor = theme.GridBack;
 
         _timer.Tick += (_, _) => Refresh2();
-        Shown += (_, _) => { Refresh2(); _grid.ClearSelection(); _timer.Start(); };
+        Shown += (_, _) => { FitGrid(); Refresh2(); _grid.ClearSelection(); _timer.Start(); };
+        DpiChanged += (_, _) => FitGrid();
         FormClosed += (_, _) => _timer.Dispose();
     }
 
@@ -136,8 +137,19 @@ public sealed class StatisticsForm : Form
         _summary.Text =
             $"Today: {today:N0} pages decoded    Favorites: {d.Favorites:N0}    Damaged: {d.Damaged:N0}{busiest}\n" +
             $"Hidden today: {d.Rejected:N0} by ignore rules,  {d.Repeats:N0} repeats,  {d.Tests:N0} test/keep-alive,  {d.Unreadable:N0} unreadable\n" +
-            $"This hour started {DateTime.Today.AddHours(d.Hour):h tt}.  Counts start at midnight; numeric, tone-only and hidden pages count too, like PDW.";
+            $"This hour started {DateTime.Today.AddHours(d.Hour):h tt}. Counts reset at midnight and include hidden pages, like PDW.";
         _chart.Invalidate();
+    }
+
+    // Tall enough for the header and every row (FLEX 6400 and Total were cut off at some display scalings).
+    private void FitGrid()
+    {
+        int rows = 0;
+        foreach (DataGridViewRow r in _grid.Rows)
+        {
+            rows += r.Height;
+        }
+        _grid.Height = _grid.ColumnHeadersHeight + rows + 4;
     }
 
     private void SetCell(int row, int col, int value)
