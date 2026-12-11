@@ -364,18 +364,25 @@ public sealed partial class MainForm : Form
         UpdateStartButtonColour();
     }
 
-    // Stop is a muted red while running so it stands out (Rob, 2026-12-11); Start uses the normal button look.
+    // Start is a green "go" button and Stop a muted red one (Rob, 2026-12-11).
     private void UpdateStartButtonColour()
     {
         _theme.Apply(_startButton);
-        if (_running)
-        {
-            _startButton.FlatStyle = FlatStyle.Flat;
-            _startButton.UseVisualStyleBackColor = false;
-            _startButton.BackColor = _theme.IsDark ? Color.FromArgb(150, 45, 45) : Color.FromArgb(200, 70, 70);
-            _startButton.ForeColor = Color.White;
-            _startButton.FlatAppearance.BorderColor = _theme.IsDark ? Color.FromArgb(190, 80, 80) : Color.FromArgb(160, 40, 40);
-        }
+        bool dark = _theme.IsDark;
+        Color back = _running
+            ? (dark ? Color.FromArgb(150, 45, 45) : Color.FromArgb(200, 70, 70))
+            : (dark ? Color.FromArgb(35, 130, 60) : Color.FromArgb(50, 160, 75));
+        Color edge = _running
+            ? (dark ? Color.FromArgb(190, 80, 80) : Color.FromArgb(160, 40, 40))
+            : (dark ? Color.FromArgb(70, 175, 95) : Color.FromArgb(30, 120, 50));
+        _startButton.FlatStyle = FlatStyle.Flat;
+        _startButton.UseVisualStyleBackColor = false;
+        _startButton.BackColor = back;
+        _startButton.ForeColor = Color.White;
+        _startButton.FlatAppearance.BorderColor = edge;
+        _startButton.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, 0.15f);
+        _startButton.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(back, 0.1f);
+        _startButton.Font = new Font(_startButton.Font, FontStyle.Bold);
     }
 
     private void RestoreSplit()
