@@ -46,7 +46,8 @@ internal sealed class SplashForm : Form
         // Twice the old 520 x 260 (Rob: the splash was tiny).
         // Drawn at 1040 x 520 and scaled with the Windows display scaling, but never wider than 80% of the screen.
         Rectangle screen = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1366, 728);
-        _scale = Math.Min(DeviceDpi / 96f, Math.Min(screen.Width * 0.8f / 1040f, screen.Height * 0.8f / 520f));
+        // 0.8: Rob found the doubled splash a bit too big (2026-12-11), so 832 x 416 at 100% scaling.
+        _scale = Math.Min(DeviceDpi / 96f * 0.8f, Math.Min(screen.Width * 0.8f / 1040f, screen.Height * 0.8f / 520f));
         Size = new Size((int)(1040 * _scale), (int)(520 * _scale));
         BackColor = Color.FromArgb(12, 20, 18);
         DoubleBuffered = true;
