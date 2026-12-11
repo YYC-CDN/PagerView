@@ -42,9 +42,18 @@ internal static class Program
         var main = new MainForm();
         main.Shown += (_, _) =>
         {
-            splash.Close();
-            splash.Dispose();
-            main.Activate();
+            // Keep the splash up for 2 more seconds on top of the ready window, then hand over.
+            splash.SetStatus("Ready.");
+            var hold = new System.Windows.Forms.Timer { Interval = 2000 };
+            hold.Tick += (_, _) =>
+            {
+                hold.Stop();
+                hold.Dispose();
+                splash.Close();
+                splash.Dispose();
+                main.Activate();
+            };
+            hold.Start();
         };
         Application.Run(main);
     }

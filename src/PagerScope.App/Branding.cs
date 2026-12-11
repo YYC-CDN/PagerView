@@ -35,6 +35,7 @@ internal sealed class SplashForm : Form
 {
     private readonly Image? _logo = Branding.Logo();
     private string _status = "Starting...";
+    private readonly float _scale = 1f;
 
     public SplashForm()
     {
@@ -42,7 +43,11 @@ internal sealed class SplashForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = true;
         TopMost = true;
-        Size = new Size(520, 260);
+        // Twice the old 520 x 260 (Rob: the splash was tiny).
+        // Drawn at 1040 x 520 and scaled with the Windows display scaling, but never wider than 80% of the screen.
+        Rectangle screen = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1366, 728);
+        _scale = Math.Min(DeviceDpi / 96f, Math.Min(screen.Width * 0.8f / 1040f, screen.Height * 0.8f / 520f));
+        Size = new Size((int)(1040 * _scale), (int)(520 * _scale));
         BackColor = Color.FromArgb(12, 20, 18);
         DoubleBuffered = true;
         Text = "PagerView";
@@ -61,20 +66,22 @@ internal sealed class SplashForm : Form
         var g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        using (var border = new Pen(Color.FromArgb(60, 200, 140), 2))
+        using (var border = new Pen(Color.FromArgb(60, 200, 140), 3))
         {
             g.DrawRectangle(border, 1, 1, Width - 3, Height - 3);
         }
-        if (_logo != null) g.DrawImage(_logo, 24, 30, 200, 200);
-        using var title = new Font("Segoe UI", 30f, FontStyle.Bold);
-        using var sub = new Font("Segoe UI", 11f);
-        using var small = new Font("Consolas", 9.5f);
+        g.ScaleTransform(_scale, _scale);
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        if (_logo != null) g.DrawImage(_logo, 48, 60, 400, 400);
+        using var title = new Font("Segoe UI", 80f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var sub = new Font("Segoe UI", 29f, FontStyle.Regular, GraphicsUnit.Pixel);
+        using var small = new Font("Consolas", 20f, FontStyle.Regular, GraphicsUnit.Pixel);
         using var green = new SolidBrush(Color.FromArgb(190, 255, 220));
         using var dim = new SolidBrush(Color.FromArgb(90, 170, 130));
-        g.DrawString("PagerView", title, green, 240, 60);
-        g.DrawString("FLEX & POCSAG pager decoder", sub, dim, 246, 115);
-        g.DrawString("v" + Branding.Version, sub, dim, 246, 140);
-        g.DrawString(_status, small, dim, 246, 200);
+        g.DrawString("PagerView", title, green, 480, 110);
+        g.DrawString("FLEX & POCSAG pager decoder", sub, dim, 492, 230);
+        g.DrawString("v" + Branding.Version + "   by MrBungle", sub, dim, 492, 280);
+        g.DrawString(_status, small, dim, 492, 400);
     }
 
     protected override void Dispose(bool disposing)
