@@ -373,6 +373,22 @@ public sealed partial class MainForm
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
         radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(MenuToggle(_autoGain));
+        var digitalAgc = new ToolStripMenuItem("Extra digital gain (RTL AGC)")
+        {
+            CheckOnClick = true,
+            Checked = _settings.DigitalAgc,
+            AutoToolTip = false,
+            ToolTipText = "Turns on the RTL chip's digital AGC on top of the Gain setting, for a weak antenna.\n" +
+                          "It boosts the samples after the converter, so it can't add real sensitivity and easily overloads.\n" +
+                          "Leave it off unless the ADC bar stays very low at full gain. Off by default, like SDR#.",
+        };
+        digitalAgc.CheckedChanged += (_, _) =>
+        {
+            _settings.DigitalAgc = digitalAgc.Checked;
+            _settings.Save();
+            _sdr?.SetGain(_settings.GainTenths, _settings.DigitalAgc);
+        };
+        radio.DropDownItems.Add(digitalAgc);
         radio.DropDownItems.Add(MenuToggle(_biasTee));
         var ppm = new ToolStripMenuItem("Frequency correction (PPM)...", null, (_, _) => SetPpm());
         radio.DropDownOpening += (_, _) => ppm.Text = $"Frequency correction (PPM: {_ppm.Value})...";
@@ -543,7 +559,7 @@ public sealed partial class MainForm
             // Before the dongle has reported its gain steps: the R820T/R828D table runs 0..49.6 dB in 29 steps.
             _settings.GainTenths = (int)Math.Round(_gainBar.Value * 496.0 / 28);
         }
-        _sdr?.SetGain(_settings.GainTenths);
+        _sdr?.SetGain(_settings.GainTenths, _settings.DigitalAgc);
         UpdateGainText();
     }
 
@@ -831,7 +847,7 @@ public sealed partial class MainForm
                     _gainBar.Value = Math.Max(0, nearest);
                 }
             }
-            sdr.SetGain(_settings.GainTenths);
+            sdr.SetGain(_settings.GainTenths, _settings.DigitalAgc);
             if (_settings.BiasTee && !sdr.SetBiasTee(true))
             {
                 _statusText.Text = "This dongle did not accept the Bias-T setting.";

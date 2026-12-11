@@ -107,20 +107,21 @@ public sealed class RtlSdr : IDisposable
         rtlsdr_set_freq_correction(_dev, ppm);
     }
 
-    // gainTenths < 0 = automatic gain.
-    public void SetGain(int gainTenths)
+    // gainTenths < 0 = the tuner's own automatic gain. The RTL2832's digital AGC is a separate
+    // "extra boost" (off by default, like SDR#): it multiplies the samples after the converter, so
+    // it often pushes them into overload; 0.9.6 and older always switched it on with Auto gain.
+    public void SetGain(int gainTenths, bool digitalAgc = false)
     {
         if (gainTenths < 0)
         {
             rtlsdr_set_tuner_gain_mode(_dev, 0);
-            rtlsdr_set_agc_mode(_dev, 1);
         }
         else
         {
-            rtlsdr_set_agc_mode(_dev, 0);
             rtlsdr_set_tuner_gain_mode(_dev, 1);
             rtlsdr_set_tuner_gain(_dev, gainTenths);
         }
+        rtlsdr_set_agc_mode(_dev, digitalAgc ? 1 : 0);
     }
 
     public bool SetBiasTee(bool on)

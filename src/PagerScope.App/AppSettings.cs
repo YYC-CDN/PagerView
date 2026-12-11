@@ -66,6 +66,7 @@ public sealed class AppSettings
     public List<double> Channels { get; set; } = new() { 929_662_500 };
     public double MonitorHz { get; set; } = 929_662_500;
     public int GainTenths { get; set; } = -1; // -1 = automatic
+    public bool DigitalAgc { get; set; }
     public bool BiasTee { get; set; }
     public int Ppm { get; set; }
     public float FloorDb { get; set; } = -95;
