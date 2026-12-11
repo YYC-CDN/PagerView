@@ -455,6 +455,8 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(MenuToggle(_newestFirst));
         view.DropDownItems.Add(MenuToggle(_autoScroll));
         view.DropDownItems.Add(new ToolStripSeparator());
+        view.DropDownItems.Add(new ToolStripMenuItem("Statistics...", null, (_, _) => ShowStatistics(), Keys.Control | Keys.T));
+        view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
         view.DropDownItems.Add("Clear the favorites list (bottom)", null, (_, _) => ClearList(favorites: true));
         view.DropDownItems.Add(new ToolStripMenuItem("Clear both lists", null, (_, _) => ClearMessages(), Keys.Control | Keys.Shift | Keys.Delete));
@@ -1395,6 +1397,7 @@ public sealed partial class MainForm : Form
     private void OnTimer()
     {
         UpdateTitle();
+        _stats?.Roll(DateTime.Now);
         bool added = false;
         // Only follow new pages in a list you are looking at the newest end of: if you scrolled
         // away (reading back through favorites), that list keeps your place.
@@ -1442,6 +1445,7 @@ public sealed partial class MainForm : Form
                 }
             }
             WriteDiag(m, hidden ?? (Passes(new Entry(m, null, null)) ? "shown" : m.HasErrors && _hideErrors.Checked ? "damaged" : "tone"));
+            Stats.Add(m, hidden, result.Favorite);
             if (hidden != null && !_showHidden.Checked)
             {
                 continue;
@@ -2016,6 +2020,8 @@ public sealed partial class MainForm : Form
     }
 
     private PagerView.Alerts.EmailAlerts? _alerts;
+    private PageStats? _stats;
+    private StatisticsForm? _statsForm;
 
     private void EditEmailAlerts()
     {
@@ -2088,9 +2094,33 @@ public sealed partial class MainForm : Form
         }
     }
 
+    // Created on first use so the stats file is read once; counts every decoded page from then on.
+    private PageStats Stats => _stats ??= CreateStats();
+
+    private PageStats CreateStats()
+    {
+        PageStats stats = PageStats.Load();
+        stats.LogFolder = _log.Folder;
+        stats.WriteHourlyFile = () => _settings.StatsToFile;
+        return stats;
+    }
+
+    // View > Statistics... (Ctrl+T): like PDW's statistics window, but stays open and updates live.
+    private void ShowStatistics()
+    {
+        if (_statsForm is { IsDisposed: false })
+        {
+            _statsForm.Activate();
+            return;
+        }
+        _statsForm = new StatisticsForm(Stats, _theme, _settings, _log.Folder);
+        _statsForm.Show(this);
+    }
+
     private void OnClosing()
     {
         SaveSettingsFromControls();
+        _stats?.Save();
         if (_filtersDirty)
         {
             SaveFilters();
