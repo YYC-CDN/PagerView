@@ -33,8 +33,8 @@ public sealed class Theme
     // Background of the Stopped / Searching light when it isn't green or yellow.
     public Color StatusBack { get; private init; }
 
-    // Day theme = Windows 98 colours, at Rob's request (2026-12-11): silver 3D face, white lists and
-    // boxes, navy selection with white text, navy title bars, sunken frames.
+    // Day theme = Windows 95, at Rob's request (2026-12-11, "a bit more grey"): silver 3D face, grey
+    // lists and boxes, navy selection with white text, flat navy title bars, sunken frames.
     private static readonly Color ClassicFace = Color.FromArgb(192, 192, 192);
 
     public static readonly Theme Light = new()
@@ -45,15 +45,15 @@ public sealed class Theme
         Text = Color.Black,
         DimText = Color.FromArgb(64, 64, 64),
         Border = Color.FromArgb(128, 128, 128),
-        // Lists and boxes a soft off-white instead of pure white (Rob: "still too white").
-        InputBack = Color.FromArgb(236, 236, 230),
-        GridBack = Color.FromArgb(228, 228, 222),
-        GridLine = Color.FromArgb(200, 200, 194),
+        // Lists and boxes grey too, a shade lighter than the face (Rob: "still too white", "more grey").
+        InputBack = Color.FromArgb(212, 212, 212),
+        GridBack = Color.FromArgb(204, 204, 204),
+        GridLine = Color.FromArgb(172, 172, 172),
         HeaderBack = ClassicFace,
         Selection = Color.FromArgb(0, 0, 128),
         SelectionText = Color.White,
         MenuHover = Color.FromArgb(0, 0, 128),
-        DamagedBack = Color.FromArgb(255, 228, 225),
+        DamagedBack = Color.FromArgb(226, 196, 192),
         NumericText = Color.FromArgb(0, 0, 128),
         ToneText = Color.FromArgb(128, 128, 128),
         SyncBack = Color.FromArgb(0, 160, 0),
@@ -419,7 +419,7 @@ public sealed class LevelMeter : Control
         // The 20%..90% zone is where the decoder is happiest.
         int zoneStart = (int)(bounds.Width * 0.2f);
         int zoneEnd = (int)(bounds.Width * 0.9f);
-        using (var zone = new SolidBrush(_theme.IsDark ? Color.FromArgb(34, 48, 34) : Color.FromArgb(232, 245, 232)))
+        using (var zone = new SolidBrush(_theme.IsDark ? Color.FromArgb(34, 48, 34) : Color.FromArgb(190, 210, 190)))
         {
             g.FillRectangle(zone, zoneStart, 1, zoneEnd - zoneStart, bounds.Height - 1);
         }

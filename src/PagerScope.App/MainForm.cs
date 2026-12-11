@@ -186,7 +186,7 @@ public sealed partial class MainForm : Form
         _split.Panel1.Controls.Add(_grid);
         _split.Panel2.Controls.Add(_favGrid);
         _split.Panel2.Controls.Add(_favTitle);
-        // Day theme: the Favorites bar is a Windows 98 title bar (navy to blue gradient, bold white text).
+        // Day theme: the Favorites bar is a Windows 95 title bar (flat navy, bold white text).
         _favTitle.Paint += (_, e) =>
         {
             if (_theme.IsDark)
@@ -194,7 +194,7 @@ public sealed partial class MainForm : Form
                 return;
             }
             Rectangle r = _favTitle.ClientRectangle;
-            using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(r, Color.FromArgb(0, 0, 128), Color.FromArgb(16, 132, 208), System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
+            using var brush = new SolidBrush(Color.FromArgb(0, 0, 128));
             e.Graphics.FillRectangle(brush, r);
             using var bold = new Font(_favTitle.Font, FontStyle.Bold);
             TextRenderer.DrawText(e.Graphics, _favTitle.Text, bold, r, Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
