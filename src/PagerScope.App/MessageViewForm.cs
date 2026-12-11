@@ -93,7 +93,10 @@ public sealed class MessageViewForm : Form
         addFav.Click += (_, _) => { AddCapcodeToFavorites = true; Close(); };
         var copy = new Button { Text = "Copy text", Width = 90 };
         copy.Click += (_, _) => Clipboard.SetText(box.SelectionLength > 0 ? box.SelectedText : body);
-        buttons.Controls.Add(close);
+        // Close sits alone on the bottom row, bottom-right (Rob: it's the most used button).
+        var closeRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 0, 6, 6) };
+        closeRow.Controls.Add(close);
+        buttons.Padding = new Padding(6, 6, 6, 2);
         buttons.Controls.Add(copy);
         buttons.Controls.Add(copyCap);
         buttons.Controls.Add(addFav);
@@ -113,7 +116,7 @@ public sealed class MessageViewForm : Form
             buttons.Controls.Add(open);
             buttons.Controls.Add(copyLink);
         }
-        foreach (Button b in buttons.Controls.OfType<Button>())
+        foreach (Button b in buttons.Controls.OfType<Button>().Append(close))
         {
             b.AutoSize = true;
             b.MinimumSize = new Size(b.Width, 0);
@@ -123,6 +126,7 @@ public sealed class MessageViewForm : Form
 
         Controls.Add(bodyPanel);
         Controls.Add(buttons);
+        Controls.Add(closeRow);
         Controls.Add(topPanel);
     }
 
