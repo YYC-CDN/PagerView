@@ -272,7 +272,9 @@ public sealed class Theme
         }
         try
         {
-            int value = dark ? 1 : 0;
+            // Dark title bar in BOTH themes: Windows 10 can't colour an app's title bar, and Rob doesn't
+            // want a white one in the day theme (2026-12-11). Windows 11 then paints it navy below.
+            int value = 1;
             if (DwmSetWindowAttribute(form.Handle, 20, ref value, sizeof(int)) != 0)
             {
                 DwmSetWindowAttribute(form.Handle, 19, ref value, sizeof(int));
