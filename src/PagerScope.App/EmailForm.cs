@@ -65,7 +65,7 @@ public sealed class EmailForm : Form
             MaximumSize = new Size(520, 0),
             Margin = new Padding(3, 0, 3, 8),
             Text = "Tick the Email box on the rules you want alerts for (Favorites > Edit favorites and ignore rules). " +
-                   "At most one alert per rule per minute.\n\n" +
+                   "Every different page gets its own alert; an exact repeat within 2 minutes is skipped, and at most 10 go out per minute.\n\n" +
                    "Gmail: server smtp.gmail.com, port 587, your Gmail address as user name, and an \"app password\" " +
                    "(Google account > Security > 2-Step Verification > App passwords), not your normal password.\n\n" +
                    "To get a text message, send to your carrier's email-to-text address (for example number@tmomail.net), " +

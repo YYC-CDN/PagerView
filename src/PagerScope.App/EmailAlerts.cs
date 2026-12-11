@@ -26,7 +26,10 @@ public sealed class EmailSettings
 
     // Text-message addresses show the subject and body squeezed into one SMS: keep it short.
     public bool ShortForTexts { get; set; }
-    public int MinSecondsPerRule { get; set; } = 60;
+    // Since 0.9.7: every different page gets its own alert. Only an exact repeat (same capcode and text)
+    // within RepeatSeconds is skipped, and at most MaxPerMinute alerts go out per minute (flood guard).
+    public int RepeatSeconds { get; set; } = 120;
+    public int MaxPerMinute { get; set; } = 10;
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string Password
@@ -68,7 +71,8 @@ public sealed class EmailAlerts : IDisposable
     private readonly Func<EmailSettings> _settings;
     private readonly Channel<(string Subject, string Body)> _queue = Channel.CreateBounded<(string, string)>(
         new BoundedChannelOptions(20) { FullMode = BoundedChannelFullMode.DropOldest });
-    private readonly Dictionary<FilterRule, DateTime> _lastSent = new();
+    private readonly Dictionary<string, DateTime> _lastSent = new();
+    private readonly Queue<DateTime> _recentSends = new();
     private readonly CancellationTokenSource _stop = new();
 
     public EmailAlerts(Func<EmailSettings> settings)
@@ -90,12 +94,30 @@ public sealed class EmailAlerts : IDisposable
             return;
         }
         DateTime now = DateTime.Now;
-        if (_lastSent.TryGetValue(rule, out DateTime last) && (now - last).TotalSeconds < Math.Max(0, s.MinSecondsPerRule))
+        string key = m.CapcodeText + "|" + SamePage.Normalize(m.Text);
+        if (_lastSent.TryGetValue(key, out DateTime last) && (now - last).TotalSeconds < Math.Max(0, s.RepeatSeconds))
         {
-            Log($"skipped (same rule alerted under {s.MinSecondsPerRule} s ago): {m.CapcodeText}");
+            Log($"skipped (exact repeat of a page alerted {(now - last).TotalSeconds:0} s ago): {m.CapcodeText}");
             return;
         }
-        _lastSent[rule] = now;
+        while (_recentSends.Count > 0 && (now - _recentSends.Peek()).TotalSeconds >= 60)
+        {
+            _recentSends.Dequeue();
+        }
+        if (_recentSends.Count >= Math.Max(1, s.MaxPerMinute))
+        {
+            Log($"skipped (already {s.MaxPerMinute} alerts in the last minute): {m.CapcodeText}");
+            return;
+        }
+        _recentSends.Enqueue(now);
+        _lastSent[key] = now;
+        if (_lastSent.Count > 500)
+        {
+            foreach (string old in _lastSent.Where(kv => (now - kv.Value).TotalSeconds > s.RepeatSeconds).Select(kv => kv.Key).ToList())
+            {
+                _lastSent.Remove(old);
+            }
+        }
         (string subject, string body) = Compose(m, rule, freqName, s.ShortForTexts);
         _queue.Writer.TryWrite((subject, body));
     }
@@ -180,17 +202,28 @@ public sealed class EmailAlerts : IDisposable
             {
                 EmailSettings s = _settings().Clone();
                 string what = (subject.Length > 0 ? subject : body.Length > 40 ? body.Substring(0, 40) : body).Replace('\n', ' ');
-                try
+                // Gmail now and then doesn't answer a new connection: try again after 10 s and 60 s.
+                int[] waits = { 0, 10, 60 };
+                for (int attempt = 0; attempt < waits.Length; attempt++)
                 {
-                    await SendNowAsync(s, subject, body).ConfigureAwait(false);
-                    SentCount++;
-                    LastStatus = $"Email alert sent {DateTime.Now:HH:mm:ss}";
-                    Log($"SENT to {s.To.Trim()}: {what}");
-                }
-                catch (Exception ex)
-                {
-                    LastStatus = "Email alert failed: " + Reason(ex);
-                    Log($"FAILED to {s.To.Trim()}: {what} -- {Reason(ex)}");
+                    if (waits[attempt] > 0)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(waits[attempt]), _stop.Token).ConfigureAwait(false);
+                    }
+                    try
+                    {
+                        await SendNowAsync(s, subject, body).ConfigureAwait(false);
+                        SentCount++;
+                        LastStatus = $"Email alert sent {DateTime.Now:HH:mm:ss}";
+                        Log($"SENT to {s.To.Trim()}: {what}" + (attempt > 0 ? $" (try {attempt + 1})" : ""));
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        bool last = attempt == waits.Length - 1;
+                        LastStatus = "Email alert failed: " + Reason(ex);
+                        Log($"{(last ? "FAILED" : "retrying")} to {s.To.Trim()}: {what} -- {Reason(ex)}");
+                    }
                 }
             }
         }
