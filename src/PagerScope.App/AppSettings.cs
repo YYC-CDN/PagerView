@@ -29,7 +29,7 @@ public sealed class AppSettings
     public bool AutoScroll { get; set; } = true;
     public bool LogToFile { get; set; } = true;
     public int ReportRange { get; set; }
-    // Bring back the last 24 hours of pages from the log when PagerView starts (since 0.9.4).
+    // Bring back the last 12 hours of pages from the log when PagerView starts (since 0.9.4).
     public bool RestorePages { get; set; } = true;
     public DateTime? MessagesClearedAt { get; set; }
     public DateTime? FavoritesClearedAt { get; set; }

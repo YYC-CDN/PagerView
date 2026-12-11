@@ -320,7 +320,7 @@ public sealed partial class MainForm : Form
         file.DropDownItems.Add(_recordItem);
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(MenuToggle(_logToFile));
-        var restore = new ToolStripMenuItem("Bring back the last 24 hours of pages at start") { CheckOnClick = true, Checked = _settings.RestorePages };
+        var restore = new ToolStripMenuItem("Bring back the last 12 hours of pages at start") { CheckOnClick = true, Checked = _settings.RestorePages };
         restore.CheckedChanged += (_, _) => { _settings.RestorePages = restore.Checked; _settings.Save(); };
         file.DropDownItems.Add(restore);
         file.DropDownItems.Add("Open log folder", null, (_, _) => OpenLogFolder());
@@ -1716,7 +1716,7 @@ public sealed partial class MainForm : Form
         }
     }
 
-    // At start: put the last 24 hours of logged pages back in both lists (not the ones you cleared),
+    // At start: put the last 12 hours of logged pages back in both lists (not the ones you cleared),
     // so a restart doesn't empty the window. Reads the page log, so it needs View... File > Save to log.
     private async void RestoreRecentPages()
     {
@@ -1734,7 +1734,7 @@ public sealed partial class MainForm : Form
             // Reading and rule-matching a day of pages can take a moment: do it off the UI thread.
             List<Entry> found = await Task.Run(() =>
             {
-                List<PagerMessage> pages = MessageLog.Read(folder, now.AddHours(-24), now);
+                List<PagerMessage> pages = MessageLog.Read(folder, now.AddHours(-12), now);
                 if (pages.Count > MaxRows)
                 {
                     pages = pages.GetRange(pages.Count - MaxRows, MaxRows);
@@ -1774,7 +1774,7 @@ public sealed partial class MainForm : Form
                 // Pages decoded since start-up stay after the restored ones.
                 _all.InsertRange(0, restored);
                 RebuildGrid();
-                _statusText.Text = $"Brought back {restored.Count} page(s) from the last 24 hours (from the log).";
+                _statusText.Text = $"Brought back {restored.Count} page(s) from the last 12 hours (from the log).";
             }
         }
         catch (Exception)
