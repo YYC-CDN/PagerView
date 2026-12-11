@@ -31,10 +31,28 @@ public sealed class MessageViewForm : Form
         {
             header += $"\nAlso sent to {others.Count} more: " + string.Join(", ", others);
         }
-        var top = new Label { Text = header, AutoSize = true, Padding = new Padding(8, 6, 8, 4), ForeColor = theme.DimText, UseMnemonic = false };
-        var topPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        // A read-only text box instead of a label, so the capcode (or anything up here) can be selected and copied.
+        var top = new TextBox
+        {
+            Text = header.Replace("\n", "\r\n"),
+            ReadOnly = true,
+            Multiline = true,
+            WordWrap = true,
+            BorderStyle = BorderStyle.None,
+            BackColor = theme.Back,
+            ForeColor = theme.DimText,
+            Dock = DockStyle.Fill,
+            TabStop = false,
+        };
+        var topPanel = new Panel { Dock = DockStyle.Top, Padding = new Padding(8, 6, 8, 4), BackColor = theme.Back };
         topPanel.Controls.Add(top);
-        void FitTop() => top.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
+        void FitTop()
+        {
+            // Grow the header to fit its text at the current width (it wraps on narrow windows).
+            int width = Math.Max(100, ClientSize.Width - 16);
+            Size need = TextRenderer.MeasureText(top.Text, top.Font, new Size(width, 0), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+            topPanel.Height = need.Height + 14;
+        }
         Resize += (_, _) => FitTop();
         Load += (_, _) => FitTop();
 
@@ -53,15 +71,22 @@ public sealed class MessageViewForm : Form
             ScrollBars = RichTextBoxScrollBars.Vertical,
         };
         box.LinkClicked += (_, e) => OpenLink(e.LinkText);
+        Shown += (_, _) => { top.SelectionLength = 0; ActiveControl = box; };
         var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8), BackColor = theme.GridBack };
         bodyPanel.Controls.Add(box);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
         var close = new Button { Text = "Close", Width = 90, DialogResult = DialogResult.Cancel };
+        var copyCap = new Button { Text = "Copy capcode", Width = 100 };
+        copyCap.Click += (_, _) => Clipboard.SetText(m.CapcodeText);
+        var addFav = new Button { Text = "Add capcode to favorites...", Width = 170 };
+        addFav.Click += (_, _) => { AddCapcodeToFavorites = true; Close(); };
         var copy = new Button { Text = "Copy text", Width = 90 };
         copy.Click += (_, _) => Clipboard.SetText(box.SelectionLength > 0 ? box.SelectedText : body);
         buttons.Controls.Add(close);
         buttons.Controls.Add(copy);
+        buttons.Controls.Add(copyCap);
+        buttons.Controls.Add(addFav);
         var links = UrlPattern.Matches(body).Select(x => x.Value.TrimEnd('.', ',', ')', '>')).Distinct().ToList();
         if (links.Count > 0)
         {
@@ -84,6 +109,9 @@ public sealed class MessageViewForm : Form
         Controls.Add(buttons);
         Controls.Add(topPanel);
     }
+
+    // Set when "Add capcode to favorites..." was pressed: the main window then opens the rules editor.
+    public bool AddCapcodeToFavorites { get; private set; }
 
     private void OpenLink(string url)
     {

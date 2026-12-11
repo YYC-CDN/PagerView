@@ -325,6 +325,10 @@ public sealed partial class MainForm : Form
             Entry? entry = _all.FirstOrDefault(x => ReferenceEquals(x.Message, m));
             using var view = new MessageViewForm(m, label, _theme, entry?.Others);
             view.ShowDialog(this);
+            if (view.AddCapcodeToFavorites)
+            {
+                EditFilters(new FilterRule { Kind = FilterKind.Capcode, Capcode = m.CapcodeText });
+            }
         }
     }
 
