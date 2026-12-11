@@ -23,6 +23,11 @@ public sealed class SignalScope : Control
         Tag = "keep-colour";
     }
 
+    // True when fed straight from the RTL-SDR (FM discriminator of the tuned channel). The volume advice
+    // below only makes sense for sound-card input from SDR#; with the dongle the noise between pages always
+    // reaches full scale, so the old "Clipping: turn SDR# volume down" was shown all the time (Rob, 2026-12-11).
+    public bool FromSdr { get; set; }
+
     public Theme Theme
     {
         get => _theme;
@@ -162,7 +167,11 @@ public sealed class SignalScope : Control
 
         string note;
         Color noteColour = _theme.Text;
-        if (peak >= 0.98f)
+        if (FromSdr)
+        {
+            note = "Tuned channel";
+        }
+        else if (peak >= 0.98f)
         {
             note = "Clipping: turn SDR# volume down";
             noteColour = Color.FromArgb(240, 90, 80);

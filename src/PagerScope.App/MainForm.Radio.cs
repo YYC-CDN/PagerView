@@ -887,6 +887,7 @@ public sealed partial class MainForm
                 _spectrumRows.Enqueue(row);
             }
         };
+        _scope.FromSdr = true;
         engine.MonitorAudio += audio =>
         {
             _scope.Push(audio);

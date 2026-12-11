@@ -1283,6 +1283,7 @@ public sealed partial class MainForm : Form
     // Runs on the audio thread.
     private void OnSamples(float[] samples, int count)
     {
+        _scope.FromSdr = false;
         _scope.Push(samples.AsSpan(0, count));
         _recorder.Write(samples.AsSpan(0, count));
         lock (_hubLock)
