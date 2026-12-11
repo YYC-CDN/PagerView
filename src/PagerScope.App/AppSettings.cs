@@ -36,6 +36,7 @@ public sealed class AppSettings
     public string FavoriteSound { get; set; } = @"C:\Windows\Media\Speech Disambiguation.wav";
     // View > Message font (the two page lists). Consolas keeps capcodes and times lined up.
     public string MessageFontName { get; set; } = "Consolas";
+    public PagerView.Alerts.EmailSettings Email { get; set; } = new();
     public float MessageFontSize { get; set; } = 9.5f;
     public DateTime? MessagesClearedAt { get; set; }
     public DateTime? FavoritesClearedAt { get; set; }

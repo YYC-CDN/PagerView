@@ -491,6 +491,7 @@ public sealed partial class MainForm : Form
             excl.Checked = !disamb.Checked && (_settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound));
         };
         filters.DropDownItems.Add(sound);
+        filters.DropDownItems.Add("Email alerts...", null, (_, _) => EditEmailAlerts());
         filters.DropDownItems.Add(new ToolStripSeparator());
         filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
         filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
@@ -1475,6 +1476,11 @@ public sealed partial class MainForm : Form
             {
                 _log.Write(m, result.Label);
             }
+            if (hidden == null && result.FavoriteRule is FilterRule notifyRule && notifyRule.Notify)
+            {
+                _alerts ??= new PagerView.Alerts.EmailAlerts(() => _settings.Email);
+                _alerts.Notify(m, notifyRule, m.FrequencyHz > 0 ? ReportFreqName(m.FrequencyHz) : "");
+            }
             if (entry.InFavPane)
             {
                 if (_settings.BeepOnFavorite)
@@ -1520,6 +1526,10 @@ public sealed partial class MainForm : Form
             _statusText.Text = $"Recording {_recorder.Length:mm\\:ss} to {_recorder.Path}";
         }
         string logNote = _log.LastError != null ? "   Log error: " + _log.LastError : "";
+        if (_alerts?.LastStatus is string alert)
+        {
+            logNote += "   " + alert;
+        }
         _countText.Text = $"{_shownCount} shown, {_favoriteCount} favorites, {(_settings.UseIgnoreRules ? $"{_ignoredCount} ignored" : "IGNORE RULES OFF")}, {_unreadableCount} unreadable hidden, {_testCount} test/keep-alive hidden, {_duplicateCount} repeats dropped{logNote}";
     }
 
@@ -1933,6 +1943,20 @@ public sealed partial class MainForm : Form
     private static string FormatLine(PagerMessage m)
     {
         return $"{m.Time:yyyy-MM-dd HH:mm:ss}\t{m.CapcodeText}\t{m.Type}\t{m.Text}";
+    }
+
+    private PagerView.Alerts.EmailAlerts? _alerts;
+
+    private void EditEmailAlerts()
+    {
+        using var form = new EmailForm(_settings.Email);
+        _theme.Apply(form);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            _settings.Email = form.Result;
+            _settings.Save();
+            _statusText.Text = _settings.Email.Enabled ? "Email alerts on (for rules with the Email box ticked)" : "Email alerts off";
+        }
     }
 
     private const string DisambiguationWav = @"C:\Windows\Media\Speech Disambiguation.wav";

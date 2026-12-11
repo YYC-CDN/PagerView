@@ -15,7 +15,7 @@ public sealed class FilterEditorForm : Form
     private const string ByCapcode = "Capcode";
     private const string ByText = "Text";
 
-    private const int ColExact = 4, ColLabel = 5, ColHits = 6, ColColour = 8, ColOrder = 9;
+    private const int ColExact = 4, ColLabel = 5, ColHits = 6, ColColour = 8, ColEmail = 9, ColOrder = 10;
 
     // Clicking a column header sorts the VIEW only (1st click A-Z / high-low, 2nd click reversed,
     // 3rd click back to rule order). The first matching rule wins, so the rules are always saved,
@@ -74,6 +74,7 @@ public sealed class FilterEditorForm : Form
         var colour = new DataGridViewComboBoxColumn { HeaderText = "Colour", Width = 105, FlatStyle = FlatStyle.Flat, ToolTipText = "Colour of this rule's pages in the lists (PDW's label colour). View > Use rule colours turns colours on or off." };
         colour.Items.AddRange(Theme.LabelColourNames);
         _grid.Columns.Add(colour);
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Email", Width = 50, ToolTipText = "Send an email / text alert when this rule matches (Favorites > Email alerts... sets where it goes). PDW's SMTP box." });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Order", Visible = false, ReadOnly = true });
         // Show each colour name in its own colour, so you can see what you picked.
         _grid.CellFormatting += (_, e) =>
@@ -228,7 +229,7 @@ public sealed class FilterEditorForm : Form
         _sortDescending = column == _sortColumn;
         _sortColumn = column;
         // Hits and Last hit start with the biggest / newest; everything else starts A-Z.
-        bool startHigh = column == ColHits || column == ColHits + 1 || column == ColExact;
+        bool startHigh = column == ColHits || column == ColHits + 1 || column == ColExact || column == ColEmail;
         bool desc = startHigh ? !_sortDescending : _sortDescending;
         _grid.Sort(new RowComparer(column, desc));
         foreach (DataGridViewColumn c in _grid.Columns)
@@ -353,7 +354,7 @@ public sealed class FilterEditorForm : Form
         _grid.EndEdit();
         if (_grid.Rows.Count == 0 || _grid.Rows[0].Tag != null || !IsEmptyRow(_grid.Rows[0]))
         {
-            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "", Theme.LabelColourNames[0], MinOrder() - 1);
+            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "", Theme.LabelColourNames[0], false, MinOrder() - 1);
         }
         _grid.FirstDisplayedScrollingRowIndex = 0;
         _grid.ClearSelection();
@@ -378,7 +379,8 @@ public sealed class FilterEditorForm : Form
             r.Label,
             r.Hits > 0 ? r.Hits.ToString(CultureInfo.InvariantCulture) : "",
             r.LastHit?.ToString("yyyy-MM-dd HH:mm:ss") ?? "",
-            Theme.LabelColourNames[Math.Clamp(r.ColourIndex, 0, Theme.LabelColourNames.Length - 1)]);
+            Theme.LabelColourNames[Math.Clamp(r.ColourIndex, 0, Theme.LabelColourNames.Length - 1)],
+            r.Notify);
         _grid.Rows[i].Tag = r;
         return i;
     }
@@ -524,6 +526,7 @@ public sealed class FilterEditorForm : Form
             r.Text = text;
             r.MatchExact = row.Cells[ColExact].Value is bool exact && exact;
             r.Label = row.Cells[ColLabel].Value as string ?? "";
+            r.Notify = row.Cells[ColEmail].Value is bool notify && notify;
             r.ColourIndex = Math.Max(0, Array.IndexOf(Theme.LabelColourNames, row.Cells[ColColour].Value as string ?? ""));
             rules.Add(r);
         }

@@ -63,6 +63,24 @@ public sealed class FilterRule
         }
     }
 
+    // PDW's "SMTP" box (bit 8 of field f8): send an email when this rule matches.
+    public bool Notify
+    {
+        get => Extra.Length > 3 && int.TryParse(Extra[3], out int f) && (f & 8) != 0;
+        set
+        {
+            if (Extra.Length < 5)
+            {
+                string[] grown = { "0", "0", "0", "0", "" };
+                Array.Copy(Extra, grown, Extra.Length);
+                Extra = grown;
+            }
+            int f = Extra.Length > 3 && int.TryParse(Extra[3], out int v) ? v : 0;
+            f = value ? f | 8 : f & ~8;
+            Extra[3] = f.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
     // Same order as PDW: a capcode rule must match the capcode, and also its text when it has one.
     // A text rule matches the text only. Text: exact (whole page), "^" = page starts with, else anywhere.
     public bool Matches(PagerMessage m)
