@@ -30,28 +30,32 @@ public sealed class Theme
     public Color Splitter { get; private init; }
     public Color PaneTitle { get; private init; }
 
+    // Day theme = classic Windows (2000 / XP "Windows Classic") colours, at Rob's request (2026-12-11):
+    // grey 3D face, white lists and boxes, navy selection with white text.
+    private static readonly Color ClassicFace = Color.FromArgb(212, 208, 200);
+
     public static readonly Theme Light = new()
     {
         IsDark = false,
-        Back = SystemColors.Control,
-        Panel = SystemColors.Control,
-        Text = SystemColors.ControlText,
-        DimText = Color.FromArgb(90, 90, 90),
-        Border = Color.FromArgb(180, 180, 180),
-        InputBack = SystemColors.Window,
-        GridBack = SystemColors.Window,
-        GridLine = Color.FromArgb(225, 225, 225),
-        HeaderBack = Color.FromArgb(235, 235, 235),
-        Selection = SystemColors.Highlight,
-        SelectionText = SystemColors.HighlightText,
-        MenuHover = Color.FromArgb(205, 230, 247),
+        Back = ClassicFace,
+        Panel = ClassicFace,
+        Text = Color.Black,
+        DimText = Color.FromArgb(80, 80, 80),
+        Border = Color.FromArgb(128, 128, 128),
+        InputBack = Color.White,
+        GridBack = Color.White,
+        GridLine = Color.FromArgb(220, 217, 210),
+        HeaderBack = ClassicFace,
+        Selection = Color.FromArgb(10, 36, 106),
+        SelectionText = Color.White,
+        MenuHover = Color.FromArgb(10, 36, 106),
         DamagedBack = Color.FromArgb(255, 228, 225),
-        NumericText = Color.FromArgb(0, 70, 140),
-        ToneText = Color.Gray,
-        SyncBack = Color.FromArgb(198, 239, 206),
+        NumericText = Color.FromArgb(0, 0, 128),
+        ToneText = Color.FromArgb(128, 128, 128),
+        SyncBack = Color.FromArgb(150, 220, 160),
         WarnBack = Color.FromArgb(255, 235, 156),
-        Splitter = Color.FromArgb(200, 200, 200),
-        PaneTitle = Color.FromArgb(225, 225, 225)
+        Splitter = Color.FromArgb(190, 186, 178),
+        PaneTitle = Color.FromArgb(192, 188, 180)
     };
 
     public static readonly Theme Dark = new()
@@ -146,7 +150,7 @@ public sealed class Theme
             case TextBox box:
                 box.BackColor = InputBack;
                 box.ForeColor = Text;
-                box.BorderStyle = BorderStyle.FixedSingle;
+                box.BorderStyle = IsDark ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
                 break;
             case NumericUpDown num:
                 num.BackColor = InputBack;
@@ -162,9 +166,10 @@ public sealed class Theme
                 break;
             case Button button:
                 button.FlatStyle = IsDark ? FlatStyle.Flat : FlatStyle.Standard;
-                button.BackColor = IsDark ? Color.FromArgb(62, 62, 66) : SystemColors.Control;
+                button.BackColor = IsDark ? Color.FromArgb(62, 62, 66) : Back;
                 button.ForeColor = Text;
-                button.UseVisualStyleBackColor = !IsDark;
+                // Not the Windows 10/11 visual style: in the day theme that gives the classic raised grey button.
+                button.UseVisualStyleBackColor = false;
                 button.FlatAppearance.BorderColor = Border;
                 // Tall enough for the text at any Windows scaling, so captions are not clipped at the bottom.
                 int need = TextRenderer.MeasureText("Ag", button.Font).Height + 10;
@@ -226,7 +231,7 @@ public sealed class Theme
         grid.EnableHeadersVisualStyles = false;
         grid.BackgroundColor = GridBack;
         grid.GridColor = GridLine;
-        grid.BorderStyle = BorderStyle.None;
+        grid.BorderStyle = IsDark ? BorderStyle.None : BorderStyle.Fixed3D;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.DefaultCellStyle.BackColor = GridBack;
         grid.DefaultCellStyle.ForeColor = Text;
@@ -284,6 +289,11 @@ public sealed class Theme
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             e.TextColor = e.Item.Enabled ? _t.Text : _t.DimText;
+            if (!_t.IsDark && e.Item.Enabled && (e.Item.Selected || e.Item.Pressed))
+            {
+                // Classic navy highlight needs white text.
+                e.TextColor = Color.White;
+            }
             base.OnRenderItemText(e);
         }
 
@@ -305,28 +315,28 @@ public sealed class Theme
         }
 
         private bool D => _t.IsDark;
-        public override Color MenuStripGradientBegin => D ? _t.Panel : base.MenuStripGradientBegin;
-        public override Color MenuStripGradientEnd => D ? _t.Panel : base.MenuStripGradientEnd;
-        public override Color ToolStripDropDownBackground => D ? _t.Panel : base.ToolStripDropDownBackground;
-        public override Color ImageMarginGradientBegin => D ? _t.Panel : base.ImageMarginGradientBegin;
-        public override Color ImageMarginGradientMiddle => D ? _t.Panel : base.ImageMarginGradientMiddle;
-        public override Color ImageMarginGradientEnd => D ? _t.Panel : base.ImageMarginGradientEnd;
-        public override Color MenuItemSelected => D ? _t.MenuHover : base.MenuItemSelected;
-        public override Color MenuItemSelectedGradientBegin => D ? _t.MenuHover : base.MenuItemSelectedGradientBegin;
-        public override Color MenuItemSelectedGradientEnd => D ? _t.MenuHover : base.MenuItemSelectedGradientEnd;
-        public override Color MenuItemPressedGradientBegin => D ? _t.MenuHover : base.MenuItemPressedGradientBegin;
-        public override Color MenuItemPressedGradientMiddle => D ? _t.MenuHover : base.MenuItemPressedGradientMiddle;
-        public override Color MenuItemPressedGradientEnd => D ? _t.MenuHover : base.MenuItemPressedGradientEnd;
-        public override Color MenuItemBorder => D ? _t.Border : base.MenuItemBorder;
-        public override Color MenuBorder => D ? _t.Border : base.MenuBorder;
-        public override Color SeparatorDark => D ? _t.Border : base.SeparatorDark;
-        public override Color SeparatorLight => D ? _t.Border : base.SeparatorLight;
+        public override Color MenuStripGradientBegin => _t.Panel;
+        public override Color MenuStripGradientEnd => _t.Panel;
+        public override Color ToolStripDropDownBackground => _t.Panel;
+        public override Color ImageMarginGradientBegin => _t.Panel;
+        public override Color ImageMarginGradientMiddle => _t.Panel;
+        public override Color ImageMarginGradientEnd => _t.Panel;
+        public override Color MenuItemSelected => _t.MenuHover;
+        public override Color MenuItemSelectedGradientBegin => _t.MenuHover;
+        public override Color MenuItemSelectedGradientEnd => _t.MenuHover;
+        public override Color MenuItemPressedGradientBegin => _t.MenuHover;
+        public override Color MenuItemPressedGradientMiddle => _t.MenuHover;
+        public override Color MenuItemPressedGradientEnd => _t.MenuHover;
+        public override Color MenuItemBorder => _t.Border;
+        public override Color MenuBorder => _t.Border;
+        public override Color SeparatorDark => _t.Border;
+        public override Color SeparatorLight => D ? _t.Border : Color.White;
         public override Color CheckBackground => D ? Color.FromArgb(0, 122, 204) : base.CheckBackground;
         public override Color CheckSelectedBackground => D ? Color.FromArgb(0, 122, 204) : base.CheckSelectedBackground;
         public override Color CheckPressedBackground => D ? Color.FromArgb(0, 122, 204) : base.CheckPressedBackground;
-        public override Color StatusStripGradientBegin => D ? _t.Panel : base.StatusStripGradientBegin;
-        public override Color StatusStripGradientEnd => D ? _t.Panel : base.StatusStripGradientEnd;
-        public override Color ToolStripBorder => D ? _t.Panel : base.ToolStripBorder;
+        public override Color StatusStripGradientBegin => _t.Panel;
+        public override Color StatusStripGradientEnd => _t.Panel;
+        public override Color ToolStripBorder => _t.Panel;
     }
 }
 
