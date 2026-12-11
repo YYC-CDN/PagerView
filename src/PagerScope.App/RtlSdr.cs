@@ -27,6 +27,8 @@ public sealed class RtlSdr : IDisposable
     [DllImport(Dll)] private static extern int rtlsdr_set_bias_tee(IntPtr dev, int on);
     [DllImport(Dll)] private static extern int rtlsdr_reset_buffer(IntPtr dev);
     [DllImport(Dll)] private static extern int rtlsdr_read_sync(IntPtr dev, byte[] buf, int len, out int nRead);
+    [DllImport(Dll)] private static extern int rtlsdr_read_eeprom(IntPtr dev, byte[] data, byte offset, ushort len);
+    [DllImport(Dll)] private static extern int rtlsdr_write_eeprom(IntPtr dev, byte[] data, byte offset, ushort len);
 
     private IntPtr _dev;
     private Thread? _thread;
@@ -63,9 +65,10 @@ public sealed class RtlSdr : IDisposable
     }
 
     // Every dongle plugged in: its index, label for menus and USB serial number ("" if it has none).
-    public static List<(int Index, string Label, string Serial)> Devices()
+    // Ok is false when the USB strings could not be read (the dongle is open in this or another program).
+    public static List<(int Index, string Label, string Serial, bool Ok)> Devices()
     {
-        var list = new List<(int, string, string)>();
+        var list = new List<(int, string, string, bool)>();
         uint count;
         try
         {
@@ -83,15 +86,76 @@ public sealed class RtlSdr : IDisposable
             var s = new byte[256];
             string label = name;
             string serial = "";
-            if (rtlsdr_get_device_usb_strings(i, m, p, s) == 0)
+            bool ok = rtlsdr_get_device_usb_strings(i, m, p, s) == 0;
+            if (ok)
             {
                 string product = CString(p);
                 serial = CString(s);
                 label = (product.Length > 0 ? product : name) + (serial.Length > 0 ? " SN " + serial : "");
             }
-            list.Add(((int)i, $"{label} (#{i + 1})", serial));
+            list.Add(((int)i, $"{label} (#{i + 1})", serial, ok));
         }
         return list;
+    }
+
+    // Changes a dongle's USB serial number in its EEPROM, like rtl_eeprom -s (Rob, 2026-12-11), so
+    // several dongles can be told apart. The dongle must not be in use. Only the serial's characters are
+    // rewritten, and only to a serial of the same length, so the rest of the EEPROM layout is untouched;
+    // librtlsdr writes only the bytes that differ. A copy of the old EEPROM is saved to backupPath first.
+    // Returns the old serial. The new one shows after the dongle is unplugged and plugged back in.
+    public static string ChangeSerial(int index, string newSerial, string backupPath)
+    {
+        int r = rtlsdr_open(out IntPtr dev, (uint)index);
+        if (r < 0 || dev == IntPtr.Zero)
+        {
+            throw new InvalidOperationException($"Could not open dongle #{index + 1} (error {r}). Press Stop and close SDR# or any other program using it.");
+        }
+        try
+        {
+            var data = new byte[256];
+            if (rtlsdr_read_eeprom(dev, data, 0, (ushort)data.Length) < 0)
+            {
+                throw new InvalidOperationException("Could not read the dongle's EEPROM.");
+            }
+            if (data[0] != 0x28 || data[1] != 0x32)
+            {
+                throw new InvalidOperationException("This dongle's EEPROM is not in the usual RTL-SDR layout, so PagerView will not change it.");
+            }
+            // Header is 9 bytes, then three USB string descriptors: manufacturer, product, serial.
+            int pos = 9;
+            for (int k = 0; k < 2; k++)
+            {
+                if (pos + 1 >= data.Length || data[pos + 1] != 0x03 || data[pos] < 2)
+                {
+                    throw new InvalidOperationException("Could not find the serial number in the EEPROM.");
+                }
+                pos += data[pos];
+            }
+            int len = data[pos];
+            if (pos + len > data.Length || data[pos + 1] != 0x03 || len < 4 || len % 2 != 0)
+            {
+                throw new InvalidOperationException("Could not find the serial number in the EEPROM.");
+            }
+            int chars = (len - 2) / 2;
+            string old = Encoding.Unicode.GetString(data, pos + 2, len - 2);
+            if (newSerial.Length != chars)
+            {
+                throw new ArgumentException($"The new serial must be {chars} characters long, like the old one ({old}).");
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
+            File.WriteAllBytes(backupPath, data);
+            byte[] bytes = Encoding.Unicode.GetBytes(newSerial);
+            Array.Copy(bytes, 0, data, pos + 2, bytes.Length);
+            if (rtlsdr_write_eeprom(dev, data, 0, (ushort)data.Length) < 0)
+            {
+                throw new InvalidOperationException("Writing the EEPROM failed. The old contents are saved in " + backupPath);
+            }
+            return old;
+        }
+        finally
+        {
+            rtlsdr_close(dev);
+        }
     }
 
     private static string CString(byte[] b)

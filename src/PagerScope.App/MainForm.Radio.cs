@@ -563,7 +563,7 @@ public sealed partial class MainForm
         _sdrNames.Clear();
         try
         {
-            _sdrNames.AddRange(RtlSdr.DeviceNames());
+            _sdrNames.AddRange(DongleList().Select(d => d.Label));
         }
         catch (Exception ex)
         {

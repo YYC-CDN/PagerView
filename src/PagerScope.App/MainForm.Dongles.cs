@@ -43,16 +43,34 @@ public sealed partial class MainForm
 
     // ---- Dongle list and settings -----------------------------------------------------------------
 
+    // Serial numbers read while a dongle was free. A dongle that is open (ours while running, or SDR#'s)
+    // can't report its USB strings, so the last good reading is used for it.
+    private static readonly Dictionary<int, (string Label, string Serial)> DeviceCache = new();
+
     private List<(int Index, string Label, string Key)> DongleList()
     {
-        List<(int Index, string Label, string Serial)> devices;
+        var devices = new List<(int Index, string Label, string Serial)>();
         try
         {
-            devices = RtlSdr.Devices();
+            foreach (var d in RtlSdr.Devices())
+            {
+                if (d.Ok)
+                {
+                    DeviceCache[d.Index] = (d.Label, d.Serial);
+                    devices.Add((d.Index, d.Label, d.Serial));
+                }
+                else if (DeviceCache.TryGetValue(d.Index, out var cached))
+                {
+                    devices.Add((d.Index, cached.Label, cached.Serial));
+                }
+                else
+                {
+                    devices.Add((d.Index, d.Label + " (in use)", ""));
+                }
+            }
         }
         catch (Exception)
         {
-            devices = new();
         }
         // Serial numbers identify a dongle across replugs, unless two share one (common: many leave the
         // factory as 00000001). Those are told apart by position instead.
@@ -784,7 +802,8 @@ public sealed partial class MainForm
                 grid.Rows[row].Cells[0].ReadOnly = true;
             }
         }
-        var dupes = list.Where(d => d.Key.StartsWith("pos:", StringComparison.Ordinal)).ToList();
+        // Only real duplicates count (a dongle whose serial couldn't be read is not a duplicate).
+        var dupes = list.Where(d => d.Key.StartsWith("pos:", StringComparison.Ordinal) && !d.Key.EndsWith(":", StringComparison.Ordinal)).ToList();
         var note = new Label
         {
             Dock = DockStyle.Bottom,
@@ -794,14 +813,28 @@ public sealed partial class MainForm
             ForeColor = dupes.Count > 1 ? Color.OrangeRed : _theme.DimText,
             Text = list.Count == 0 ? "No RTL-SDR dongle found. Plug them in and close SDR#."
                 : dupes.Count > 1 ? $"{dupes.Count} dongles share the same serial number, so after a replug they may swap places. " +
-                                    "To fix it for good, give each its own serial with the RTL-SDR Blog tool: rtl_eeprom -d <index> -s <new serial>."
+                                    "Select one and press Change serial... to give it its own."
                 : $"{list.Count} dongle(s) found. Changes apply the next time you press Start."
         };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 40, Padding = new Padding(6) };
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 80 };
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 80 };
+        var serial = new Button { Text = "Change serial...", AutoSize = true, Margin = new Padding(3, 3, 24, 3) };
+        new ToolTip().SetToolTip(serial, "Give the selected dongle its own serial number (written to its EEPROM, like rtl_eeprom -s)");
+        serial.Click += (_, _) =>
+        {
+            if (grid.CurrentRow == null || grid.CurrentRow.Index >= list.Count)
+            {
+                return;
+            }
+            if (ChangeDongleSerial(list[grid.CurrentRow.Index].Index, list[grid.CurrentRow.Index].Label, form))
+            {
+                form.DialogResult = DialogResult.Cancel;
+            }
+        };
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
+        buttons.Controls.Add(serial);
         form.Controls.Add(grid);
         form.Controls.Add(note);
         form.Controls.Add(buttons);
@@ -834,5 +867,73 @@ public sealed partial class MainForm
         }
         int use = settings.Count(s => s.Use);
         _statusText.Text = $"{use} dongle{(use == 1 ? "" : "s")} set up." + (_running ? " Press Stop then Start to use the change." : "");
+    }
+
+    // Radio > Dongles... > Change serial...: writes a new USB serial into the dongle's EEPROM.
+    private bool ChangeDongleSerial(int index, string label, IWin32Window owner)
+    {
+        if (_running)
+        {
+            MessageBox.Show(owner, "Press Stop first: the dongle can't be changed while PagerView is using it.", "Change serial");
+            return false;
+        }
+        string current = DeviceCache.TryGetValue(index, out var c) ? c.Serial : "";
+        if (current.Length == 0)
+        {
+            MessageBox.Show(owner, "PagerView couldn't read this dongle's serial number. Close SDR# or any other program using it, then try again.", "Change serial");
+            return false;
+        }
+        var taken = DeviceCache.Where(d => d.Key != index).Select(d => d.Value.Serial).ToHashSet();
+        string suggestion = current;
+        for (int n = 1; n < 10000 && (taken.Contains(suggestion) || suggestion == current); n++)
+        {
+            string digits = (n * 111).ToString();
+            suggestion = digits.Length >= current.Length ? digits[^current.Length..] : digits.PadLeft(current.Length, '0');
+        }
+        string? answer = Prompt("Change serial",
+            $"New serial number for {label}.\n\nIt must be {current.Length} characters (letters or digits), like the old one ({current}), " +
+            "and different from your other dongles. The old EEPROM contents are saved to Documents\\PagerView first.",
+            suggestion);
+        if (answer == null)
+        {
+            return false;
+        }
+        answer = answer.Trim();
+        if (answer.Length != current.Length || !answer.All(char.IsAsciiLetterOrDigit))
+        {
+            MessageBox.Show(owner, $"The serial must be exactly {current.Length} letters or digits.", "Change serial");
+            return false;
+        }
+        if (taken.Contains(answer))
+        {
+            MessageBox.Show(owner, "Another dongle already has that serial number. Pick a different one.", "Change serial");
+            return false;
+        }
+        if (MessageBox.Show(owner, $"Write serial {answer} to {label}?\n\nThis changes the dongle's EEPROM (only the serial number).", "Change serial",
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+        {
+            return false;
+        }
+        string backup = Path.Combine(_settings.LogFolder, $"eeprom-backup-{current}-{DateTime.Now:yyyyMMdd-HHmmss}.bin");
+        try
+        {
+            string old = RtlSdr.ChangeSerial(index, answer, backup);
+            DeviceCache.Remove(index);
+            // Carry this dongle's gain / PPM / Bias-T over to its new serial.
+            DongleSetting? s = _settings.Dongles.FirstOrDefault(d => d.Key == "sn:" + old || d.Key.StartsWith($"pos:{index}:", StringComparison.Ordinal));
+            if (s != null)
+            {
+                s.Key = "sn:" + answer;
+                _settings.Save();
+            }
+            MessageBox.Show(owner, $"Done: serial {old} changed to {answer}.\n\nUnplug the dongle and plug it back in for Windows to see the new number. " +
+                                   $"A copy of the old EEPROM is in {backup}.", "Change serial");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(owner, ex.Message, "Change serial");
+            return false;
+        }
     }
 }
