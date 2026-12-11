@@ -67,13 +67,13 @@ public static class VistaStyle
             return;
         }
         Color top = toolbar ? Color.FromArgb(250, 252, 255) : Color.FromArgb(248, 251, 255);
-        Color bottom = toolbar ? Color.FromArgb(206, 222, 240) : Color.FromArgb(214, 228, 244);
+        Color bottom = toolbar ? Color.FromArgb(193, 212, 236) : Color.FromArgb(210, 225, 243);
         using (var brush = new LinearGradientBrush(r, top, bottom, LinearGradientMode.Vertical))
         {
             // A soft "glass" step a third of the way down, like the Vista Explorer command bar.
             var blend = new ColorBlend(4)
             {
-                Colors = new[] { top, Color.FromArgb(236, 243, 251), Color.FromArgb(222, 233, 246), bottom },
+                Colors = new[] { top, Color.FromArgb(234, 241, 250), Color.FromArgb(216, 229, 245), bottom },
                 Positions = new[] { 0f, 0.42f, 0.43f, 1f }
             };
             brush.InterpolationColors = blend;
@@ -333,6 +333,10 @@ public static class VistaStyle
             // Explorer highlight: rounded, pale blue gradient with a soft blue edge, black text.
             int width = Math.Min(e.RowBounds.Width, grid.Columns.GetColumnsWidth(DataGridViewElementStates.Visible) + (grid.RowHeadersVisible ? grid.RowHeadersWidth : 0) - grid.HorizontalScrollingOffset);
             var r = new Rectangle(e.RowBounds.Left + 1, e.RowBounds.Top, Math.Max(4, Math.Min(width, grid.ClientSize.Width) - 3), e.RowBounds.Height - 1);
+            // The grid repaints only the cells inside ClipBounds but does not clip the Graphics, so clip it
+            // here; otherwise the highlight wipes out the text of cells that are not being repainted.
+            Region oldClip = e.Graphics.Clip;
+            e.Graphics.SetClip(e.ClipBounds, CombineMode.Intersect);
             Color back = grid.Rows[e.RowIndex].DefaultCellStyle.BackColor;
             using (var bg = new SolidBrush(back.IsEmpty ? grid.DefaultCellStyle.BackColor : back))
             {
@@ -352,6 +356,7 @@ public static class VistaStyle
             {
                 Face(e.Graphics, r, Color.FromArgb(250, 251, 253), Color.FromArgb(240, 246, 253), Color.FromArgb(236, 243, 253), Color.FromArgb(229, 239, 252), Color.FromArgb(184, 214, 251), 3);
             }
+            e.Graphics.Clip = oldClip;
             e.PaintParts &= ~(DataGridViewPaintParts.Background | DataGridViewPaintParts.SelectionBackground | DataGridViewPaintParts.Focus);
         };
         grid.CellPainting += (_, e) =>
