@@ -23,6 +23,12 @@ internal static class Branding
         }
     }
 
+    public static Image? SplashBackground()
+    {
+        var s = typeof(Branding).Assembly.GetManifestResourceStream("splash-bg.jpg");
+        return s == null ? null : Image.FromStream(s);
+    }
+
     public static Image? Logo()
     {
         var s = typeof(Branding).Assembly.GetManifestResourceStream("logo.png");
@@ -34,6 +40,7 @@ internal static class Branding
 internal sealed class SplashForm : Form
 {
     private readonly Image? _logo = Branding.Logo();
+    private readonly Image? _background = Branding.SplashBackground();
     private string _status = "Starting...";
     private readonly float _scale = 1f;
 
@@ -66,28 +73,47 @@ internal sealed class SplashForm : Form
     {
         var g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        using (var border = new Pen(Color.FromArgb(60, 200, 140), 3))
-        {
-            g.DrawRectangle(border, 1, 1, Width - 3, Height - 3);
-        }
-        g.ScaleTransform(_scale, _scale);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-        if (_logo != null) g.DrawImage(_logo, 48, 60, 400, 400);
-        using var title = new Font("Segoe UI", 80f, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var sub = new Font("Segoe UI", 29f, FontStyle.Regular, GraphicsUnit.Pixel);
-        using var small = new Font("Consolas", 20f, FontStyle.Regular, GraphicsUnit.Pixel);
-        using var green = new SolidBrush(Color.FromArgb(190, 255, 220));
-        using var dim = new SolidBrush(Color.FromArgb(90, 170, 130));
-        g.DrawString("PagerView", title, green, 480, 110);
-        g.DrawString("FLEX & POCSAG pager decoder", sub, dim, 492, 230);
-        g.DrawString("v" + Branding.Version + "   by MrBungle", sub, dim, 492, 280);
-        g.DrawString(_status, small, dim, 492, 400);
+        g.ScaleTransform(_scale, _scale);
+        // Rob's "Glowing Pager in a Moody Hospital Corridor" (made with an image generator, 2026-12-11),
+        // with the right side darkened for the title (assets/splash-bg.jpg). The old logo is the fallback.
+        if (_background != null)
+        {
+            g.DrawImage(_background, 0, 0, 1040, 520);
+        }
+        else if (_logo != null)
+        {
+            g.DrawImage(_logo, 48, 60, 400, 400);
+        }
+        using var title = new Font("Segoe UI", 64f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var sub = new Font("Segoe UI", 22f, FontStyle.Regular, GraphicsUnit.Pixel);
+        using var small = new Font("Consolas", 15f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var green = new SolidBrush(Color.FromArgb(190, 255, 200));
+        using var dim = new SolidBrush(Color.FromArgb(140, 210, 160));
+        using var faint = new SolidBrush(Color.FromArgb(110, 190, 140));
+        using var shadow = new SolidBrush(Color.FromArgb(170, 0, 0, 0));
+        void Text(string t, Font f, Brush b, float x, float y)
+        {
+            g.DrawString(t, f, shadow, x + 2, y + 2);
+            g.DrawString(t, f, b, x, y);
+        }
+        Text("PagerView", title, green, 605, 140);
+        Text("FLEX & POCSAG pager decoder", sub, dim, 615, 235);
+        Text("v" + Branding.Version + "   by MrBungle", sub, dim, 615, 270);
+        Text(_status, small, faint, 615, 455);
+        g.ResetTransform();
+        using var border = new Pen(Color.FromArgb(60, 200, 140), 2);
+        g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _logo?.Dispose();
+        if (disposing)
+        {
+            _logo?.Dispose();
+            _background?.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

@@ -22,6 +22,7 @@
   <ItemGroup>
     <EmbeddedResource Include="assets\PagerView.ico" LogicalName="PagerView.ico" />
     <EmbeddedResource Include="assets\logo512.png" LogicalName="logo.png" />
+    <EmbeddedResource Include="assets\splash-bg.jpg" LogicalName="splash-bg.jpg" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
