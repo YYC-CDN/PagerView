@@ -7,9 +7,9 @@
 **A FLEX and POCSAG pager decoder for Windows that runs straight off an RTL-SDR.**
 No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
 
-PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted
-a single, modern program for watching pager traffic, with the favorites and ignore rules PDW users already know. It decodes POCSAG too (512, 1200 and 2400 bit/s), on by default since 0.9.2 (Radio > Also decode POCSAG). 
-
+PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted a single,
+modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
+It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
 ![PagerView decoding several FLEX channels](docs/screenshot-1.png)
 
@@ -19,41 +19,52 @@ a single, modern program for watching pager traffic, with the favorites and igno
 
 ### Radio
 - **Talks directly to RTL-SDR dongles** (RTL-SDR Blog V3/V4, Nooelec and other RTL2832U sticks). The rtl-sdr-blog driver DLL is included.
-- **Decodes several FLEX channels at once from one dongle.** Any channels within about 2 MHz of each other can be decoded at the same time. Each channel's marker turns green when it locks. No need to run multiple SDR's- one will decode as many signals within it's bandwidth as you can provide. 
+- **Decodes several channels at once from one dongle.** Any channels within about 2 MHz of each other are decoded in parallel, so one SDR covers them all. Each channel's marker turns green when it locks. Pick them under Radio > Channels to decode (Ctrl+K).
+- **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
 - **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
-- Gain slider and auto gain, Bias-T, PPM correction, ADC level bar, saved frequencies with names.
-- Supports 1600, 3200 and 6400 bps FLEX, short and long (9-digit) addresses, and multi-part (fragmented) alpha pages.
+- Gain slider and auto gain, ADC level bar, Bias-T, PPM correction, and saved frequencies with names.
 
 ### Messages
-- **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize).
-- **Frequency column with names**: View > Show frequency column, then View > Show frequency name instead of MHz to see your saved names (e.g. "American Messaging"). Handy for seeing which channel is busiest.
-- **Updates itself, and stays portable**: when a new release is out, PagerView offers Update now / Skip this version / Later. Update now downloads the release, swaps the files in your PagerView folder and restarts. Nothing is installed in Windows, and your settings and favorites are kept.
-- **Starts by itself if you want**: Radio > Start decoding when PagerView opens.
-- **Double-click any page** (or press Enter) to read the whole thing, wrapped, with clickable links and Copy / Open link buttons.
+- **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize). Each list keeps your place while you scroll back through it.
+- **Double-click any page** (or press Enter) to read the whole thing, wrapped, with clickable links. It also shows which rule matched the page, with buttons to copy the capcode, add it to favorites, or jump to the rule.
 - **One row per page, not per pager**: when the same page goes out to a dozen pagers within 2 minutes, it shows once with "+11" after the capcode. Hover the capcode, or double-click the page, to see them all.
-- **Hide the junk** (each one can be switched off in the View menu):
-  - numeric-only pages
-  - tone-only pages
+- **Hide the junk** (each one can be switched off under View > Hide pages):
+  - numeric-only and tone-only pages
   - damaged pages (uncorrectable errors)
   - unreadable / encrypted-looking pages
   - test and keep-alive pages
   - exact repeats
-- **Title bar shows what is happening**: which channels are decoding (by saved name, e.g. "Decoding Hospital paging"), the page count, and, PDW-style, every rejected or duplicate page as it goes by. It's a quick way to see how busy a frequency is.
-- Logging to file, light and dark themes, and **F12 saves a screenshot** to your desktop.
+- **Show hidden pages** (View menu) greys them in with the reason, including the exact rule that hid them.
+- **Frequency column with names**: turn it on under View > Columns and see your saved names (e.g. "American Messaging") to tell which channel is busiest.
+- **Brings back the last 12 hours of pages** when you restart (File menu), favorites included.
+- **Title bar shows what is happening**: which channels are decoding, the page count, and, PDW-style, every rejected or duplicate page as it goes by.
+- **Statistics** (View > Statistics, Ctrl+T), like PDW's: pages this hour and today per mode and speed, the busiest hour, and a chart of pages per hour.
+- Message font choice, light and dark themes, logging to file, and **F12 saves a screenshot** to your desktop.
 
 ![Favorites pane](docs/screenshot-2.png)
 
 ### Favorites and ignore rules (PDW compatible)
 - **Imports your PDW `filters.ini`** (Favorites > Import PDW filters.ini...). PagerView keeps its own copy and never changes PDW's file.
 - Rules work **the same way as PDW**:
-  - The **first rule from the top** that matches a page decides what happens. Use Move up / Move down in the rules editor.
-  - **Favorite** sends the page to the favorites pane (with its label colour). **Ignore** drops it. **Monitor only** keeps it in the upper list with its label.
+  - The **first rule from the top** that matches a page decides what happens. New rules go at the top; use Move up / Move down to reorder.
+  - **Favorite** sends the page to the favorites pane. **Ignore** drops it. **Monitor only** keeps it in the upper list with its label.
   - **Capcode rules** accept `?` wildcards (`12?????`). A 7-digit rule matches short addresses and a 9-digit rule matches long ones, as in PDW. A capcode rule that also has text needs both to match.
   - **Text rules** match anywhere in the page, not case sensitive. `^text` means "page starts with". `word1&word2` needs both words, in that order. Tick **Exact** to require the whole page to be exactly that text.
+  - **Colours** from PDW carry over (View > Use rule colours), and you can set one per rule.
+- **Rules editor**: hit counts and last-hit times, click any column header to sort (handy for clearing out rules that never hit), Find (Ctrl+F), and duplicate rules marked in yellow with a one-click "Remove duplicates".
 - Right-click any page to add its capcode or text as a favorite or ignore rule.
-- The rules editor shows hit counts and last-hit times, and marks **duplicate rules** in yellow with a one-click "Remove duplicates".
 - **Favorites > Use ignore rules** pauses all ignore rules at once, so you can see everything.
+
+### Alerts and reports
+- **Favorite sound**: a sound of your choice (or a beep) when a favorite comes in.
+- **Email alerts**: tick Email on any favorite rule and PagerView emails the page through your own mail account (Gmail, Outlook and others; Favorites > Email alerts...). Your password is stored encrypted for your Windows account only, and every send is logged.
+- **Favorites report** (Ctrl+R): one easy-to-read page of every favorite for today, yesterday, the last 7 or 30 days, or any dates you choose, re-checked against your current rules.
+
+### Portable, and keeps itself up to date
+- Nothing is installed in Windows: everything lives in the PagerView folder, and your settings and rules in `%AppData%\PagerView`.
+- When a new release is out, PagerView offers Update now / Skip this version / Later. Update now swaps the files in your folder and restarts, keeping your settings and favorites.
+- Radio > Start decoding when PagerView opens, if you want it hands-off.
 
 ---
 
@@ -72,7 +83,7 @@ No installer, and no separate .NET download: everything PagerView needs is in th
 ### Tips
 - **Find active channels:** look for bursts on the waterfall, click them, and save the frequency with **+**. RadioReference lists paging frequencies for most areas.
 - **Several channels at once:** add more channels within about 2 MHz of each other. They're all decoded in parallel.
-- **Weak channel?** Try a narrower channel bandwidth (16 kHz) and adjust gain until the ADC bar sits in the green.
+- **Weak channel?** Try a narrower channel bandwidth (16 kHz) and raise the gain until the ADC bar sits around 20-50%. If it says "ADC overload", lower the gain.
 - **Missing a page you expected?** Turn on View > Show hidden pages. Every hidden page then shows the reason, including the exact rule that hid it.
 
 ---
@@ -89,7 +100,7 @@ No installer, and no separate .NET download: everything PagerView needs is in th
 
 The source is in this repository (C#, .NET 8, WinForms).
 
-- `src/PagerScope.Core`: the FLEX decoder, DSP, filters (no UI; builds and tests on any OS)
+- `src/PagerScope.Core`: the FLEX and POCSAG decoders, DSP, filters (no UI; builds and tests on any OS)
 - `src/PagerScope.App`: the Windows app (PagerView)
 - `src/PagerScope.Tools`: a command-line tool with a self-test and WAV decoding
 
@@ -116,7 +127,7 @@ PagerView also asks GitHub whether a newer release is out (a few seconds after s
 
 Pager traffic often includes medical and personal information. Laws about receiving it, and especially
 about sharing or acting on it, vary by country and state. Listen for the hobby, keep what you hear to yourself,
-and blur capcodes and message text before posting screenshots. 
+and blur capcodes and message text before posting screenshots.
 
 ---
 
