@@ -175,6 +175,8 @@ public sealed partial class MainForm : Form
         top.Controls.Add(_level);
         top.Controls.Add(_syncLabel);
         top.Controls.Add(_adc);
+        _topStrip = top;
+        top.Layout += (_, _) => ArrangeTopStrip();
         new ToolTip().SetToolTip(_adc, "How loud the raw signal is going into the dongle. Aim for about 20-50%.\nRed \"ADC overload\" means the gain is too high: lower it.");
 
         SetUpGrid(_grid);
@@ -359,6 +361,21 @@ public sealed partial class MainForm : Form
         _spectrumView.Theme = _theme;
         _freqDisplay.Theme = _theme;
         UpdateSyncLabel();
+        UpdateStartButtonColour();
+    }
+
+    // Stop is a muted red while running so it stands out (Rob, 2026-12-11); Start uses the normal button look.
+    private void UpdateStartButtonColour()
+    {
+        _theme.Apply(_startButton);
+        if (_running)
+        {
+            _startButton.FlatStyle = FlatStyle.Flat;
+            _startButton.UseVisualStyleBackColor = false;
+            _startButton.BackColor = _theme.IsDark ? Color.FromArgb(150, 45, 45) : Color.FromArgb(200, 70, 70);
+            _startButton.ForeColor = Color.White;
+            _startButton.FlatAppearance.BorderColor = _theme.IsDark ? Color.FromArgb(190, 80, 80) : Color.FromArgb(160, 40, 40);
+        }
     }
 
     private void RestoreSplit()
@@ -399,7 +416,9 @@ public sealed partial class MainForm : Form
         // View: what the window shows. The long lists of options are grouped in sub-menus.
         var view = new ToolStripMenuItem("&View");
         view.DropDownItems.Add(MenuToggle(_darkTheme));
-        view.DropDownItems.Add(MenuToggle(_showRadio));
+        ToolStripMenuItem waterfallItem = MenuToggle(_showRadio);
+        waterfallItem.ShortcutKeys = Keys.F9;
+        view.DropDownItems.Add(waterfallItem);
         view.DropDownItems.Add(MenuToggle(_showScope));
         view.DropDownItems.Add(new ToolStripSeparator());
 
@@ -795,6 +814,67 @@ public sealed partial class MainForm : Form
         return item;
     }
 
+    private FlowLayoutPanel? _topStrip;
+    private bool _arranging;
+
+    // Top strip (Rob, 2026-12-11): every control sits on the same centre line, and the Signal and ADC
+    // bars share whatever width is left over (signal gets 60%), so the row is filled edge to edge.
+    private void ArrangeTopStrip()
+    {
+        if (_arranging || _topStrip == null)
+        {
+            return;
+        }
+        _arranging = true;
+        try
+        {
+            int rowH = Math.Max(_freqDisplay.Height, _startButton.Height);
+            CenterRow(_topStrip, rowH);
+            int used = 0;
+            foreach (Control c in _topStrip.Controls)
+            {
+                if (c.Visible && c != _level && c != _adc)
+                {
+                    used += c.Width + c.Margin.Horizontal;
+                }
+            }
+            int spare = _topStrip.ClientSize.Width - _topStrip.Padding.Horizontal - used - _level.Margin.Horizontal - _adc.Margin.Horizontal - 4;
+            int levelW = Math.Max(160, (int)(spare * 0.6));
+            int adcW = Math.Max(120, spare - levelW);
+            if (_level.Width != levelW)
+            {
+                _level.Width = levelW;
+            }
+            if (_adc.Width != adcW)
+            {
+                _adc.Width = adcW;
+            }
+        }
+        finally
+        {
+            _arranging = false;
+        }
+    }
+
+    private static void CenterRow(FlowLayoutPanel panel, int rowH)
+    {
+        foreach (Control c in panel.Controls)
+        {
+            if (c is FlowLayoutPanel inner)
+            {
+                inner.Margin = new Padding(inner.Margin.Left, 0, inner.Margin.Right, 0);
+                CenterRow(inner, rowH);
+                continue;
+            }
+            int t = Math.Max(0, (rowH - c.Height) / 2);
+            var want = new Padding(c.Margin.Left, t, c.Margin.Right, Math.Max(0, rowH - c.Height - t));
+            if (c.Margin != want)
+            {
+                c.Margin = want;
+            }
+        }
+    }
+
     private static Label Caption(string text)
     {
         return new Label { Text = text, AutoSize = true, Padding = new Padding(0, 6, 0, 0), Margin = new Padding(10, 3, 3, 3) };
@@ -974,7 +1054,8 @@ public sealed partial class MainForm : Form
         _showLabel.Checked = _settings.ShowLabel;
         _showHidden.Checked = _settings.ShowHidden;
         _showScope.Checked = _settings.ShowScope;
-        _showRadio.Checked = _settings.ShowRadio;
+        // The waterfall is always shown when PagerView opens (Rob, 2026-12-11); View > Show the waterfall hides it for this session.
+        _showRadio.Checked = true;
         _showFrequency.Checked = _settings.ShowFrequency;
         _showFreqName.Checked = _settings.ShowFrequencyName;
         _log.Folder = _settings.LogFolder;
@@ -1060,6 +1141,7 @@ public sealed partial class MainForm : Form
             }
             _running = true;
             _startButton.Text = "Stop";
+            UpdateStartButtonColour();
             _startItem.Text = "Stop listening";
             BuildInputMenu();
             return;
@@ -1088,6 +1170,7 @@ public sealed partial class MainForm : Form
         }
         _running = true;
         _startButton.Text = "Stop";
+        UpdateStartButtonColour();
         _startItem.Text = "Stop listening";
         BuildInputMenu();
         _statusText.Text = "Listening on " + _deviceNames[_deviceIndex] + " at " + rate + " Hz";
@@ -1138,6 +1221,7 @@ public sealed partial class MainForm : Form
         StopSdr();
         _running = false;
         _startButton.Text = "Start";
+        UpdateStartButtonColour();
         _startItem.Text = "Start listening";
         BuildInputMenu();
         _level.Value = 0;

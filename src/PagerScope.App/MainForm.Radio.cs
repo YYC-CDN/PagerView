@@ -26,7 +26,7 @@ public sealed partial class MainForm
     private WaterfallControl[] Views => new[] { _spectrumView, _waterfall };
     private readonly Panel _radioPanel = new() { Dock = DockStyle.Top };
     private readonly Splitter _radioSplitter = new() { Dock = DockStyle.Top, Height = 5 };
-    private readonly CheckBox _showRadio = new() { Text = "Radio panel (waterfall)" };
+    private readonly CheckBox _showRadio = new() { Text = "Show the waterfall" };
     private readonly CheckBox _showFrequency = new() { Text = "Show frequency column" };
     private readonly CheckBox _showFreqName = new() { Text = "Show frequency name instead of MHz" };
     private readonly TrackBar _gainBar = new() { Width = 84, Minimum = 0, Maximum = 28, TickStyle = TickStyle.None, AutoSize = false, Height = 22, Margin = new Padding(0, 2, 0, 0) };
@@ -313,7 +313,17 @@ public sealed partial class MainForm
         save.Click += (_, _) => SaveFrequency();
         delete.Click += (_, _) => DeleteSavedFrequency();
         _savedFreqs.Margin = new Padding(2, 9, 0, 0);
-        _savedFreqs.Width = 170;
+        _savedFreqs.Width = 240;
+        // The drop-down list is as wide as the longest saved name, so labels aren't cut off.
+        _savedFreqs.DropDown += (_, _) =>
+        {
+            int widest = _savedFreqs.Width;
+            foreach (object item in _savedFreqs.Items)
+            {
+                widest = Math.Max(widest, TextRenderer.MeasureText(item?.ToString() ?? "", _savedFreqs.Font).Width + SystemInformation.VerticalScrollBarWidth + 8);
+            }
+            _savedFreqs.DropDownWidth = Math.Min(widest, 600);
+        };
         strip.Controls.Add(_savedFreqs);
         strip.Controls.Add(save);
         strip.Controls.Add(delete);
