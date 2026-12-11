@@ -23,6 +23,8 @@ public sealed class FilterEditorForm : Form
     private int _sortColumn = -1;
     private bool _sortDescending;
     private Button? _ruleOrder;
+    private readonly TextBox _find = new() { Width = 220, Margin = new Padding(3, 4, 3, 3) };
+    private readonly Label _findCount = new() { AutoSize = true, Margin = new Padding(8, 7, 3, 3) };
     private readonly List<Button> _orderButtons = new();
 
     private readonly FilterSet _set;
@@ -118,7 +120,13 @@ public sealed class FilterEditorForm : Form
         KeyPreview = true;
         KeyDown += (_, e) =>
         {
-            if (e.Control && e.KeyCode == Keys.N)
+            if (e.Control && e.KeyCode == Keys.F)
+            {
+                _find.Focus();
+                _find.SelectAll();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+            else if (e.Control && e.KeyCode == Keys.N)
             {
                 AddEmptyRowAtTop(edit: true);
                 e.Handled = e.SuppressKeyPress = true;
@@ -156,6 +164,16 @@ public sealed class FilterEditorForm : Form
 
         Controls.Add(_grid);
         Controls.Add(buttons);
+        // Find (Ctrl+F): shows only the rules whose capcode, text or label contain what you type.
+        var findBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4, 2, 4, 2), WrapContents = false };
+        findBar.Controls.Add(new Label { Text = "Find:", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+        findBar.Controls.Add(_find);
+        var clearFind = new Button { Text = "Clear", AutoSize = true };
+        clearFind.Click += (_, _) => { _find.Text = ""; _find.Focus(); };
+        findBar.Controls.Add(clearFind);
+        findBar.Controls.Add(_findCount);
+        _find.TextChanged += (_, _) => ApplyFind();
+        Controls.Add(findBar);
         var helpPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
         helpPanel.Controls.Add(help);
         void FitHelp() => help.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
@@ -163,6 +181,37 @@ public sealed class FilterEditorForm : Form
         Load += (_, _) => FitHelp();
         Controls.Add(helpPanel);
     }
+
+    private void ApplyFind()
+    {
+        _grid.EndEdit();
+        string q = _find.Text.Trim();
+        _grid.CurrentCell = null;
+        int shown = 0, total = 0;
+        foreach (DataGridViewRow row in _grid.Rows)
+        {
+            bool empty = IsEmptyRow(row) && row.Tag == null;
+            if (!empty)
+            {
+                total++;
+            }
+            bool match = q.Length == 0 || empty
+                || Contains(row.Cells[2].Value, q) || Contains(row.Cells[3].Value, q) || Contains(row.Cells[ColLabel].Value, q);
+            row.Visible = match;
+            if (match && !empty)
+            {
+                shown++;
+            }
+        }
+        _findCount.Text = q.Length == 0 ? "" : $"{shown} of {total} rules";
+        foreach (Button b in _orderButtons)
+        {
+            b.Enabled = q.Length == 0 && _sortColumn < 0;
+        }
+    }
+
+    private static bool Contains(object? cell, string q) =>
+        (cell as string ?? "").Contains(q, StringComparison.OrdinalIgnoreCase);
 
     private void SortBy(int column)
     {
@@ -232,7 +281,7 @@ public sealed class FilterEditorForm : Form
     {
         foreach (Button b in _orderButtons)
         {
-            b.Enabled = !sorted;
+            b.Enabled = !sorted && _find.Text.Trim().Length == 0;
         }
         if (_ruleOrder != null)
         {
