@@ -1413,6 +1413,9 @@ public sealed partial class MainForm : Form
     {
         UpdateTitle();
         bool added = false;
+        // Only follow new pages in a list you are looking at the newest end of: if you scrolled
+        // away (reading back through favorites), that list keeps your place.
+        bool mainAtNewest = AtNewest(_grid), favAtNewest = AtNewest(_favGrid);
         while (_incoming.TryDequeue(out PagerMessage? m))
         {
             // Seen before repeat-dropping, so a page on a steady timer is recognised even when its copies are dropped.
@@ -1514,8 +1517,14 @@ public sealed partial class MainForm : Form
         }
         if (added && _autoScroll.Checked)
         {
-            ScrollToNewest(_grid);
-            ScrollToNewest(_favGrid);
+            if (mainAtNewest)
+            {
+                ScrollToNewest(_grid);
+            }
+            if (favAtNewest)
+            {
+                ScrollToNewest(_favGrid);
+            }
         }
 
         DecoderHub? hub = _hub;
@@ -1704,8 +1713,20 @@ public sealed partial class MainForm : Form
         int i;
         if (_newestFirst.Checked)
         {
+            // Inserting at the top pushes everything down one row: keep the rows you're reading still.
+            int first = grid.Rows.Count > 0 ? grid.FirstDisplayedScrollingRowIndex : -1;
             grid.Rows.Insert(0, cells);
             i = 0;
+            if (first > 0)
+            {
+                try
+                {
+                    grid.FirstDisplayedScrollingRowIndex = first + 1;
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
         }
         else
         {
@@ -1809,8 +1830,28 @@ public sealed partial class MainForm : Form
         };
     }
 
+    // True when the list shows its newest page (top row, or bottom row with oldest-first order).
+    private bool AtNewest(DataGridView grid)
+    {
+        if (grid.Rows.Count == 0)
+        {
+            return true;
+        }
+        int first = grid.FirstDisplayedScrollingRowIndex;
+        if (_newestFirst.Checked)
+        {
+            return first <= 0;
+        }
+        int visible = grid.DisplayedRowCount(false);
+        return first < 0 || first + visible >= grid.Rows.Count - 1;
+    }
+
     private void RebuildGrid()
     {
+        // Remember where each list was, so a rebuild (new clean copy of a page, a setting change)
+        // doesn't throw you back to the top while you're reading.
+        bool mainAtNewest = AtNewest(_grid), favAtNewest = AtNewest(_favGrid);
+        object? mainAnchor = FirstShownTag(_grid), favAnchor = FirstShownTag(_favGrid);
         _grid.SuspendLayout();
         _favGrid.SuspendLayout();
         _grid.Rows.Clear();
@@ -1829,10 +1870,39 @@ public sealed partial class MainForm : Form
         }
         _grid.ResumeLayout();
         _favGrid.ResumeLayout();
-        if (_autoScroll.Checked)
+        Restore(_grid, mainAtNewest, mainAnchor);
+        Restore(_favGrid, favAtNewest, favAnchor);
+    }
+
+    private static object? FirstShownTag(DataGridView grid)
+    {
+        int first = grid.Rows.Count > 0 ? grid.FirstDisplayedScrollingRowIndex : -1;
+        return first >= 0 && first < grid.Rows.Count ? grid.Rows[first].Tag : null;
+    }
+
+    private void Restore(DataGridView grid, bool wasAtNewest, object? anchor)
+    {
+        if (wasAtNewest || anchor == null)
         {
-            ScrollToNewest(_grid);
-            ScrollToNewest(_favGrid);
+            if (_autoScroll.Checked || anchor == null)
+            {
+                ScrollToNewest(grid);
+            }
+            return;
+        }
+        foreach (DataGridViewRow row in grid.Rows)
+        {
+            if (ReferenceEquals(row.Tag, anchor))
+            {
+                try
+                {
+                    grid.FirstDisplayedScrollingRowIndex = row.Index;
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                return;
+            }
         }
     }
 
