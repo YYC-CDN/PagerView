@@ -31,6 +31,9 @@ public sealed class AppSettings
     public int ReportRange { get; set; }
     // Bring back the last 12 hours of pages from the log when PagerView starts (since 0.9.4).
     public bool RestorePages { get; set; } = true;
+    // View > Message font (the two page lists). Consolas keeps capcodes and times lined up.
+    public string MessageFontName { get; set; } = "Consolas";
+    public float MessageFontSize { get; set; } = 9.5f;
     public DateTime? MessagesClearedAt { get; set; }
     public DateTime? FavoritesClearedAt { get; set; }
     public bool ReportGrouped { get; set; } = true;

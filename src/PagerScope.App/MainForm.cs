@@ -236,6 +236,60 @@ public sealed partial class MainForm : Form
         }
     }
 
+    private Font? _italicFont;
+
+    private Font MessageFont()
+    {
+        try
+        {
+            var f = new Font(_settings.MessageFontName, Math.Clamp(_settings.MessageFontSize, 6f, 36f));
+            // Windows quietly swaps in another font when the name isn't installed; fall back to Consolas then.
+            if (string.Equals(f.Name, _settings.MessageFontName, StringComparison.OrdinalIgnoreCase))
+            {
+                return f;
+            }
+            f.Dispose();
+        }
+        catch (ArgumentException)
+        {
+        }
+        return new Font("Consolas", Math.Clamp(_settings.MessageFontSize, 6f, 36f));
+    }
+
+    // View > Message font...: font and size of the two page lists (menus and buttons stay Segoe UI).
+    private void PickMessageFont()
+    {
+        using var dlg = new FontDialog
+        {
+            Font = MessageFont(),
+            ShowEffects = false,
+            AllowVerticalFonts = false,
+            FontMustExist = true,
+            MinSize = 6,
+            MaxSize = 36,
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+        SetMessageFont(dlg.Font.Name, dlg.Font.Size);
+    }
+
+    private void SetMessageFont(string name, float size)
+    {
+        _settings.MessageFontName = name;
+        _settings.MessageFontSize = size;
+        _settings.Save();
+        _italicFont = null;
+        foreach (DataGridView grid in new[] { _grid, _favGrid })
+        {
+            grid.DefaultCellStyle.Font = MessageFont();
+            grid.RowTemplate.Height = grid.DefaultCellStyle.Font.Height + 7;
+        }
+        RebuildGrid();
+        _statusText.Text = $"Message font: {_grid.DefaultCellStyle.Font.Name} {_grid.DefaultCellStyle.Font.SizeInPoints:0.#} pt";
+    }
+
     private void SetUpGrid(DataGridView grid)
     {
         grid.Dock = DockStyle.Fill;
@@ -246,7 +300,8 @@ public sealed partial class MainForm : Form
         grid.RowHeadersVisible = false;
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
-        grid.DefaultCellStyle.Font = new Font("Consolas", 9.5f);
+        grid.DefaultCellStyle.Font = MessageFont();
+        grid.RowTemplate.Height = grid.DefaultCellStyle.Font.Height + 7;
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
         grid.Columns.Add(Column("Date / time", 160));
         grid.Columns.Add(Column("MHz", 85));
@@ -375,6 +430,15 @@ public sealed partial class MainForm : Form
         columns.DropDownItems.Add(MenuToggle(_showLabel));
         view.DropDownItems.Add(columns);
         view.DropDownItems.Add(new ToolStripSeparator());
+        var fontMenu = new ToolStripMenuItem("Message font");
+        fontMenu.DropDownItems.Add("Choose font and size...", null, (_, _) => PickMessageFont());
+        fontMenu.DropDownItems.Add(new ToolStripMenuItem("Bigger", null, (_, _) => SetMessageFont(_settings.MessageFontName, Math.Min(36f, _settings.MessageFontSize + 1f)), Keys.Control | Keys.Shift | Keys.Oemplus));
+        fontMenu.DropDownItems.Add(new ToolStripMenuItem("Smaller", null, (_, _) => SetMessageFont(_settings.MessageFontName, Math.Max(6f, _settings.MessageFontSize - 1f)), Keys.Control | Keys.Shift | Keys.OemMinus));
+        fontMenu.DropDownItems.Add(new ToolStripSeparator());
+        fontMenu.DropDownItems.Add("Cascadia Mono (newer, easy on the eyes)", null, (_, _) => SetMessageFont("Cascadia Mono", _settings.MessageFontSize));
+        fontMenu.DropDownItems.Add("Segoe UI (regular, not lined up)", null, (_, _) => SetMessageFont("Segoe UI", _settings.MessageFontSize));
+        fontMenu.DropDownItems.Add("Back to the standard font (Consolas 9.5)", null, (_, _) => SetMessageFont("Consolas", 9.5f));
+        view.DropDownItems.Add(fontMenu);
         view.DropDownItems.Add(MenuToggle(_newestFirst));
         view.DropDownItems.Add(MenuToggle(_autoScroll));
         view.DropDownItems.Add(new ToolStripSeparator());
@@ -1598,7 +1662,7 @@ public sealed partial class MainForm : Form
         if (e.Hidden != null)
         {
             row.DefaultCellStyle.ForeColor = _theme.DimText;
-            row.DefaultCellStyle.Font = new Font("Consolas", 9.5f, FontStyle.Italic);
+            row.DefaultCellStyle.Font = _italicFont ??= new Font(MessageFont(), FontStyle.Italic);
         }
         else if (m.HasErrors)
         {
