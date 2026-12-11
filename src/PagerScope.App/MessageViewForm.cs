@@ -12,7 +12,7 @@ public sealed class MessageViewForm : Form
 {
     private static readonly Regex UrlPattern = new(@"(https?://|www\.)[^\s<>""|]+", RegexOptions.IgnoreCase);
 
-    public MessageViewForm(PagerMessage m, string? label, Theme theme, IReadOnlyList<string>? others = null)
+    public MessageViewForm(PagerMessage m, string? label, Theme theme, IReadOnlyList<string>? others = null, FilterRule? rule = null)
     {
         Text = "Page from " + m.CapcodeText;
         Icon = Branding.AppIcon;
@@ -27,6 +27,16 @@ public sealed class MessageViewForm : Form
         string header = $"{m.Time:yyyy-MM-dd HH:mm:ss}    {(m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000") + " MHz    " : "")}Capcode {m.CapcodeText}"
             + (string.IsNullOrWhiteSpace(label) ? "" : "    " + label)
             + (m.RepairedWords > 0 ? $"    (weak signal: {m.RepairedWords} word{(m.RepairedWords == 1 ? "" : "s")} repaired)" : "");
+        if (rule != null)
+        {
+            // Which rule put this page here, so an old rule that now catches junk is easy to find.
+            string what = rule.Kind == FilterKind.Capcode
+                ? "capcode " + rule.Capcode + (rule.Text.Trim().Length > 0 ? " + text \"" + rule.Text.Trim() + "\"" : "")
+                : "text \"" + rule.Text.Trim() + "\"" + (rule.MatchExact ? " (exact)" : "");
+            header += $"\nMatched rule: {(rule.MonitorOnly ? "Monitor only" : "Favorite")}, {what}"
+                + (rule.Label.Trim().Length > 0 ? $", label \"{rule.Label.Trim()}\"" : "")
+                + (rule.Hits > 0 ? $", {rule.Hits} hits" : "");
+        }
         if (others != null && others.Count > 0)
         {
             header += $"\nAlso sent to {others.Count} more: " + string.Join(", ", others);
@@ -87,6 +97,12 @@ public sealed class MessageViewForm : Form
         buttons.Controls.Add(copy);
         buttons.Controls.Add(copyCap);
         buttons.Controls.Add(addFav);
+        if (rule != null)
+        {
+            var showRule = new Button { Text = "Show this rule...", Width = 120 };
+            showRule.Click += (_, _) => { ShowMatchedRule = true; Close(); };
+            buttons.Controls.Add(showRule);
+        }
         var links = UrlPattern.Matches(body).Select(x => x.Value.TrimEnd('.', ',', ')', '>')).Distinct().ToList();
         if (links.Count > 0)
         {
@@ -112,6 +128,9 @@ public sealed class MessageViewForm : Form
 
     // Set when "Add capcode to favorites..." was pressed: the main window then opens the rules editor.
     public bool AddCapcodeToFavorites { get; private set; }
+
+    // Set when "Show this rule..." was pressed: the main window opens the rules editor on that rule.
+    public bool ShowMatchedRule { get; private set; }
 
     private void OpenLink(string url)
     {

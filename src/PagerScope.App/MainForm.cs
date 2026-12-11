@@ -323,8 +323,12 @@ public sealed partial class MainForm : Form
         {
             string? label = grid.SelectedRows[0].Cells[ColLabel].Value as string;
             Entry? entry = _all.FirstOrDefault(x => ReferenceEquals(x.Message, m));
-            using var view = new MessageViewForm(m, label, _theme, entry?.Others);
+            using var view = new MessageViewForm(m, label, _theme, entry?.Others, entry?.Favorite);
             view.ShowDialog(this);
+            if (view.ShowMatchedRule && entry?.Favorite != null)
+            {
+                EditFilters(null, entry.Favorite);
+            }
             if (view.AddCapcodeToFavorites)
             {
                 EditFilters(new FilterRule { Kind = FilterKind.Capcode, Capcode = m.CapcodeText });
@@ -759,9 +763,9 @@ public sealed partial class MainForm : Form
         }
     }
 
-    private void EditFilters(FilterRule? newRule)
+    private void EditFilters(FilterRule? newRule, FilterRule? showRule = null)
     {
-        using var editor = new FilterEditorForm(_filters, newRule);
+        using var editor = new FilterEditorForm(_filters, newRule, showRule);
         _theme.Apply(editor);
         if (editor.ShowDialog(this) == DialogResult.OK)
         {
@@ -925,6 +929,15 @@ public sealed partial class MainForm : Form
         menu.Items.Add("Clear this list", null, (_, _) => ClearList(favorites: grid == _favGrid));
         menu.Items.Add("Clear both lists", null, (_, _) => ClearMessages());
         menu.Items.Add(new ToolStripSeparator());
+        var showRule = new ToolStripMenuItem("Show the rule that matched this page...", null, (_, _) =>
+        {
+            if (SelectedMessage(grid) is PagerMessage m && _all.FirstOrDefault(x => ReferenceEquals(x.Message, m))?.Favorite is FilterRule rule)
+            {
+                EditFilters(null, rule);
+            }
+        });
+        menu.Opening += (_, _) => showRule.Enabled = SelectedMessage(grid) is PagerMessage m && _all.FirstOrDefault(x => ReferenceEquals(x.Message, m))?.Favorite != null;
+        menu.Items.Add(showRule);
         menu.Items.Add("Add this capcode to favorites...", null, (_, _) =>
         {
             if (SelectedMessage(grid) is PagerMessage m)

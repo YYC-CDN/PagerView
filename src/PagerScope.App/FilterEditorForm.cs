@@ -30,7 +30,7 @@ public sealed class FilterEditorForm : Form
     private readonly FilterSet _set;
     private readonly DataGridView _grid = new();
 
-    public FilterEditorForm(FilterSet set, FilterRule? newRule = null)
+    public FilterEditorForm(FilterSet set, FilterRule? newRule = null, FilterRule? showRule = null)
     {
         _set = set;
         Text = "Favorites and ignore rules";
@@ -108,6 +108,24 @@ public sealed class FilterEditorForm : Form
         {
             // Ready to type: an empty line at the top (left out on Save if nothing is typed in it).
             AddEmptyRowAtTop(edit: false);
+        }
+        if (showRule != null)
+        {
+            // Opened from a page's "Show this rule": jump to the rule that matched it and select it.
+            Shown += (_, _) =>
+            {
+                foreach (DataGridViewRow row in _grid.Rows)
+                {
+                    if (ReferenceEquals(row.Tag, showRule))
+                    {
+                        _grid.ClearSelection();
+                        _grid.CurrentCell = row.Cells[showRule.Kind == FilterKind.Capcode ? 2 : 3];
+                        row.Selected = true;
+                        _grid.FirstDisplayedScrollingRowIndex = Math.Max(0, row.Index - 3);
+                        break;
+                    }
+                }
+            };
         }
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
