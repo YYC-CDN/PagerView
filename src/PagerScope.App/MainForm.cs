@@ -1494,7 +1494,11 @@ public sealed partial class MainForm : Form
             }
             if (hidden == null && result.FavoriteRule is FilterRule notifyRule && notifyRule.Notify)
             {
-                _alerts ??= new PagerView.Alerts.EmailAlerts(() => _settings.Email);
+                if (_alerts == null)
+                {
+                    PagerView.Alerts.EmailAlerts.LogFolder = _log.Folder;
+                    _alerts = new PagerView.Alerts.EmailAlerts(() => _settings.Email);
+                }
                 _alerts.Notify(m, notifyRule, m.FrequencyHz > 0 ? ReportFreqName(m.FrequencyHz) : "");
             }
             if (entry.InFavPane)
@@ -2032,6 +2036,7 @@ public sealed partial class MainForm : Form
 
     private void EditEmailAlerts()
     {
+        PagerView.Alerts.EmailAlerts.LogFolder = _log.Folder;
         using var form = new EmailForm(_settings.Email);
         _theme.Apply(form);
         if (form.ShowDialog(this) == DialogResult.OK)

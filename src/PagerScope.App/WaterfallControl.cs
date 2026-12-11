@@ -187,9 +187,24 @@ public sealed class WaterfallControl : Control
         if (_fall == null || _fall.Width != Width || _fall.Height != FallHeight)
         {
             _fall?.Dispose();
-            _fall = new Bitmap(Width, FallHeight, PixelFormat.Format32bppRgb);
-            using Graphics g = Graphics.FromImage(_fall);
-            g.Clear(Color.Black);
+            _fall = null;
+            try
+            {
+                // GDI+ can refuse a bitmap ("Parameter is not valid") mid-resize, while minimised or when
+                // short of memory: skip this frame and try again on the next one instead of logging a crash.
+                var bmp = new Bitmap(Width, FallHeight, PixelFormat.Format32bppRgb);
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.Black);
+                }
+                _fall = bmp;
+            }
+            catch (ArgumentException)
+            {
+            }
+            catch (OutOfMemoryException)
+            {
+            }
         }
     }
 

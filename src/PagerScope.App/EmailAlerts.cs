@@ -94,6 +94,7 @@ public sealed class EmailAlerts : IDisposable
         DateTime now = DateTime.Now;
         if (_lastSent.TryGetValue(rule, out DateTime last) && (now - last).TotalSeconds < Math.Max(0, s.MinSecondsPerRule))
         {
+            Log($"skipped (same rule alerted under {s.MinSecondsPerRule} s ago): {m.CapcodeText}");
             return;
         }
         _lastSent[rule] = now;
@@ -139,8 +140,53 @@ public sealed class EmailAlerts : IDisposable
         {
             mail.To.Add(to.Trim());
         }
-        await client.SendMailAsync(mail).ConfigureAwait(false);
+        // SmtpClient's Timeout only covers the old blocking Send, not SendMailAsync: without our own
+        // time limit a stalled connection waited forever and every later alert queued up behind it.
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await client.SendMailAsync(mail, cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw new TimeoutException($"No answer from {s.Host.Trim()} port {s.Port} within 30 seconds.");
+        }
     }
+
+    // Every alert attempt goes to Documents\PagerView\email-log.txt (time, who, sent or the reason it failed).
+    public static string LogFolder { get; set; } = "";
+
+    public static void Log(string line)
+    {
+        try
+        {
+            if (LogFolder.Length == 0)
+            {
+                return;
+            }
+            Directory.CreateDirectory(LogFolder);
+            File.AppendAllText(Path.Combine(LogFolder, "email-log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {line}\r\n");
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static string Reason(Exception ex)
+    {
+        var sb = new StringBuilder(ex.Message);
+        for (Exception? inner = ex.InnerException; inner != null; inner = inner.InnerException)
+        {
+            sb.Append(" / ").Append(inner.Message);
+        }
+        if (ex is SmtpException smtp)
+        {
+            sb.Append(" (SMTP status ").Append(smtp.StatusCode).Append(')');
+        }
+        return sb.ToString();
+    }
+
+    public static string Describe(Exception ex) => Reason(ex);
 
     private async Task Worker()
     {
@@ -148,15 +194,19 @@ public sealed class EmailAlerts : IDisposable
         {
             await foreach ((string subject, string body) in _queue.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
             {
+                EmailSettings s = _settings().Clone();
+                string what = (subject.Length > 0 ? subject : body.Length > 40 ? body.Substring(0, 40) : body).Replace('\n', ' ');
                 try
                 {
-                    await SendNowAsync(_settings().Clone(), subject, body).ConfigureAwait(false);
+                    await SendNowAsync(s, subject, body).ConfigureAwait(false);
                     SentCount++;
                     LastStatus = $"Email alert sent {DateTime.Now:HH:mm:ss}";
+                    Log($"SENT to {s.To.Trim()}: {what}");
                 }
                 catch (Exception ex)
                 {
-                    LastStatus = "Email alert failed: " + (ex.InnerException?.Message ?? ex.Message);
+                    LastStatus = "Email alert failed: " + Reason(ex);
+                    Log($"FAILED to {s.To.Trim()}: {what} -- {Reason(ex)}");
                 }
             }
         }

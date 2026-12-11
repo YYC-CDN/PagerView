@@ -116,11 +116,14 @@ public sealed class EmailForm : Form
                 var m = new PagerMessage { Capcode = 1234567, Type = PageType.Alpha, Text = "This is a PagerView test alert." };
                 (string subject, string body) = EmailAlerts.Compose(m, new FilterRule { Label = "Test" }, "", Result.ShortForTexts);
                 await EmailAlerts.SendNowAsync(Result, subject, body);
-                _status.Text = "Test sent to " + Result.To.Trim() + ". It can take a minute to arrive (texts sometimes longer).";
+                _status.Text = "The mail server accepted the test for " + Result.To.Trim() + ". It can take a minute to arrive. " +
+                               "If an email-to-text address never shows up, the carrier dropped it: try your own email address too.";
+                EmailAlerts.Log("TEST accepted by server for " + Result.To.Trim());
             }
             catch (Exception ex)
             {
-                _status.Text = "Could not send: " + (ex.InnerException?.Message ?? ex.Message);
+                _status.Text = "Could not send: " + EmailAlerts.Describe(ex);
+                EmailAlerts.Log("TEST FAILED for " + Result.To.Trim() + " -- " + EmailAlerts.Describe(ex));
             }
             finally
             {
