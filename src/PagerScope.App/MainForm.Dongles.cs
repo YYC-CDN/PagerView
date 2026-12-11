@@ -1,0 +1,838 @@
+// Produced by MrBungle
+// 2026-12-11
+
+using System.Collections.Concurrent;
+using PagerScope.Core;
+
+namespace PagerScope.App;
+
+// Running one or more RTL-SDR dongles (Rob, 2026-12-11: three dongles on a hub, channels 2.66 MHz apart).
+// The channels are split into groups that each fit in one dongle (DonglePlan); every dongle gets its own
+// decoder engine, and all pages land in the same lists. The waterfall, the gain slider and the meters show
+// one dongle at a time: the one holding the tuned (monitored) channel, picked from the dongle box.
+public sealed partial class MainForm
+{
+    private sealed class Radio
+    {
+        public required int Index { get; init; }
+        public required string Label { get; init; }
+        public required RtlSdr Sdr { get; init; }
+        public required RadioEngine Engine { get; init; }
+        public required DongleSetting Setting { get; init; }
+        public double CenterHz { get; set; }
+        public readonly ConcurrentQueue<float[]> Rows = new();
+        public float[]? LastRow;
+        public int Number;
+    }
+
+    private readonly List<Radio> _radios = new();
+    private Radio? _viewRadio;
+    private readonly ComboBox _dongleView = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210, Margin = new Padding(8, 9, 0, 0), Visible = false };
+    private bool _fillingDongleView;
+    private bool _restartPending;
+
+    // The dongle shown in the waterfall (kept as the old names, which the rest of the code uses).
+    private RtlSdr? _sdr => _viewRadio?.Sdr;
+    private RadioEngine? _engine => _viewRadio?.Engine;
+
+    private IEnumerable<RadioEngine.Channel> AllRadioChannels => _radios.SelectMany(r => r.Engine.Channels);
+
+    private bool RadioSynced => AllRadioChannels.Any(c => c.Synced);
+
+    private Radio? RadioFor(double hz) => _radios.FirstOrDefault(r => r.Engine.Channels.Any(c => Math.Abs(c.FrequencyHz - hz) < 1000));
+
+    // ---- Dongle list and settings -----------------------------------------------------------------
+
+    private List<(int Index, string Label, string Key)> DongleList()
+    {
+        List<(int Index, string Label, string Serial)> devices;
+        try
+        {
+            devices = RtlSdr.Devices();
+        }
+        catch (Exception)
+        {
+            devices = new();
+        }
+        // Serial numbers identify a dongle across replugs, unless two share one (common: many leave the
+        // factory as 00000001). Those are told apart by position instead.
+        var counts = devices.GroupBy(d => d.Serial).ToDictionary(g => g.Key, g => g.Count());
+        return devices.Select(d => (d.Index, d.Label,
+            d.Serial.Length > 0 && counts[d.Serial] == 1 ? "sn:" + d.Serial : $"pos:{d.Index}:{d.Serial}")).ToList();
+    }
+
+    private DongleSetting SettingFor(string key, string label, bool main)
+    {
+        DongleSetting? s = _settings.Dongles.FirstOrDefault(d => d.Key == key);
+        if (s == null)
+        {
+            // A new dongle starts from the current gain / PPM / Bias-T, so the first one behaves as before.
+            s = new DongleSetting { Key = key, GainTenths = _settings.GainTenths, Ppm = _settings.Ppm, BiasTee = main && _settings.BiasTee };
+            _settings.Dongles.Add(s);
+        }
+        s.Label = label;
+        return s;
+    }
+
+    private DongleSetting? ViewSetting() => _viewRadio?.Setting;
+
+    // The dongles to run, in order: the one picked in the Input menu first, then the extra ones ticked
+    // in Radio > Dongles...
+    private List<(int Index, string Label, DongleSetting Setting)> DonglesToUse()
+    {
+        var list = DongleList();
+        var result = new List<(int, string, DongleSetting)>();
+        if (list.Count == 0)
+        {
+            return result;
+        }
+        int main = Math.Clamp(_settings.SdrIndex, 0, list.Count - 1);
+        result.Add((list[main].Index, list[main].Label, SettingFor(list[main].Key, list[main].Label, true)));
+        foreach (var d in list)
+        {
+            if (d.Index == list[main].Index)
+            {
+                continue;
+            }
+            DongleSetting s = SettingFor(d.Key, d.Label, false);
+            if (s.Use)
+            {
+                result.Add((d.Index, d.Label, s));
+            }
+        }
+        return result;
+    }
+
+    private int DongleCountForPlan()
+    {
+        try
+        {
+            return Math.Max(1, DonglesToUse().Count);
+        }
+        catch (Exception)
+        {
+            return 1;
+        }
+    }
+
+    // ---- Start and stop ---------------------------------------------------------------------------
+
+    private bool StartSdr()
+    {
+        RefreshSdrDevices();
+        if (_sdrNames.Count == 0)
+        {
+            MessageBox.Show(this,
+                "No RTL-SDR dongle was found.\n\nPlug it in and close SDR# (only one program can use a dongle at a time). " +
+                "If SDR# can use it, PagerView can too: it uses the same USB driver.",
+                Text);
+            return false;
+        }
+        var use = DonglesToUse();
+        List<List<double>> groups = DonglePlan.Groups(_settings.Channels, _settings.SdrSampleRate);
+        int wanted = Math.Max(1, Math.Min(groups.Count, use.Count));
+        var problems = new List<string>();
+        for (int k = 0; k < wanted; k++)
+        {
+            var (index, label, setting) = use[k];
+            var sdr = new RtlSdr();
+            try
+            {
+                sdr.Open(index, (uint)_settings.SdrSampleRate);
+                sdr.SetPpm(setting.Ppm);
+                sdr.SetGain(setting.GainTenths, _settings.DigitalAgc);
+                if (setting.BiasTee && !sdr.SetBiasTee(true))
+                {
+                    problems.Add($"{label} did not accept the Bias-T setting.");
+                }
+            }
+            catch (Exception ex)
+            {
+                sdr.Dispose();
+                if (k == 0)
+                {
+                    MessageBox.Show(this, ex.Message, Text);
+                    StopSdr();
+                    return false;
+                }
+                problems.Add($"{label}: {ex.Message}");
+                continue;
+            }
+            var engine = new RadioEngine(_settings.SdrSampleRate) { BandwidthHz = _settings.BandwidthHz, DecodePocsag = _settings.DecodePocsag };
+            var radio = new Radio { Index = index, Label = label, Sdr = sdr, Engine = engine, Setting = setting, Number = _radios.Count + 1 };
+            engine.MessageDecoded += m => _incoming.Enqueue(m);
+            engine.SpectrumRow += row =>
+            {
+                if (radio.Rows.Count < 50)
+                {
+                    radio.Rows.Enqueue(row);
+                }
+            };
+            engine.MonitorAudio += audio =>
+            {
+                _scope.Push(audio);
+                _recorder.Write(audio);
+            };
+            sdr.DataAvailable += engine.Enqueue;
+            sdr.Stopped += reason =>
+            {
+                if (reason.Length > 0 && IsHandleCreated && !IsDisposed)
+                {
+                    BeginInvoke(() => OnAudioStopped(reason));
+                }
+            };
+            _radios.Add(radio);
+        }
+
+        // The first dongle starts where the window was showing; the others are placed by the plan.
+        _radios[0].CenterHz = _settings.CenterHz;
+        for (int k = 1; k < _radios.Count; k++)
+        {
+            _radios[k].CenterHz = _settings.CenterHz;
+        }
+        _viewRadio = _radios[0];
+        LoadViewSettings();
+        if (_gains.Length == 0 || _radios[0].Sdr.Gains.Length > 0)
+        {
+            _gains = _radios[0].Sdr.Gains;
+        }
+        if (!_settings.Channels.Any(c => Math.Abs(c - _settings.MonitorHz) < 1000) && _settings.Channels.Count > 0)
+        {
+            _settings.MonitorHz = _settings.Channels[0];
+        }
+        SyncRadios(allowRestart: false, forceTune: true);
+
+        if (_settings.Channels.Count > 0)
+        {
+            _rate = (int)Math.Round(new IqChannel(_settings.SdrSampleRate, 0, _settings.BandwidthHz).OutputRate);
+        }
+        _scope.FromSdr = true;
+        _scope.SampleRate = _rate;
+        _scope.Clear();
+        foreach (Radio r in _radios)
+        {
+            r.Sdr.Start();
+        }
+        string what = _settings.DecodePocsag ? "FLEX/POCSAG" : "FLEX";
+        _statusText.Text = _radios.Count == 1
+            ? $"Listening on {_radios[0].Label}, {_settings.Channels.Count} {what} channel(s)"
+            : $"Listening on {_radios.Count} dongles, {_settings.Channels.Count} {what} channels";
+        if (problems.Count > 0)
+        {
+            _statusText.Text += ". " + string.Join(" ", problems);
+        }
+        FillDongleView();
+        UpdateMarkers();
+        return true;
+    }
+
+    private void StopSdr()
+    {
+        var radios = _radios.ToList();
+        _radios.Clear();
+        _viewRadio = null;
+        foreach (Radio r in radios)
+        {
+            r.Sdr.Dispose();
+        }
+        foreach (Radio r in radios)
+        {
+            r.Engine.Dispose();
+            r.Engine.Flush();
+        }
+        FillDongleView();
+        UpdateMarkers();
+    }
+
+    private void RestartSdrSoon()
+    {
+        if (_restartPending || !_running || !UsingSdr)
+        {
+            return;
+        }
+        _restartPending = true;
+        BeginInvoke(() =>
+        {
+            _restartPending = false;
+            if (!_running || !UsingSdr)
+            {
+                return;
+            }
+            StopSdr();
+            if (!StartSdr())
+            {
+                ToggleRunning();
+            }
+        });
+    }
+
+    // ---- Planning: which dongle decodes which channels ---------------------------------------------
+
+    // Puts every channel on a dongle, retunes dongles whose channels moved out of their band, and warns
+    // about channels no dongle can reach. Starts another dongle (by restarting) when one is needed.
+    private void SyncRadios(bool allowRestart = true, bool forceTune = false)
+    {
+        List<List<double>> groups = DonglePlan.Groups(_settings.Channels, _settings.SdrSampleRate);
+        if (_radios.Count == 0)
+        {
+            // Not running: just keep the waterfall's centre on the (first group of) channels.
+            if (groups.Count > 0 && !DonglePlan.Covers(_settings.CenterHz, groups[0], _settings.SdrSampleRate))
+            {
+                SetViewCentre(DonglePlan.CentreFor(groups[0]));
+            }
+            WarnIfShort(groups);
+            return;
+        }
+        if (allowRestart && groups.Count > _radios.Count && DongleCountForPlan() > _radios.Count)
+        {
+            RestartSdrSoon();
+            return;
+        }
+
+        // Match groups to dongles, keeping each dongle on the channels it already has where possible.
+        var free = _radios.ToList();
+        var assignment = new Dictionary<Radio, List<double>>();
+        foreach (List<double> g in groups.OrderByDescending(g => g.Count))
+        {
+            if (free.Count == 0)
+            {
+                break;
+            }
+            Radio best = free.OrderByDescending(r => g.Count(hz => r.Engine.Channels.Any(c => Math.Abs(c.FrequencyHz - hz) < 1000)))
+                .ThenBy(r => DonglePlan.Covers(r.CenterHz, g, _settings.SdrSampleRate) ? 0 : 1)
+                .ThenBy(r => r.Number)
+                .First();
+            assignment[best] = g;
+            free.Remove(best);
+        }
+        foreach (Radio r in _radios)
+        {
+            List<double> target = assignment.TryGetValue(r, out var g) ? g : new List<double>();
+            if (target.Count == 0 && forceTune)
+            {
+                TuneRadio(r, r.CenterHz);
+            }
+            if (target.Count > 0 && (forceTune || !DonglePlan.Covers(r.CenterHz, target, _settings.SdrSampleRate)))
+            {
+                double centre = forceTune && DonglePlan.Covers(r.CenterHz, target, _settings.SdrSampleRate) ? r.CenterHz : DonglePlan.CentreFor(target);
+                TuneRadio(r, centre);
+            }
+            foreach (RadioEngine.Channel c in r.Engine.Channels.ToList())
+            {
+                if (!target.Any(hz => Math.Abs(hz - c.FrequencyHz) < 1000))
+                {
+                    r.Engine.RemoveChannel(c.FrequencyHz);
+                }
+            }
+            foreach (double hz in target)
+            {
+                if (!r.Engine.Channels.Any(c => Math.Abs(c.FrequencyHz - hz) < 1000))
+                {
+                    r.Engine.AddChannel(hz);
+                }
+            }
+        }
+        ApplyMonitor();
+        WarnIfShort(groups);
+        FillDongleView();
+    }
+
+    private void WarnIfShort(List<List<double>> groups)
+    {
+        int have = _radios.Count > 0 ? _radios.Count : DongleCountForPlan();
+        if (groups.Count > have)
+        {
+            int missing = groups.Skip(have).Sum(g => g.Count);
+            _statusText.Text = $"Your channels need {groups.Count} dongles but {have} {(have == 1 ? "is" : "are")} in use: " +
+                               $"{missing} channel(s) will not decode. Tick more dongles in Radio > Dongles...";
+        }
+    }
+
+    private void TuneRadio(Radio r, double centre)
+    {
+        r.CenterHz = centre;
+        r.Engine.CenterHz = centre;
+        try
+        {
+            r.Sdr.SetFrequency(centre);
+        }
+        catch (Exception ex)
+        {
+            _statusText.Text = ex.Message;
+        }
+        while (r.Rows.TryDequeue(out _))
+        {
+        }
+        if (r == _viewRadio)
+        {
+            SetViewCentre(centre);
+        }
+    }
+
+    private void SetViewCentre(double hz)
+    {
+        _settings.CenterHz = hz;
+        foreach (WaterfallControl v in Views)
+        {
+            v.CenterHz = hz;
+            v.Clear();
+        }
+    }
+
+    // The monitored channel's dongle feeds the signal monitor and becomes the one shown.
+    private void ApplyMonitor()
+    {
+        Radio? holder = RadioFor(_settings.MonitorHz);
+        foreach (Radio r in _radios)
+        {
+            r.Engine.MonitorFrequencyHz = r == holder ? _settings.MonitorHz : 0;
+        }
+        if (holder != null && holder != _viewRadio)
+        {
+            ShowRadio(holder);
+        }
+    }
+
+    private void ShowRadio(Radio r)
+    {
+        _viewRadio = r;
+        foreach (Radio other in _radios)
+        {
+            while (other.Rows.TryDequeue(out _))
+            {
+            }
+        }
+        _gains = r.Sdr.Gains.Length > 0 ? r.Sdr.Gains : _gains;
+        SetViewCentre(r.CenterHz);
+        LoadViewSettings();
+        FillDongleView();
+        UpdateMarkers();
+    }
+
+    // Puts the shown dongle's gain / PPM / Bias-T on the controls.
+    private bool _loadingView;
+
+    private void LoadViewSettings()
+    {
+        DongleSetting? s = ViewSetting();
+        if (s == null || _loadingView)
+        {
+            return;
+        }
+        _loadingView = true;
+        try
+        {
+            _settings.GainTenths = s.GainTenths;
+            _settings.Ppm = s.Ppm;
+            _settings.BiasTee = s.BiasTee;
+            Gains = _viewRadio!.Sdr.Gains;
+            if (s.GainTenths >= 0 && _gains.Length > 0)
+            {
+                int nearest = Array.IndexOf(_gains, _gains.OrderBy(g => Math.Abs(g - s.GainTenths)).First());
+                _gainBar.Maximum = _gains.Length - 1;
+                _gainBar.Value = Math.Max(0, nearest);
+            }
+            _autoGain.Checked = s.GainTenths < 0;
+            _ppm.Value = Math.Clamp(s.Ppm, -200, 200);
+            _biasTee.Checked = s.BiasTee;
+            UpdateGainText();
+        }
+        finally
+        {
+            _loadingView = false;
+        }
+    }
+
+    private int[] Gains
+    {
+        set
+        {
+            if (value.Length > 0)
+            {
+                _gains = value;
+                _gainBar.Maximum = value.Length - 1;
+            }
+        }
+    }
+
+    // ---- The dongle box beside Channels... --------------------------------------------------------
+
+    private void FillDongleView()
+    {
+        _fillingDongleView = true;
+        try
+        {
+            _dongleView.Items.Clear();
+            foreach (Radio r in _radios)
+            {
+                int n = r.Engine.Channels.Count;
+                _dongleView.Items.Add($"Dongle {r.Number}: {r.CenterHz / 1e6:0.000} MHz, {n} ch");
+            }
+            _dongleView.Visible = _radios.Count > 1;
+            if (_viewRadio != null)
+            {
+                _dongleView.SelectedIndex = _radios.IndexOf(_viewRadio);
+            }
+        }
+        finally
+        {
+            _fillingDongleView = false;
+        }
+        ArrangeTopStrip();
+    }
+
+    private void OnDongleViewPicked()
+    {
+        if (_fillingDongleView || _dongleView.SelectedIndex < 0 || _dongleView.SelectedIndex >= _radios.Count)
+        {
+            return;
+        }
+        Radio r = _radios[_dongleView.SelectedIndex];
+        RadioEngine.Channel? first = r.Engine.Channels.FirstOrDefault();
+        if (first != null)
+        {
+            SetMonitor(first.FrequencyHz);
+        }
+        else
+        {
+            ShowRadio(r);
+        }
+    }
+
+    // ---- Channel changes ----------------------------------------------------------------------------
+
+    // Moves the tuning line: the tuned channel follows it; extra channels stay where they are.
+    private void Tune(double hz)
+    {
+        double old = _settings.MonitorHz;
+        if (Math.Abs(old - hz) < 1000 && _settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
+        {
+            return;
+        }
+        if (_settings.Channels.Any(c => Math.Abs(c - old) < 1000))
+        {
+            _settings.Channels.RemoveAll(c => Math.Abs(c - old) < 1000);
+        }
+        if (!_settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
+        {
+            _settings.Channels.Add(hz);
+            _settings.Channels.Sort();
+        }
+        _settings.MonitorHz = hz;
+        SyncRadios();
+        SetMonitor(hz);
+        _statusText.Text = $"Tuned to {hz / 1e6:0.0000} MHz";
+    }
+
+    private void SetMonitor(double hz)
+    {
+        _settings.MonitorHz = hz;
+        ApplyMonitor();
+        _scope.Clear();
+        UpdateMarkers();
+    }
+
+    private void AddChannel(double hz)
+    {
+        if (_settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
+        {
+            return;
+        }
+        _settings.Channels.Add(hz);
+        _settings.Channels.Sort();
+        if (_settings.Channels.Count == 1)
+        {
+            _settings.MonitorHz = hz;
+        }
+        SyncRadios();
+        UpdateMarkers();
+        _statusText.Text = $"Decoding {(_settings.DecodePocsag ? "FLEX + POCSAG" : "FLEX")} on {hz / 1e6:0.0000} MHz ({_settings.Channels.Count} channels)";
+    }
+
+    private void RemoveChannel(double hz)
+    {
+        _settings.Channels.RemoveAll(c => Math.Abs(c - hz) < 1000);
+        if (Math.Abs(_settings.MonitorHz - hz) < 1000 && _settings.Channels.Count > 0)
+        {
+            _settings.MonitorHz = _settings.Channels[0];
+        }
+        SyncRadios(allowRestart: false);
+        UpdateMarkers();
+    }
+
+    private void SetBandwidth(double hz)
+    {
+        _settings.BandwidthHz = hz;
+        foreach (WaterfallControl v in Views)
+        {
+            v.BandwidthHz = hz;
+            v.Invalidate();
+        }
+        foreach (Radio r in _radios)
+        {
+            // Rebuild the channels with the new filter.
+            r.Engine.BandwidthHz = hz;
+            foreach (RadioEngine.Channel c in r.Engine.Channels.ToList())
+            {
+                r.Engine.RemoveChannel(c.FrequencyHz);
+                r.Engine.AddChannel(c.FrequencyHz);
+            }
+        }
+        ApplyMonitor();
+        _statusText.Text = $"Channel bandwidth {hz / 1000:0.#} kHz";
+    }
+
+    // Tick saved frequencies to decode them all at once; wide sets are split across the dongles.
+    private void PickChannels()
+    {
+        using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate, DongleCountForPlan(), _theme);
+        DialogResult answer = form.ShowDialog(this);
+        if (form.Renamed.Count > 0)
+        {
+            foreach (var (hz, name) in form.Renamed)
+            {
+                SetSavedName(hz, name);
+            }
+            _settings.Save();
+            RefreshSavedFrequencies();
+            RefreshFreqCells();
+        }
+        if (answer != DialogResult.OK)
+        {
+            return;
+        }
+        foreach (SavedFrequency f in form.Added)
+        {
+            _settings.SavedFrequencies.RemoveAll(x => Math.Abs(x.Hz - f.Hz) < 1);
+            _settings.SavedFrequencies.Add(f);
+        }
+        if (form.Added.Count > 0)
+        {
+            RefreshSavedFrequencies();
+        }
+        _settings.Channels = form.Selected.Distinct().OrderBy(h => h).ToList();
+        if (_settings.Channels.Count > 0 && !_settings.Channels.Any(c => Math.Abs(c - _settings.MonitorHz) < 1000))
+        {
+            _settings.MonitorHz = _settings.Channels[0];
+        }
+        SyncRadios();
+        UpdateMarkers();
+        _statusText.Text = _settings.Channels.Count == 0 ? "No channels ticked." : $"Decoding {_settings.Channels.Count} channel(s): " + string.Join(", ", _settings.Channels.Select(c => ChannelName(c)));
+        WarnIfShort(DonglePlan.Groups(_settings.Channels, _settings.SdrSampleRate));
+    }
+
+    // Keeps every channel inside a dongle's band, away from the centre spike the RTL-SDR has at 0 Hz.
+    private void EnsureCoverage() => SyncRadios();
+
+    // Dragging the waterfall past its edge moves the shown dongle.
+    private void SetCentre(double hz)
+    {
+        if (_viewRadio != null)
+        {
+            TuneRadio(_viewRadio, hz);
+        }
+        else
+        {
+            SetViewCentre(hz);
+        }
+        FillDongleView();
+    }
+
+    private void UpdateMarkers()
+    {
+        var synced = new HashSet<double>();
+        foreach (RadioEngine.Channel c in AllRadioChannels)
+        {
+            if (c.Synced)
+            {
+                synced.Add(c.FrequencyHz);
+            }
+        }
+        double tuned = _settings.Channels.Any(c => Math.Abs(c - _settings.MonitorHz) < 1000) ? _settings.MonitorHz : double.NaN;
+        var markers = _settings.Channels
+            .Select(c => new WaterfallControl.Marker(c, synced.Contains(c), Math.Abs(c - _settings.MonitorHz) < 1000))
+            .ToList();
+        foreach (WaterfallControl v in Views)
+        {
+            v.TunedHz = tuned;
+            v.Markers = markers;
+            v.Invalidate();
+        }
+        if (!double.IsNaN(tuned) && !_freqDisplay.Focused)
+        {
+            _freqDisplay.Hz = tuned;
+        }
+        string centres = _radios.Count > 1
+            ? $"{_radios.Count} dongles at " + string.Join(", ", _radios.Select(r => (r.CenterHz / 1e6).ToString("0.000"))) + " MHz."
+            : $"Dongle centre {_settings.CenterHz / 1e6:0.000} MHz.";
+        _radioInfo.Text = _settings.Channels.Count == 0
+            ? "Click the waterfall on a FLEX signal to tune and decode it"
+            : $"{_settings.Channels.Count} channel{(_settings.Channels.Count == 1 ? "" : "s")} decoding. {centres}";
+    }
+
+    // ---- 100 ms UI timer ------------------------------------------------------------------------------
+
+    private void RadioTick()
+    {
+        Radio? view = _viewRadio;
+        bool any = false;
+        foreach (Radio r in _radios)
+        {
+            while (r.Rows.TryDequeue(out float[]? row))
+            {
+                r.LastRow = row;
+                if (r == view)
+                {
+                    _waterfall.AddRow(row);
+                    _spectrumView.AddRow(row);
+                    any = true;
+                }
+            }
+        }
+        if (view == null)
+        {
+            return;
+        }
+        RadioEngine engine = view.Engine;
+        if (any)
+        {
+            UpdateMarkers();
+        }
+        // ADC bar: RMS level of the raw samples; red with "overload" when samples hit the ends of the range.
+        _adc.Value = (float)Math.Min(1, engine.AdcRms * 2.5);
+        bool overload = engine.AdcClipped > 0.0005;
+        _adc.Caption = overload ? "ADC overload" : $"ADC {engine.AdcPeak * 100:0}%";
+        _adc.Alert = overload;
+
+        // Signal bar: the monitored channel's signal-to-noise ratio, 0-40 dB across the bar. Uses the strongest
+        // ~5 ms of each reading (pages are bursts) and holds the peak for about a second, then falls back.
+        Radio? holder = RadioFor(_settings.MonitorHz);
+        RadioEngine.Channel? monitored = holder?.Engine.Channels.FirstOrDefault(c => Math.Abs(c.FrequencyHz - _settings.MonitorHz) < 1000);
+        if (holder != null && monitored != null && holder.LastRow != null)
+        {
+            double noise = SignalMeter.NoiseInChannelDb(holder.LastRow, holder.Engine.SampleRate, monitored.NoiseBandwidthHz, holder.Engine.SpectrumBlocksPerRow);
+            double snr = SignalMeter.SnrDb(monitored.PeakPowerDb, noise);
+            DateTime now = DateTime.Now;
+            if (snr >= _snrHold || (now - _snrHoldAt).TotalSeconds > 1.0)
+            {
+                _snrHold = (now - _snrHoldAt).TotalSeconds > 1.0 && snr < _snrHold ? Math.Max(snr, _snrHold - 3) : snr;
+                _snrHoldAt = snr >= _snrHold ? now : _snrHoldAt;
+            }
+            _level.Value = (float)(_snrHold / 40);
+            _level.Caption = $"{_snrHold:0} dB  {monitored.FrequencyHz / 1e6:0.0000}";
+        }
+        else
+        {
+            _level.Value = 0;
+            _level.Caption = "no channel";
+        }
+        int dropped = _radios.Sum(r => r.Engine.Dropped);
+        if (dropped > 0)
+        {
+            _statusText.Text = $"Warning: the computer fell behind and {dropped} blocks of radio data were skipped. Fewer channels or dongles will help.";
+        }
+    }
+
+    // ---- Radio > Dongles... ------------------------------------------------------------------------------
+
+    private void ShowDongles()
+    {
+        var list = DongleList();
+        using var form = new Form
+        {
+            Text = "Dongles",
+            Icon = Branding.AppIcon,
+            StartPosition = FormStartPosition.CenterScreen,
+            Size = new Size(640, 400),
+            MinimumSize = new Size(480, 300),
+            Font = new Font("Segoe UI", 9f),
+            MinimizeBox = false,
+            ShowInTaskbar = false
+        };
+        var help = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 64,
+            Padding = new Padding(10, 8, 10, 0),
+            UseMnemonic = false,
+            Text = "The dongle picked in the Input menu is always used. Tick more to cover channels that are more than " +
+                   $"{DonglePlan.GroupSpan(_settings.SdrSampleRate) / 1e6:0.0} MHz apart: PagerView splits your channels across them " +
+                   "and only starts the ones it needs. Each dongle keeps its own gain, PPM and Bias-T."
+        };
+        var grid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            RowHeadersVisible = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        };
+        grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Use", FillWeight = 12 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Dongle", ReadOnly = true, FillWeight = 58 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "PPM", FillWeight = 12 });
+        grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Bias-T", FillWeight = 14 });
+        int main = list.Count == 0 ? -1 : Math.Clamp(_settings.SdrIndex, 0, list.Count - 1);
+        var settings = new List<DongleSetting>();
+        for (int i = 0; i < list.Count; i++)
+        {
+            DongleSetting s = SettingFor(list[i].Key, list[i].Label, i == main);
+            settings.Add(s);
+            int row = grid.Rows.Add(i == main || s.Use, list[i].Label + (i == main ? "  (Input menu, always used)" : ""), s.Ppm.ToString(), s.BiasTee);
+            if (i == main)
+            {
+                grid.Rows[row].Cells[0].ReadOnly = true;
+            }
+        }
+        var dupes = list.Where(d => d.Key.StartsWith("pos:", StringComparison.Ordinal)).ToList();
+        var note = new Label
+        {
+            Dock = DockStyle.Bottom,
+            Height = dupes.Count > 1 ? 58 : 24,
+            Padding = new Padding(10, 4, 10, 0),
+            UseMnemonic = false,
+            ForeColor = dupes.Count > 1 ? Color.OrangeRed : _theme.DimText,
+            Text = list.Count == 0 ? "No RTL-SDR dongle found. Plug them in and close SDR#."
+                : dupes.Count > 1 ? $"{dupes.Count} dongles share the same serial number, so after a replug they may swap places. " +
+                                    "To fix it for good, give each its own serial with the RTL-SDR Blog tool: rtl_eeprom -d <index> -s <new serial>."
+                : $"{list.Count} dongle(s) found. Changes apply the next time you press Start."
+        };
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 40, Padding = new Padding(6) };
+        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 80 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 80 };
+        buttons.Controls.Add(cancel);
+        buttons.Controls.Add(ok);
+        form.Controls.Add(grid);
+        form.Controls.Add(note);
+        form.Controls.Add(buttons);
+        form.Controls.Add(help);
+        form.AcceptButton = ok;
+        form.CancelButton = cancel;
+        _theme.Apply(form);
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+        grid.EndEdit();
+        for (int i = 0; i < settings.Count; i++)
+        {
+            DongleSetting s = settings[i];
+            if (i != main)
+            {
+                s.Use = grid.Rows[i].Cells[0].Value is true;
+            }
+            if (int.TryParse(grid.Rows[i].Cells[2].Value?.ToString(), out int ppm))
+            {
+                s.Ppm = Math.Clamp(ppm, -200, 200);
+            }
+            s.BiasTee = grid.Rows[i].Cells[3].Value is true;
+        }
+        _settings.Save();
+        if (_viewRadio != null)
+        {
+            LoadViewSettings();
+        }
+        int use = settings.Count(s => s.Use);
+        _statusText.Text = $"{use} dongle{(use == 1 ? "" : "s")} set up." + (_running ? " Press Stop then Start to use the change." : "");
+    }
+}

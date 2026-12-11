@@ -11,11 +11,14 @@ public sealed class ChannelsForm : Form
 {
     private readonly CheckedListBox _list = new() { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false, Font = new Font("Consolas", 11f) };
     private readonly Label _span = new() { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
-    private readonly double _maxSpanHz;
+    private readonly int _sampleRate;
+    private readonly int _dongles;
 
-    public ChannelsForm(IEnumerable<SavedFrequency> saved, IEnumerable<double> decoding, double maxSpanHz, Theme theme)
+    public ChannelsForm(IEnumerable<SavedFrequency> saved, IEnumerable<double> decoding, int sampleRate, int dongles, Theme theme)
     {
-        _maxSpanHz = maxSpanHz;
+        _sampleRate = sampleRate;
+        _dongles = Math.Max(1, dongles);
+        double maxSpanHz = DonglePlan.GroupSpan(sampleRate);
         Text = "Channels to decode";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
@@ -28,8 +31,8 @@ public sealed class ChannelsForm : Form
             AutoSize = true,
             Padding = new Padding(8, 6, 8, 6),
             UseMnemonic = false,
-            Text = "Tick the frequencies to decode together. They all come from one dongle, so keep them within about " +
-                   $"{maxSpanHz / 1e6:0.0} MHz of each other."
+            Text = $"Tick the frequencies to decode together. One dongle covers about {maxSpanHz / 1e6:0.0} MHz; " +
+                   "wider sets are split across the dongles ticked in Radio > Dongles..."
         };
 
         var all = saved.Select(s => new SavedFrequency { Hz = s.Hz, Name = s.Name }).ToList();
@@ -101,9 +104,13 @@ public sealed class ChannelsForm : Form
             return;
         }
         double span = hz.Max() - hz.Min();
-        bool fits = span <= _maxSpanHz;
+        int need = DonglePlan.Groups(hz, _sampleRate).Count;
+        bool fits = need <= _dongles;
+        string dongles = _dongles == 1 ? "1 dongle is" : $"{_dongles} dongles are";
         _span.Text = $"{hz.Count} channel{(hz.Count == 1 ? "" : "s")}, spanning {span / 1e6:0.000} MHz. " +
-                     (fits ? "Fits in one dongle." : $"Too wide for one dongle ({_maxSpanHz / 1e6:0.0} MHz): the outer ones will not decode.");
+                     (need == 1 ? "Fits in one dongle."
+                      : fits ? $"Needs {need} dongles: split across them automatically."
+                      : $"Needs {need} dongles but {dongles} set up (Radio > Dongles...): some will not decode.");
         _span.ForeColor = fits ? Color.FromArgb(60, 200, 110) : Color.OrangeRed;
     }
 

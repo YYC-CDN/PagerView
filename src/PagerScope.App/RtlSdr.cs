@@ -62,6 +62,38 @@ public sealed class RtlSdr : IDisposable
         return names;
     }
 
+    // Every dongle plugged in: its index, label for menus and USB serial number ("" if it has none).
+    public static List<(int Index, string Label, string Serial)> Devices()
+    {
+        var list = new List<(int, string, string)>();
+        uint count;
+        try
+        {
+            count = rtlsdr_get_device_count();
+        }
+        catch (DllNotFoundException)
+        {
+            return list;
+        }
+        for (uint i = 0; i < count; i++)
+        {
+            string name = Marshal.PtrToStringAnsi(rtlsdr_get_device_name(i)) ?? "RTL-SDR";
+            var m = new byte[256];
+            var p = new byte[256];
+            var s = new byte[256];
+            string label = name;
+            string serial = "";
+            if (rtlsdr_get_device_usb_strings(i, m, p, s) == 0)
+            {
+                string product = CString(p);
+                serial = CString(s);
+                label = (product.Length > 0 ? product : name) + (serial.Length > 0 ? " SN " + serial : "");
+            }
+            list.Add(((int)i, $"{label} (#{i + 1})", serial));
+        }
+        return list;
+    }
+
     private static string CString(byte[] b)
     {
         int n = Array.IndexOf(b, (byte)0);

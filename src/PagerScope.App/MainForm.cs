@@ -1305,7 +1305,7 @@ public sealed partial class MainForm : Form
         DecoderHub? hub = _hub;
         if (_running && _engine != null)
         {
-            _syncLabel.Text = RadioSynced ? "Sync" : _engine.Channels.Count == 0 ? "No channel" : "Searching";
+            _syncLabel.Text = RadioSynced ? "Sync" : !AllRadioChannels.Any() ? "No channel" : "Searching";
             _syncLabel.BackColor = RadioSynced ? _theme.SyncBack : _theme.StatusBack;
         }
         else if (!_running || hub == null)
@@ -1519,13 +1519,14 @@ public sealed partial class MainForm : Form
         }
         else if (_engine != null)
         {
-            int total = _engine.Channels.Count;
-            int synced = _engine.Channels.Count(c => c.Synced);
+            var all = AllRadioChannels.ToList();
+            int total = all.Count;
+            int synced = all.Count(c => c.Synced);
             // Channels that are decoding right now, by their saved name (e.g. "Hospital paging") or else their frequency.
-            var active = _engine.Channels.Where(c => c.Synced).Select(c => ChannelName(c.FrequencyHz)).ToList();
+            var active = all.Where(c => c.Synced).Select(c => ChannelName(c.FrequencyHz)).ToList();
             string names = active.Count <= 3 ? string.Join(", ", active) : string.Join(", ", active.Take(3)) + $" +{active.Count - 3}";
             state = total == 0 ? "Listening, no channel set"
-                : synced == 0 ? (total == 1 ? $"Searching {ChannelName(_engine.Channels[0].FrequencyHz)}" : $"Searching {total} channels")
+                : synced == 0 ? (total == 1 ? $"Searching {ChannelName(all[0].FrequencyHz)}" : $"Searching {total} channels")
                 : total == 1 ? $"Decoding {names}"
                 : $"Decoding {synced} of {total} channels: {names}";
         }

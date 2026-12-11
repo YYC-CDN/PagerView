@@ -521,7 +521,100 @@ public sealed class WaterfallControl : Control
         _draggingLine = false;
     }
 
-    private double Snap(double hz) => Math.Round(hz / ChannelStepHz) * ChannelStepHz;
+    // Shift held: tune freely in 100 Hz steps, for stations that are not on the 12.5 kHz grid (Rob, 2026-12-11).
+    private double Snap(double hz)
+    {
+        double step = (ModifierKeys & Keys.Shift) != 0 ? 100 : ChannelStepHz;
+        return Math.Round(hz / step) * step;
+    }
+
+    // Double-click: centre the tuning line on the signal under the mouse.
+    protected override void OnMouseDoubleClick(MouseEventArgs e)
+    {
+        base.OnMouseDoubleClick(e);
+        if (e.Button != MouseButtons.Left || _history.Count == 0)
+        {
+            return;
+        }
+        double clicked = OffsetAt(e.X);
+        double? centre = SignalCentre(clicked);
+        if (centre == null)
+        {
+            return;
+        }
+        double hz = Math.Round((CenterHz + centre.Value) / 100) * 100;
+        TunedHz = hz;
+        Invalidate();
+        TuneRequested?.Invoke(hz);
+    }
+
+    // Power-weighted centre (offset from CenterHz) of the signal nearest the given offset, from the recent
+    // waterfall rows (their per-bin maximum, so bursty pages show up). Null if nothing stands above the noise.
+    private double? SignalCentre(double offsetHz)
+    {
+        int rows = Math.Min(_history.Count, 60);
+        int n = _history[^1].Length;
+        var peak = new float[n];
+        Array.Fill(peak, float.MinValue);
+        for (int r = _history.Count - rows; r < _history.Count; r++)
+        {
+            float[] row = _history[r];
+            if (row.Length != n)
+            {
+                continue;
+            }
+            for (int b = 0; b < n; b++)
+            {
+                peak[b] = Math.Max(peak[b], row[b]);
+            }
+        }
+        double binHz = SampleRate / n;
+        int centreBin = (int)Math.Round(offsetHz / binHz + n / 2.0);
+        int half = (int)Math.Ceiling(20_000 / binHz);
+        int lo = Math.Max(0, centreBin - half), hi = Math.Min(n - 1, centreBin + half);
+        if (hi <= lo)
+        {
+            return null;
+        }
+        float[] sorted = peak.Where(v => v > float.MinValue).OrderBy(v => v).ToArray();
+        if (sorted.Length == 0)
+        {
+            return null;
+        }
+        float noise = sorted[sorted.Length / 2];
+        int best = lo;
+        for (int b = lo; b <= hi; b++)
+        {
+            if (peak[b] > peak[best])
+            {
+                best = b;
+            }
+        }
+        float threshold = Math.Max(noise + 6, peak[best] - 15);
+        if (peak[best] < noise + 6)
+        {
+            return null;
+        }
+        // Walk out from the peak while the signal stays above the threshold, then take the weighted centre.
+        int a = best, z = best;
+        while (a > lo && peak[a - 1] >= threshold)
+        {
+            a--;
+        }
+        while (z < hi && peak[z + 1] >= threshold)
+        {
+            z++;
+        }
+        double sum = 0, weighted = 0;
+        for (int b = a; b <= z; b++)
+        {
+            double w = Math.Pow(10, (peak[b] - noise) / 10.0);
+            sum += w;
+            weighted += w * b;
+        }
+        double bin = weighted / sum;
+        return (bin - n / 2.0) * binHz;
+    }
 
     private void ShowMenu(Point at)
     {

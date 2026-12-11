@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/icon.png" width="160" alt="PagerView icon"></p>
+<p align="center"><img src="docs/splash.jpg" alt="PagerView: FLEX and POCSAG pager decoder for Windows and RTL-SDR"></p>
 
-<h1 align="center">PagerView</h1>
+<h1 align="center"><img src="docs/icon.png" width="40" alt="" align="top"> PagerView</h1>
 
 <p align="center"><a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/YYC-CDN/PagerView?label=latest" alt="Latest release"></a></p>
 
@@ -20,10 +20,12 @@ It decodes POCSAG too (512, 1200 and 2400 bit/s).
 ### Radio
 - **Talks directly to RTL-SDR dongles** (RTL-SDR Blog V3/V4, Nooelec and other RTL2832U sticks). The rtl-sdr-blog driver DLL is included.
 - **Decodes several channels at once from one dongle.** Any channels within about 2 MHz of each other are decoded in parallel, so one SDR covers them all. Each channel's marker turns green when it locks. Pick them under Radio > Channels to decode (Ctrl+K).
+- **More than one dongle for wider coverage (new in 0.9.9).** Channels spread over more than 2 MHz? Plug in more RTL-SDRs and tick them under Radio > Dongles... PagerView splits your channels across them automatically, starts only the dongles it needs, and puts every page in the same list. Each dongle keeps its own gain, PPM and Bias-T, and a box beside Channels... picks which one the waterfall shows.
+- **Tune anywhere.** Clicks snap to the 12.5 kHz FLEX grid; hold **Shift** to tune freely in 100 Hz steps, or **double-click** a signal to centre on it, for stations that sit between grid channels.
 - **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
-- **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders.
+- **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders. F9 hides the whole waterfall when you only want the pages.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
-- Gain slider and auto gain, ADC level bar, Bias-T, PPM correction, and saved frequencies with names.
+- Gain slider and auto gain, signal and ADC level bars side by side, Bias-T, PPM correction, and saved frequencies with names.
 
 ### Messages
 - **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize). Each list keeps your place while you scroll back through it.
@@ -40,7 +42,12 @@ It decodes POCSAG too (512, 1200 and 2400 bit/s).
 - **Brings back the last 12 hours of pages** when you restart (File menu), favorites included.
 - **Title bar shows what is happening**: which channels are decoding, the page count, and, PDW-style, every rejected or duplicate page as it goes by.
 - **Statistics** (View > Statistics, Ctrl+T), like PDW's: pages this hour and today per mode and speed, the busiest hour, and a chart of pages per hour.
-- Message font choice, light and dark themes, logging to file, and **F12 saves a screenshot** to your desktop.
+- Message font choice, logging to file, and **F12 saves a screenshot** to your desktop.
+
+### Three looks (View > Theme)
+- **Dark**: the SDR#-style charcoal look, easy on the eyes at night.
+- **Windows 95**: silver 3D panels, raised buttons, navy highlights and solid black text on grey, for that classic feel.
+- **Vista**: a hand-drawn Aero look with a glossy toolbar band, buttons that glow blue under the mouse, a shiny green Start / red Stop pill, glass signal meters with the Vista progress-bar fill, and Explorer-style lists with a rounded pale-blue highlight.
 
 ![Favorites pane](docs/screenshot-2.png)
 
@@ -83,6 +90,7 @@ No installer, and no separate .NET download: everything PagerView needs is in th
 ### Tips
 - **Find active channels:** look for bursts on the waterfall, click them, and save the frequency with **+**. RadioReference lists paging frequencies for most areas.
 - **Several channels at once:** add more channels within about 2 MHz of each other. They're all decoded in parallel.
+- **Channels further apart:** add a second (or third) dongle under Radio > Dongles... Use a powered USB hub: each dongle at 2.4 MHz moves about 5 MB/s and draws real power. Dongles that share a serial number can swap places after a replug; give each its own with `rtl_eeprom -d <index> -s <serial>` from the RTL-SDR Blog tools.
 - **Weak channel?** Try a narrower channel bandwidth (16 kHz) and raise the gain until the ADC bar sits around 20-50%. If it says "ADC overload", lower the gain.
 - **Missing a page you expected?** Turn on View > Show hidden pages. Every hidden page then shows the reason, including the exact rule that hid it.
 
@@ -91,7 +99,7 @@ No installer, and no separate .NET download: everything PagerView needs is in th
 ## Requirements
 
 - Windows 10 or 11, 64-bit
-- An RTL2832U-based SDR dongle (RTL-SDR Blog V3/V4 recommended)
+- One or more RTL2832U-based SDR dongles (RTL-SDR Blog V3/V4 recommended)
 - An antenna that does well around 930 MHz
 
 ---

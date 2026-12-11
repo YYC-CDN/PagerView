@@ -62,6 +62,9 @@ public sealed class AppSettings
     // Radio (RTL-SDR) input.
     public string Source { get; set; } = "sdr"; // "sdr" or "audio"
     public int SdrIndex { get; set; }
+    // Extra dongles and per-dongle gain / PPM / Bias-T (since 0.9.9). Matched by USB serial, or by position
+    // when two dongles share a serial.
+    public List<DongleSetting> Dongles { get; set; } = new();
     public int SdrSampleRate { get; set; } = 2_400_000;
     public double BandwidthHz { get; set; } = 25_000;
     public double CenterHz { get; set; } = 930_300_000;
@@ -154,6 +157,17 @@ public sealed class AppSettings
             // Settings are a convenience; failing to save them must not stop the program.
         }
     }
+}
+
+public sealed class DongleSetting
+{
+    public string Key { get; set; } = "";
+    public string Label { get; set; } = "";
+    // Use this dongle too when the channels don't fit in one (the Input menu's dongle is always used).
+    public bool Use { get; set; }
+    public int GainTenths { get; set; } = -1;
+    public int Ppm { get; set; }
+    public bool BiasTee { get; set; }
 }
 
 public sealed class SavedFrequency
