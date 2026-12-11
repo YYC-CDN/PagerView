@@ -172,6 +172,8 @@ public sealed partial class MainForm : Form
         top.Controls.Add(_syncLabel);
         top.Controls.Add(_adc);
         _topStrip = top;
+        VistaStyle.RegisterBand(top, toolbar: true);
+        VistaStyle.AttachGlassLabel(_syncLabel);
         top.Layout += (_, _) => ArrangeTopStrip();
         new ToolTip().SetToolTip(_adc, "How loud the raw signal is going into the dongle. Aim for about 20-50%.\nRed \"ADC overload\" means the gain is too high: lower it.");
 
@@ -194,9 +196,21 @@ public sealed partial class MainForm : Form
             {
                 return;
             }
-            using Brush brush = _theme.IsVista
-                ? new System.Drawing.Drawing2D.LinearGradientBrush(r, Color.FromArgb(90, 140, 200), Color.FromArgb(50, 95, 160), 90f)
-                : new SolidBrush(Color.FromArgb(0, 0, 128));
+            if (_theme.IsVista)
+            {
+                // Vista: a glossy Aero-blue title bar.
+                using (var back = new SolidBrush(_theme.Back))
+                {
+                    e.Graphics.FillRectangle(back, r);
+                }
+                VistaStyle.Glass(e.Graphics, new Rectangle(r.Left, r.Top, r.Width - 1, r.Height - 1), Color.FromArgb(62, 112, 178), 2, Color.FromArgb(40, 80, 140));
+                using var vbold = new Font(_favTitle.Font, FontStyle.Bold);
+                var tr = new Rectangle(r.Left + 1, r.Top + 1, r.Width, r.Height);
+                TextRenderer.DrawText(e.Graphics, _favTitle.Text, vbold, tr, Color.FromArgb(90, 0, 0, 40), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(e.Graphics, _favTitle.Text, vbold, r, Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                return;
+            }
+            using Brush brush = new SolidBrush(Color.FromArgb(0, 0, 128));
             e.Graphics.FillRectangle(brush, r);
             using var bold = new Font(_favTitle.Font, FontStyle.Bold);
             TextRenderer.DrawText(e.Graphics, _favTitle.Text, bold, r, Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
@@ -414,6 +428,8 @@ public sealed partial class MainForm : Form
         _startButton.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, 0.15f);
         _startButton.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(back, 0.1f);
         _startButton.Font = new Font(_startButton.Font, FontStyle.Bold);
+        // Vista: a glossy green / red Aero pill.
+        VistaStyle.SetTint(_startButton, back);
     }
 
     private void RestoreSplit()

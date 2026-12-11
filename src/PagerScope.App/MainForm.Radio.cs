@@ -69,6 +69,7 @@ public sealed partial class MainForm
         sliders.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
         sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 4));
+        VistaStyle.RegisterBand(sliders, toolbar: false);
         var tips = new ToolTip();
         (string name, TrackBar bar, string tip)[] cols =
         {

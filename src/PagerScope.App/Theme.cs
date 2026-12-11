@@ -194,8 +194,12 @@ public sealed class Theme
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
+    // The theme last applied; the hand-painted Vista parts check it.
+    public static Theme Current { get; private set; } = Dark;
+
     public void Apply(Control root)
     {
+        Current = this;
         ApplyOne(root);
         foreach (Control child in root.Controls)
         {
@@ -232,6 +236,17 @@ public sealed class Theme
                 break;
             case TrackBar bar:
                 bar.BackColor = Back;
+                if (IsVista && VistaStyle.InBand(bar))
+                {
+                    try
+                    {
+                        bar.BackColor = Color.Transparent;
+                    }
+                    catch (ArgumentException)
+                    {
+                        bar.BackColor = Color.FromArgb(228, 237, 248);
+                    }
+                }
                 break;
             case ComboBox combo:
                 combo.BackColor = InputBack;
@@ -254,6 +269,8 @@ public sealed class Theme
                     button.Height = need;
                 }
                 button.Padding = Padding.Empty;
+                VistaStyle.Attach(button);
+                button.Invalidate();
                 break;
             case SplitContainer split:
                 split.BackColor = Splitter;
@@ -271,9 +288,12 @@ public sealed class Theme
                 }
                 else if (c.Tag as string != "keep-colour")
                 {
-                    c.BackColor = c is Form ? Back : Back;
+                    // Vista: labels and sub-panels on a toolbar band are see-through, so the gradient shows.
+                    bool seeThrough = IsVista && (c is Label || c is System.Windows.Forms.Panel) && VistaStyle.InBand(c);
+                    c.BackColor = seeThrough ? Color.Transparent : Back;
                     c.ForeColor = Text;
                 }
+                c.Invalidate();
                 break;
         }
     }
@@ -324,6 +344,8 @@ public sealed class Theme
         {
             ApplyMenu(grid.ContextMenuStrip);
         }
+        VistaStyle.Attach(grid);
+        grid.Invalidate();
     }
 
     [DllImport("dwmapi.dll")]
@@ -479,6 +501,11 @@ public sealed class LevelMeter : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        if (_theme.IsVista)
+        {
+            PaintVista(e.Graphics);
+            return;
+        }
         Graphics g = e.Graphics;
         g.SmoothingMode = SmoothingMode.None;
         var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
@@ -528,5 +555,59 @@ public sealed class LevelMeter : Control
         }
         string text = Caption ?? $"{_value * 100:0}%";
         TextRenderer.DrawText(g, text, Font, bounds, _theme.Text, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
+
+    // Vista: a rounded glass trough with the shiny green Vista progress-bar fill.
+    private void PaintVista(Graphics g)
+    {
+        VistaStyle.PaintParent(g, this);
+        var r = new Rectangle(0, 1, Width - 1, Height - 3);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (GraphicsPath trough = VistaStyle.Round(r, 4))
+        {
+            using (var back = new LinearGradientBrush(r, Color.FromArgb(232, 236, 242), Color.FromArgb(252, 253, 255), LinearGradientMode.Vertical))
+            {
+                g.FillPath(back, trough);
+            }
+            Region old = g.Clip;
+            g.SetClip(trough, CombineMode.Intersect);
+            int zoneStart = (int)(r.Width * 0.2f);
+            int zoneEnd = (int)(r.Width * 0.9f);
+            using (var zone = new SolidBrush(Color.FromArgb(60, 120, 200, 120)))
+            {
+                g.FillRectangle(zone, zoneStart, r.Top, zoneEnd - zoneStart, r.Height);
+            }
+            int fill = (int)(r.Width * _value);
+            if (fill > 2)
+            {
+                Color c = Alert || _value > 0.95f ? Color.FromArgb(214, 48, 38) : _value < 0.2f ? Color.FromArgb(222, 170, 20) : Color.FromArgb(38, 176, 56);
+                VistaStyle.Glass(g, new Rectangle(r.Left + 1, r.Top + 1, fill - 1, r.Height - 2), c, 3, ControlPaint.Dark(c, 0.15f));
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+            }
+            using (var tick = new Pen(Color.FromArgb(120, 120, 145, 180)))
+            {
+                for (int i = 1; i < 10; i++)
+                {
+                    int x = r.Width * i / 10;
+                    g.DrawLine(tick, x, r.Bottom - 4, x, r.Bottom - 1);
+                }
+            }
+            int px = (int)(r.Width * _peak);
+            if (px > 1)
+            {
+                using var peak = new Pen(Color.FromArgb(30, 50, 80), 2);
+                g.DrawLine(peak, px, r.Top + 2, px, r.Bottom - 2);
+            }
+            g.Clip = old;
+            using (var border = new Pen(Color.FromArgb(140, 170, 205)))
+            {
+                g.DrawPath(border, trough);
+            }
+        }
+        g.SmoothingMode = SmoothingMode.None;
+        string text = Caption ?? $"{_value * 100:0}%";
+        var tr = new Rectangle(r.Left, r.Top, r.Width - 6, r.Height);
+        TextRenderer.DrawText(g, text, Font, new Rectangle(tr.X + 1, tr.Y + 1, tr.Width, tr.Height), Color.FromArgb(150, 255, 255, 255), TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, text, Font, tr, Color.FromArgb(20, 40, 60), TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 }

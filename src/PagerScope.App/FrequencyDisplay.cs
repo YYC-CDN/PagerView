@@ -99,7 +99,27 @@ public sealed class FrequencyDisplay : Control
         Color back = _theme.IsDark ? Color.FromArgb(10, 10, 12) : _theme.IsVista ? Color.White : _theme.Back;
         Color fore = _typed.Length > 0 ? Color.FromArgb(255, 190, 60) : _theme.IsDark ? Color.FromArgb(230, 230, 230) : Color.FromArgb(20, 20, 20);
         Color dim = _theme.IsDark ? Color.FromArgb(120, 120, 120) : Color.FromArgb(140, 136, 128);
-        g.Clear(back);
+        if (_theme.IsVista)
+        {
+            // Vista: a rounded white glass panel with a blue edge and a soft shine on the top half.
+            VistaStyle.PaintParent(g, this);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var box = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var path = VistaStyle.Round(box, 6))
+            {
+                using (var fill = new System.Drawing.Drawing2D.LinearGradientBrush(box, Color.White, Color.FromArgb(236, 243, 251), System.Drawing.Drawing2D.LinearGradientMode.Vertical))
+                {
+                    g.FillPath(fill, path);
+                }
+                using var shine = new SolidBrush(Color.FromArgb(120, 255, 255, 255));
+                g.FillRectangle(shine, 2, 2, Width - 5, Height / 2 - 2);
+            }
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+        }
+        else
+        {
+            g.Clear(back);
+        }
         int pos = 6;
         int y = (Height - _font.Height) / 2;
         bool leading = true;
@@ -125,7 +145,15 @@ public sealed class FrequencyDisplay : Control
             TextRenderer.DrawText(g, s, _font, new Rectangle(pos, y, w, _font.Height), leading ? dim : col, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
             pos += w;
         }
-        if (_theme.IsDark || Focused)
+        if (_theme.IsVista)
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var path = VistaStyle.Round(new Rectangle(0, 0, Width - 1, Height - 1), 6);
+            using var edge = new Pen(Focused ? Color.FromArgb(60, 127, 177) : Color.FromArgb(140, 170, 205));
+            g.DrawPath(edge, path);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+        }
+        else if (_theme.IsDark || Focused)
         {
             using var border = new Pen(Focused ? Color.FromArgb(0, 122, 204) : _theme.Border);
             g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
