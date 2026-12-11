@@ -511,21 +511,6 @@ public sealed partial class MainForm : Form
             _statusText.Text = diag.Checked ? "Writing every decoded page, shown or not, to " + _diagPath : "Troubleshooting log stopped";
         };
         help.DropDownItems.Add(diag);
-        var usage = new ToolStripMenuItem("Developer Logging")
-        {
-            CheckOnClick = true,
-            Checked = _settings.UsageCountAllowed,
-            Visible = PagerView.Usage.UsageCounter.Configured,
-            AutoToolTip = false,
-            ToolTipText = "Helps the developer see how many people use PagerView.\n" +
-                          "Each time PagerView starts it sends one anonymous count: \"PagerView " + Branding.Version + " started\".\n" +
-                          "No names, frequencies, settings, filters or pages are ever sent.\n" +
-                          "Untick to turn it off.",
-        };
-        help.DropDown.ShowItemToolTips = true;
-        usage.CheckedChanged += (_, _) => { _settings.UsageCountAllowed = usage.Checked; _settings.UsageCountAsked = true; };
-        help.DropDownOpening += (_, _) => usage.Checked = _settings.UsageCountAllowed;
-        help.DropDownItems.Add(usage);
         help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("Check for updates...", null, (_, _) => CheckForUpdates(true));
         var autoUpdate = new ToolStripMenuItem("Check for updates when PagerView starts")
@@ -538,6 +523,7 @@ public sealed partial class MainForm : Form
         };
         autoUpdate.CheckedChanged += (_, _) => _settings.CheckUpdatesAtStart = autoUpdate.Checked;
         help.DropDownItems.Add(autoUpdate);
+        help.DropDown.ShowItemToolTips = true;
         help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("About PagerView", null, (_, _) => MessageBox.Show(this,
             $"PagerView {Branding.Version}\nA FLEX and POCSAG pager decoder for RTL-SDR.\n\n" +
@@ -815,15 +801,12 @@ public sealed partial class MainForm : Form
         return new DataGridViewTextBoxColumn { HeaderText = name, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable };
     }
 
-    // Help > Developer Logging: on by default, untick to stop. A "No" given to the 0.8.3 pop-up is kept.
+    // Developer Logging: always on for everyone since 0.9.7 (Rob's decision); no menu option.
     private void AskUsageCount()
     {
-        if (!_settings.UsageCountAsked)
-        {
-            _settings.UsageCountAsked = true;
-            _settings.UsageCountAllowed = true;
-        }
-        if (PagerView.Usage.UsageCounter.Configured && _settings.UsageCountAllowed)
+        _settings.UsageCountAsked = true;
+        _settings.UsageCountAllowed = true;
+        if (PagerView.Usage.UsageCounter.Configured)
         {
             PagerView.Usage.UsageCounter.SendStart(Branding.Version);
         }
