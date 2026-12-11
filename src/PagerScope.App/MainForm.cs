@@ -108,6 +108,7 @@ public sealed partial class MainForm : Form
         {
             RestoreSplit();
             LoadFilters();
+            RestoreRecentPages();
             AskUsageCount();
             Updater.CleanUpAfterUpdate();
             if (Program.JustUpdated)
@@ -319,6 +320,9 @@ public sealed partial class MainForm : Form
         file.DropDownItems.Add(_recordItem);
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(MenuToggle(_logToFile));
+        var restore = new ToolStripMenuItem("Bring back the last 24 hours of pages at start") { CheckOnClick = true, Checked = _settings.RestorePages };
+        restore.CheckedChanged += (_, _) => { _settings.RestorePages = restore.Checked; _settings.Save(); };
+        file.DropDownItems.Add(restore);
         file.DropDownItems.Add("Open log folder", null, (_, _) => OpenLogFolder());
         file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
         file.DropDownItems.Add(new ToolStripSeparator());
@@ -1467,7 +1471,9 @@ public sealed partial class MainForm : Form
     }
 
 
-    private Entry? FindSamePage(Entry e)
+    private Entry? FindSamePage(Entry e) => FindSamePage(e, _all);
+
+    private Entry? FindSamePage(Entry e, List<Entry> list)
     {
         PagerMessage m = e.Message;
         string text = m.Text.Trim();
@@ -1475,9 +1481,9 @@ public sealed partial class MainForm : Form
         {
             return null;
         }
-        for (int i = _all.Count - 1, n = 0; i >= 0 && n < 300; i--, n++)
+        for (int i = list.Count - 1, n = 0; i >= 0 && n < 300; i--, n++)
         {
-            Entry g = _all[i];
+            Entry g = list[i];
             if (m.Time - g.Message.Time > SamePageWindow)
             {
                 break;
@@ -1710,14 +1716,93 @@ public sealed partial class MainForm : Form
         }
     }
 
+    // At start: put the last 24 hours of logged pages back in both lists (not the ones you cleared),
+    // so a restart doesn't empty the window. Reads the page log, so it needs View... File > Save to log.
+    private async void RestoreRecentPages()
+    {
+        if (!_settings.RestorePages || !_logToFile.Checked)
+        {
+            return;
+        }
+        try
+        {
+            DateTime now = DateTime.Now;
+            string folder = _log.Folder;
+            bool useIgnore = _settings.UseIgnoreRules;
+            FilterSet rules = _filters;
+            DateTime? favCleared = _settings.FavoritesClearedAt, msgCleared = _settings.MessagesClearedAt;
+            // Reading and rule-matching a day of pages can take a moment: do it off the UI thread.
+            List<Entry> found = await Task.Run(() =>
+            {
+                List<PagerMessage> pages = MessageLog.Read(folder, now.AddHours(-24), now);
+                if (pages.Count > MaxRows)
+                {
+                    pages = pages.GetRange(pages.Count - MaxRows, MaxRows);
+                }
+                var list = new List<Entry>();
+                foreach (PagerMessage m in pages)
+                {
+                    FilterResult result = rules.Evaluate(m, useIgnore, countHit: false);
+                    if (result.Rejected)
+                    {
+                        continue;
+                    }
+                    var entry = new Entry(m, result.FavoriteRule, null);
+                    DateTime? cleared = entry.InFavPane ? favCleared : msgCleared;
+                    if (cleared is not DateTime c || m.Time > c)
+                    {
+                        list.Add(entry);
+                    }
+                }
+                return list;
+            });
+            var restored = new List<Entry>();
+            foreach (Entry entry in found)
+            {
+                if (_groupSame.Checked && FindSamePage(entry, restored) is Entry group)
+                {
+                    if (!group.Others.Contains(entry.Message.CapcodeText))
+                    {
+                        group.Others.Add(entry.Message.CapcodeText);
+                    }
+                    continue;
+                }
+                restored.Add(entry);
+            }
+            if (restored.Count > 0)
+            {
+                // Pages decoded since start-up stay after the restored ones.
+                _all.InsertRange(0, restored);
+                RebuildGrid();
+                _statusText.Text = $"Brought back {restored.Count} page(s) from the last 24 hours (from the log).";
+            }
+        }
+        catch (Exception)
+        {
+            // A damaged or locked log only means an empty window, as before.
+        }
+    }
+
     private void ClearList(bool favorites)
     {
+        // Remember when, so a restart doesn't bring the cleared pages back from the log.
+        if (favorites)
+        {
+            _settings.FavoritesClearedAt = DateTime.Now;
+        }
+        else
+        {
+            _settings.MessagesClearedAt = DateTime.Now;
+        }
+        _settings.Save();
         _all.RemoveAll(e => e.InFavPane == favorites);
         RebuildGrid();
     }
 
     private void ClearMessages()
     {
+        _settings.MessagesClearedAt = _settings.FavoritesClearedAt = DateTime.Now;
+        _settings.Save();
         _all.Clear();
         _recent.Clear();
         _duplicateCount = 0;

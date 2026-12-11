@@ -28,66 +28,23 @@ public static class FavoritesReport
     public static List<Item> Collect(string folder, DateTime from, DateTime to, FilterSet rules, bool useIgnoreRules, TimeSpan samePage)
     {
         var items = new List<Item>();
-        for (DateTime day = from.Date; day <= to.Date; day = day.AddDays(1))
+        foreach (PagerMessage m in MessageLog.Read(folder, from, to))
         {
-            string path = Path.Combine(folder, "pages-" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt");
-            if (!File.Exists(path))
+            if (ToItem(m, rules, useIgnoreRules) is Item item)
             {
-                continue;
-            }
-            string[] lines;
-            try
-            {
-                // The log is being written while PagerView runs: open it shared.
-                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var sr = new StreamReader(fs, Encoding.UTF8);
-                lines = sr.ReadToEnd().Split('\n');
-            }
-            catch (IOException)
-            {
-                continue;
-            }
-            foreach (string raw in lines)
-            {
-                Item? item = Parse(raw.TrimEnd('\r'), rules, useIgnoreRules);
-                if (item != null && item.Time >= from && item.Time < to)
-                {
-                    items.Add(item);
-                }
+                items.Add(item);
             }
         }
         return Fold(items, samePage);
     }
 
-    private static Item? Parse(string line, FilterSet rules, bool useIgnoreRules)
+    private static Item? ToItem(PagerMessage m, FilterSet rules, bool useIgnoreRules)
     {
-        string[] f = line.Split('\t');
-        if (f.Length < 8 || !DateTime.TryParseExact(f[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime time))
-        {
-            return null;
-        }
-        if (!long.TryParse(f[2], NumberStyles.None, CultureInfo.InvariantCulture, out long capcode))
-        {
-            return null;
-        }
-        Enum.TryParse(f[3], out PageType type);
-        var m = new PagerMessage
-        {
-            Time = time,
-            Protocol = f[1],
-            Capcode = capcode,
-            LongAddress = f[2].Length >= 9,
-            Type = type,
-            Detail = f[4],
-            HasErrors = f[5] == "ERR",
-            Text = f[7],
-        };
         FilterResult result = rules.Evaluate(m, useIgnoreRules, countHit: false);
         if (result.FavoriteRule is not FilterRule rule || rule.MonitorOnly)
         {
             return null;
         }
-        double.TryParse(f.Length > 8 ? f[8] : "", NumberStyles.Float, CultureInfo.InvariantCulture, out double mhz);
         string group = rule.Label.Trim();
         if (group.Length == 0)
         {
@@ -95,7 +52,7 @@ public static class FavoritesReport
                 ? "Capcode " + rule.Capcode + (rule.Text.Trim().Length > 0 ? " + \"" + rule.Text.Trim() + "\"" : "")
                 : "Text \"" + rule.Text.Trim() + "\"";
         }
-        return new Item { Time = time, Capcode = m.CapcodeText, Text = m.Text, Hz = mhz * 1e6, Damaged = m.HasErrors, Group = group };
+        return new Item { Time = m.Time, Capcode = m.CapcodeText, Text = m.Text, Hz = m.FrequencyHz, Damaged = m.HasErrors, Group = group };
     }
 
     // The same page sent to several pagers (or repeated) within the same-page window becomes one line with a count.
