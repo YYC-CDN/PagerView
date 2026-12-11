@@ -69,9 +69,10 @@ public sealed class SignalScope : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        Color back = _theme.IsDark ? Color.FromArgb(12, 12, 12) : Color.FromArgb(250, 250, 250);
-        Color trace = _theme.IsDark ? Color.FromArgb(80, 230, 110) : Color.FromArgb(0, 140, 60);
-        Color grid = _theme.IsDark ? Color.FromArgb(40, 40, 40) : Color.FromArgb(225, 225, 225);
+        // Black with a green trace in both themes, like the classic Windows Sound Recorder.
+        Color back = Color.FromArgb(12, 12, 12);
+        Color trace = Color.FromArgb(80, 230, 110);
+        Color grid = Color.FromArgb(40, 40, 40);
         g.Clear(back);
 
         int scopeWidth = Math.Max(10, Width - HistogramWidth - 1);
@@ -152,7 +153,7 @@ public sealed class SignalScope : Control
         {
             g.DrawLine(sep, scopeWidth, 0, scopeWidth, h);
         }
-        using (var bar = new SolidBrush(Color.FromArgb(_theme.IsDark ? 200 : 255, trace)))
+        using (var bar = new SolidBrush(Color.FromArgb(200, trace)))
         {
             float binHeight = (h - 8) / (float)Bins;
             for (int i = 0; i < Bins; i++)
@@ -166,7 +167,7 @@ public sealed class SignalScope : Control
         }
 
         string note;
-        Color noteColour = _theme.Text;
+        Color noteColour = Color.FromArgb(220, 220, 220);
         if (FromSdr)
         {
             note = "Tuned channel";
@@ -191,6 +192,6 @@ public sealed class SignalScope : Control
             note = $"Peak {peak * 100:0}%";
         }
         TextRenderer.DrawText(g, note, Font, new Point(6, 4), noteColour);
-        TextRenderer.DrawText(g, "levels", Font, new Rectangle(hx, h - 18, HistogramWidth - 2, 16), _theme.DimText, TextFormatFlags.HorizontalCenter);
+        TextRenderer.DrawText(g, "levels", Font, new Rectangle(hx, h - 18, HistogramWidth - 2, 16), Color.FromArgb(150, 150, 150), TextFormatFlags.HorizontalCenter);
     }
 }

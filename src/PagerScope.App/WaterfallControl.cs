@@ -299,20 +299,21 @@ public sealed class WaterfallControl : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        Color back = _theme.IsDark ? Color.FromArgb(14, 14, 16) : Color.FromArgb(245, 245, 245);
+        // The spectrum is an instrument: dark in both themes (classic day theme keeps only the axis strip grey).
+        Color back = Color.FromArgb(14, 14, 16);
         g.Clear(back);
         int w = Width;
 
         // dB grid (every 10 dB) when the spectrum has room for it.
         if (ShowSpectrum && SpectrumHeight > 60)
         {
-            using var gridPen = new Pen(_theme.IsDark ? Color.FromArgb(38, 38, 42) : Color.FromArgb(225, 225, 225));
+            using var gridPen = new Pen(Color.FromArgb(38, 38, 42));
             using var gridFont = new Font("Segoe UI", 7f);
             for (int db = (int)Math.Ceiling(FloorDb / 10) * 10; db <= FloorDb + RangeDb; db += 10)
             {
                 float y = SpectrumHeight - 2 - (db - FloorDb) / Math.Max(1, RangeDb) * (SpectrumHeight - 4);
                 g.DrawLine(gridPen, 0, y, w, y);
-                TextRenderer.DrawText(g, db.ToString(), gridFont, new Point(2, (int)y - 12), _theme.DimText);
+                TextRenderer.DrawText(g, db.ToString(), gridFont, new Point(2, (int)y - 12), Color.FromArgb(150, 150, 150));
             }
         }
 
@@ -326,7 +327,7 @@ public sealed class WaterfallControl : Control
                 float t = (line[x] - FloorDb) / Math.Max(1, RangeDb);
                 pts[x] = new PointF(x, SpectrumHeight - 2 - Math.Clamp(t, 0, 1) * (SpectrumHeight - 4));
             }
-            using var pen = new Pen(_theme.IsDark ? Color.FromArgb(120, 200, 255) : Color.FromArgb(0, 90, 170));
+            using var pen = new Pen(Color.FromArgb(120, 200, 255));
             g.DrawLines(pen, pts);
         }
 
@@ -334,7 +335,7 @@ public sealed class WaterfallControl : Control
         double span = _viewHighHz - _viewLowHz;
         if (AxisHeight > 0)
         {
-        using (var axisBrush = new SolidBrush(_theme.IsDark ? Color.FromArgb(28, 28, 30) : Color.FromArgb(230, 230, 230)))
+        using (var axisBrush = new SolidBrush(_theme.IsDark ? Color.FromArgb(28, 28, 30) : _theme.Back))
         {
             g.FillRectangle(axisBrush, 0, SpectrumHeight, w, AxisHeight);
         }
@@ -412,9 +413,14 @@ public sealed class WaterfallControl : Control
             }
             TextRenderer.DrawText(g, label, big, new Point(lx, ly), c);
         }
-        using (var border = new Pen(_theme.Border))
+        if (_theme.IsDark)
         {
+            using var border = new Pen(_theme.Border);
             g.DrawRectangle(border, 0, 0, w - 1, Height - 1);
+        }
+        else
+        {
+            ControlPaint.DrawBorder3D(g, ClientRectangle, Border3DStyle.Sunken);
         }
     }
 

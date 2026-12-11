@@ -432,9 +432,14 @@ public sealed class LevelMeter : Control
             using var peak = new Pen(_theme.Text, 2);
             g.DrawLine(peak, px, 2, px, bounds.Height - 2);
         }
-        using (var border = new Pen(_theme.Border))
+        if (_theme.IsDark)
         {
+            using var border = new Pen(_theme.Border);
             g.DrawRectangle(border, bounds);
+        }
+        else
+        {
+            ControlPaint.DrawBorder3D(g, ClientRectangle, Border3DStyle.Sunken);
         }
         string text = Caption ?? $"{_value * 100:0}%";
         TextRenderer.DrawText(g, text, Font, bounds, _theme.Text, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);

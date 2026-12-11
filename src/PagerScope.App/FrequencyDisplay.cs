@@ -96,9 +96,9 @@ public sealed class FrequencyDisplay : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        Color back = _theme.IsDark ? Color.FromArgb(10, 10, 12) : Color.FromArgb(250, 250, 250);
+        Color back = _theme.IsDark ? Color.FromArgb(10, 10, 12) : _theme.Back;
         Color fore = _typed.Length > 0 ? Color.FromArgb(255, 190, 60) : _theme.IsDark ? Color.FromArgb(230, 230, 230) : Color.FromArgb(20, 20, 20);
-        Color dim = _theme.IsDark ? Color.FromArgb(120, 120, 120) : Color.FromArgb(150, 150, 150);
+        Color dim = _theme.IsDark ? Color.FromArgb(120, 120, 120) : Color.FromArgb(140, 136, 128);
         g.Clear(back);
         int pos = 6;
         int y = (Height - _font.Height) / 2;
@@ -125,8 +125,15 @@ public sealed class FrequencyDisplay : Control
             TextRenderer.DrawText(g, s, _font, new Rectangle(pos, y, w, _font.Height), leading ? dim : col, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
             pos += w;
         }
-        using var border = new Pen(Focused ? Color.FromArgb(0, 122, 204) : _theme.Border);
-        g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        if (_theme.IsDark || Focused)
+        {
+            using var border = new Pen(Focused ? Color.FromArgb(0, 122, 204) : _theme.Border);
+            g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        }
+        else
+        {
+            ControlPaint.DrawBorder3D(g, ClientRectangle, Border3DStyle.Sunken);
+        }
     }
 
     private bool _hoverTop = true;
