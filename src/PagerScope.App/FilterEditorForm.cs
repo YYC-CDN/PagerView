@@ -15,7 +15,15 @@ public sealed class FilterEditorForm : Form
     private const string ByCapcode = "Capcode";
     private const string ByText = "Text";
 
-    private const int ColExact = 4, ColLabel = 5;
+    private const int ColExact = 4, ColLabel = 5, ColHits = 6, ColOrder = 8;
+
+    // Clicking a column header sorts the VIEW only (1st click A-Z / high-low, 2nd click reversed,
+    // 3rd click back to rule order). The first matching rule wins, so the rules are always saved,
+    // de-duplicated and moved in their real order; each row remembers its place in the hidden Order column.
+    private int _sortColumn = -1;
+    private bool _sortDescending;
+    private Button? _ruleOrder;
+    private readonly List<Button> _orderButtons = new();
 
     private readonly FilterSet _set;
     private readonly DataGridView _grid = new();
@@ -38,7 +46,8 @@ public sealed class FilterEditorForm : Form
                    "Text rules: not case sensitive; join words with & to require all of them; '?' matches any one character; " +
                    "start with ^ for 'page starts with'; tick Exact for 'whole page is exactly this'. A capcode rule with text needs both.\n" +
                    "Works like PDW: the FIRST rule from the top that matches decides (use Move up / Move down). Ignore drops the page, " +
-                   "Favorite puts it in the lower pane, Monitor only keeps it in the upper list with its label. New rules go to the top."
+                   "Favorite puts it in the lower pane, Monitor only keeps it in the upper list with its label. New rules go to the top. " +
+                   "Click a column title to sort the list (again to reverse, a third time for rule order); select rows with Shift or Ctrl and press Delete to clean out."
         };
 
         _grid.Dock = DockStyle.Fill;
@@ -60,6 +69,12 @@ public sealed class FilterEditorForm : Form
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Label", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Hits", Width = 60, ReadOnly = true });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Last hit", Width = 130, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Order", Visible = false, ReadOnly = true });
+        foreach (DataGridViewColumn c in _grid.Columns)
+        {
+            c.SortMode = DataGridViewColumnSortMode.Programmatic;
+        }
+        _grid.ColumnHeaderMouseClick += (_, e) => SortBy(e.ColumnIndex);
 
         foreach (FilterRule r in set.Rules)
         {
@@ -104,6 +119,10 @@ public sealed class FilterEditorForm : Form
         buttons.Controls.Add(down);
         buttons.Controls.Add(up);
         buttons.Controls.Add(add);
+        _ruleOrder = new Button { Text = "Back to rule order", AutoSize = true, Visible = false };
+        _ruleOrder.Click += (_, _) => RestoreRuleOrder();
+        buttons.Controls.Add(_ruleOrder);
+        _orderButtons.AddRange(new[] { up, down });
         delete.Click += (_, _) =>
         {
             foreach (DataGridViewRow row in _grid.SelectedRows)
@@ -129,6 +148,136 @@ public sealed class FilterEditorForm : Form
         Controls.Add(helpPanel);
     }
 
+    private void SortBy(int column)
+    {
+        _grid.EndEdit();
+        if (column == _sortColumn && _sortDescending)
+        {
+            RestoreRuleOrder();
+            return;
+        }
+        if (_sortColumn < 0)
+        {
+            StampRuleOrder();
+        }
+        _sortDescending = column == _sortColumn;
+        _sortColumn = column;
+        // Hits and Last hit start with the biggest / newest; everything else starts A-Z.
+        bool startHigh = column == ColHits || column == ColHits + 1 || column == ColExact;
+        bool desc = startHigh ? !_sortDescending : _sortDescending;
+        _grid.Sort(new RowComparer(column, desc));
+        foreach (DataGridViewColumn c in _grid.Columns)
+        {
+            c.HeaderCell.SortGlyphDirection = SortOrder.None;
+        }
+        _grid.Columns[column].HeaderCell.SortGlyphDirection = desc ? SortOrder.Descending : SortOrder.Ascending;
+        SetSortedUi(true);
+    }
+
+    // Writes each row's place in the rule list into the hidden Order column.
+    private void StampRuleOrder()
+    {
+        for (int i = 0; i < _grid.Rows.Count; i++)
+        {
+            _grid.Rows[i].Cells[ColOrder].Value = (double)i;
+        }
+    }
+
+    private void RestoreRuleOrder()
+    {
+        if (_sortColumn < 0)
+        {
+            return;
+        }
+        _grid.Sort(new RowComparer(ColOrder, false));
+        foreach (DataGridViewColumn c in _grid.Columns)
+        {
+            c.HeaderCell.SortGlyphDirection = SortOrder.None;
+        }
+        _sortColumn = -1;
+        _sortDescending = false;
+        SetSortedUi(false);
+    }
+
+    private double MinOrder()
+    {
+        double min = 0;
+        foreach (DataGridViewRow r in _grid.Rows)
+        {
+            if (r.Cells[ColOrder].Value is double d && d < min)
+            {
+                min = d;
+            }
+        }
+        return min;
+    }
+
+    private void SetSortedUi(bool sorted)
+    {
+        foreach (Button b in _orderButtons)
+        {
+            b.Enabled = !sorted;
+        }
+        if (_ruleOrder != null)
+        {
+            _ruleOrder.Visible = sorted;
+        }
+    }
+
+    private sealed class RowComparer : System.Collections.IComparer
+    {
+        private readonly int _col;
+        private readonly bool _desc;
+
+        public RowComparer(int col, bool desc)
+        {
+            _col = col;
+            _desc = desc;
+        }
+
+        public int Compare(object? x, object? y)
+        {
+            var a = (DataGridViewRow)x!;
+            var b = (DataGridViewRow)y!;
+            int c = _col == ColHits
+                ? Hits(a).CompareTo(Hits(b))
+                : CompareValues(a.Cells[_col].Value, b.Cells[_col].Value);
+            if (_desc)
+            {
+                c = -c;
+            }
+            // Ties keep the rule order, so groups (all Ignore, all Favorite...) stay in rule order inside.
+            return c != 0 ? c : CompareValues(a.Cells[ColOrder].Value, b.Cells[ColOrder].Value);
+        }
+
+        // A rule that never hit shows an empty cell: that counts as 0.
+        private static long Hits(DataGridViewRow r) => long.TryParse(r.Cells[ColHits].Value?.ToString(), out long n) ? n : 0;
+
+        private static int CompareValues(object? p, object? q)
+        {
+            if (p is double dp && q is double dq)
+            {
+                return dp.CompareTo(dq);
+            }
+            if (p is bool bp || q is bool)
+            {
+                return (p is true).CompareTo(q is true);
+            }
+            string sp = p?.ToString() ?? "", sq = q?.ToString() ?? "";
+            // Numbers (Hits, capcodes) compare as numbers; empty cells go last.
+            bool np = long.TryParse(sp, out long lp), nq = long.TryParse(sq, out long lq);
+            if (np && nq)
+            {
+                return lp.CompareTo(lq);
+            }
+            if (sp.Length == 0 || sq.Length == 0)
+            {
+                return sp.Length == 0 ? (sq.Length == 0 ? 0 : 1) : -1;
+            }
+            return string.Compare(sp, sq, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static bool IsEmptyRow(DataGridViewRow row) =>
         string.IsNullOrWhiteSpace(row.Cells[2].Value as string) && string.IsNullOrEmpty(row.Cells[3].Value as string);
 
@@ -139,7 +288,7 @@ public sealed class FilterEditorForm : Form
         _grid.EndEdit();
         if (_grid.Rows.Count == 0 || _grid.Rows[0].Tag != null || !IsEmptyRow(_grid.Rows[0]))
         {
-            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "");
+            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "", MinOrder() - 1);
         }
         _grid.FirstDisplayedScrollingRowIndex = 0;
         _grid.ClearSelection();
@@ -224,6 +373,7 @@ public sealed class FilterEditorForm : Form
     private void RemoveDuplicates()
     {
         _grid.EndEdit();
+        RestoreRuleOrder();
         List<DataGridViewRow> dups = FindDuplicates();
         foreach (DataGridViewRow row in dups)
         {
@@ -236,6 +386,10 @@ public sealed class FilterEditorForm : Form
     private void MoveSelected(int step)
     {
         _grid.EndEdit();
+        if (_sortColumn >= 0)
+        {
+            return; // Move up/down only makes sense in rule order (the buttons are greyed while sorted).
+        }
         if (_grid.CurrentRow == null || _grid.CurrentRow.IsNewRow)
         {
             return;
@@ -262,6 +416,7 @@ public sealed class FilterEditorForm : Form
     private void Apply()
     {
         _grid.EndEdit();
+        RestoreRuleOrder();
         var rules = new List<FilterRule>();
         foreach (DataGridViewRow row in _grid.Rows)
         {
