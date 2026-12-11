@@ -2,7 +2,7 @@
 
 <h1 align="center">PagerView</h1>
 
-<p align="center"><a href="../../releases"><img src="https://img.shields.io/github/downloads/YYC-CDN/PagerView/total?label=downloads&color=2ea043" alt="Downloads"></a> <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/YYC-CDN/PagerView?label=latest" alt="Latest release"></a></p>
+<p align="center"><a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/YYC-CDN/PagerView?label=latest" alt="Latest release"></a></p>
 
 **A FLEX and POCSAG pager decoder for Windows that runs straight off an RTL-SDR.**
 No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
