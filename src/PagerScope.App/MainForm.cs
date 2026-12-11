@@ -55,7 +55,8 @@ public sealed partial class MainForm : Form
     private readonly CheckBox _autoScroll = new() { Text = "Auto-scroll to new pages" };
     private readonly CheckBox _newestFirst = new() { Text = "Newest pages at the top" };
     private readonly CheckBox _logToFile = new() { Text = "Save to log" };
-    private readonly CheckBox _darkTheme = new() { Text = "Dark theme" };
+    private string _themeName = "Dark";
+    private readonly List<ToolStripMenuItem> _themeItems = new();
     private readonly CheckBox _showCapcode = new() { Text = "Show capcode column" };
     private readonly CheckBox _showType = new() { Text = "Show type column" };
     private readonly CheckBox _showLabel = new() { Text = "Show label column" };
@@ -133,11 +134,6 @@ public sealed partial class MainForm : Form
         _hideTone.CheckedChanged += (_, _) => RebuildGrid();
         _hideNumeric.CheckedChanged += (_, _) => RebuildGrid();
         _hideErrors.CheckedChanged += (_, _) => RebuildGrid();
-        _darkTheme.CheckedChanged += (_, _) =>
-        {
-            ApplyTheme();
-            RebuildGrid();
-        };
         _showCapcode.CheckedChanged += (_, _) => ApplyColumns();
         _showType.CheckedChanged += (_, _) => ApplyColumns();
         _showLabel.CheckedChanged += (_, _) => ApplyColumns();
@@ -186,7 +182,7 @@ public sealed partial class MainForm : Form
         _split.Panel1.Controls.Add(_grid);
         _split.Panel2.Controls.Add(_favGrid);
         _split.Panel2.Controls.Add(_favTitle);
-        // Day theme: the Favorites bar is a Windows 95 title bar (flat navy, bold white text).
+        // Windows 95 theme: the Favorites bar is a flat navy title bar; Vista: a glossy blue gradient.
         _favTitle.Paint += (_, e) =>
         {
             if (_theme.IsDark)
@@ -194,7 +190,13 @@ public sealed partial class MainForm : Form
                 return;
             }
             Rectangle r = _favTitle.ClientRectangle;
-            using var brush = new SolidBrush(Color.FromArgb(0, 0, 128));
+            if (r.Width <= 0 || r.Height <= 0)
+            {
+                return;
+            }
+            using Brush brush = _theme.IsVista
+                ? new System.Drawing.Drawing2D.LinearGradientBrush(r, Color.FromArgb(90, 140, 200), Color.FromArgb(50, 95, 160), 90f)
+                : new SolidBrush(Color.FromArgb(0, 0, 128));
             e.Graphics.FillRectangle(brush, r);
             using var bold = new Font(_favTitle.Font, FontStyle.Bold);
             TextRenderer.DrawText(e.Graphics, _favTitle.Text, bold, r, Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
@@ -365,9 +367,25 @@ public sealed partial class MainForm : Form
         }
     }
 
+    private void SetTheme(string name)
+    {
+        if (name == _themeName)
+        {
+            return;
+        }
+        _themeName = name;
+        foreach (ToolStripMenuItem item in _themeItems)
+        {
+            item.Checked = (string)item.Tag! == name;
+        }
+        ApplyTheme();
+        RebuildGrid();
+        _favTitle.Invalidate();
+    }
+
     private void ApplyTheme()
     {
-        _theme = _darkTheme.Checked ? Theme.Dark : Theme.Light;
+        _theme = Theme.ByName(_themeName);
         _theme.Apply(this);
         _scope.Theme = _theme;
         _waterfall.Theme = _theme;
@@ -435,7 +453,16 @@ public sealed partial class MainForm : Form
 
         // View: what the window shows. The long lists of options are grouped in sub-menus.
         var view = new ToolStripMenuItem("&View");
-        view.DropDownItems.Add(MenuToggle(_darkTheme));
+        // View > Theme: Dark, Windows 95 or Vista (Rob, 2026-12-11).
+        var themeMenu = new ToolStripMenuItem("Theme");
+        foreach ((string name, string text) in new[] { ("Dark", "Dark"), ("Windows95", "Windows 95 (grey)"), ("Vista", "Vista") })
+        {
+            var item = new ToolStripMenuItem(text) { Tag = name, Checked = name == _themeName };
+            item.Click += (_, _) => SetTheme(name);
+            _themeItems.Add(item);
+            themeMenu.DropDownItems.Add(item);
+        }
+        view.DropDownItems.Add(themeMenu);
         ToolStripMenuItem waterfallItem = MenuToggle(_showRadio);
         waterfallItem.ShortcutKeys = Keys.F9;
         view.DropDownItems.Add(waterfallItem);
@@ -1068,7 +1095,13 @@ public sealed partial class MainForm : Form
         _autoScroll.Checked = _settings.AutoScroll;
         _newestFirst.Checked = _settings.NewestFirst;
         _logToFile.Checked = _settings.LogToFile;
-        _darkTheme.Checked = _settings.DarkTheme;
+        _themeName = _settings.ThemeName is "Dark" or "Windows95" or "Vista"
+            ? _settings.ThemeName
+            : (_settings.DarkTheme ? "Dark" : "Windows95");
+        foreach (ToolStripMenuItem item in _themeItems)
+        {
+            item.Checked = (string)item.Tag! == _themeName;
+        }
         _showCapcode.Checked = _settings.ShowCapcode;
         _showType.Checked = _settings.ShowType;
         _showLabel.Checked = _settings.ShowLabel;
@@ -1100,7 +1133,8 @@ public sealed partial class MainForm : Form
         Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         _settings.Window = new[] { bounds.X, bounds.Y, bounds.Width, bounds.Height };
         _settings.LogToFile = _logToFile.Checked;
-        _settings.DarkTheme = _darkTheme.Checked;
+        _settings.ThemeName = _themeName;
+        _settings.DarkTheme = _themeName == "Dark";
         _settings.ShowCapcode = _showCapcode.Checked;
         _settings.ShowType = _showType.Checked;
         _settings.ShowLabel = _showLabel.Checked;
@@ -1279,8 +1313,8 @@ public sealed partial class MainForm : Form
             _syncLabel.BackColor = _theme.StatusBack;
         }
         _syncLabel.ForeColor = !_theme.IsDark && _syncLabel.BackColor == _theme.SyncBack ? Color.White : _theme.Text;
-        // Day theme: a sunken status panel, like Windows 98.
-        _syncLabel.BorderStyle = _theme.IsDark ? BorderStyle.None : BorderStyle.Fixed3D;
+        // Windows 95 theme: a sunken status panel; Vista: a thin frame.
+        _syncLabel.BorderStyle = _theme.IsClassic ? BorderStyle.Fixed3D : _theme.IsVista ? BorderStyle.FixedSingle : BorderStyle.None;
     }
 
     private void OnAudioStopped(string reason)

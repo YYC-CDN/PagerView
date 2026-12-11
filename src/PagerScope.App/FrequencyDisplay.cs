@@ -96,7 +96,7 @@ public sealed class FrequencyDisplay : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        Color back = _theme.IsDark ? Color.FromArgb(10, 10, 12) : _theme.Back;
+        Color back = _theme.IsDark ? Color.FromArgb(10, 10, 12) : _theme.IsVista ? Color.White : _theme.Back;
         Color fore = _typed.Length > 0 ? Color.FromArgb(255, 190, 60) : _theme.IsDark ? Color.FromArgb(230, 230, 230) : Color.FromArgb(20, 20, 20);
         Color dim = _theme.IsDark ? Color.FromArgb(120, 120, 120) : Color.FromArgb(140, 136, 128);
         g.Clear(back);

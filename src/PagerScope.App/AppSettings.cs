@@ -49,6 +49,8 @@ public sealed class AppSettings
     public bool BeepOnFavorite { get; set; } = true;
     public bool UseIgnoreRules { get; set; } = true;
     public bool DarkTheme { get; set; } = true;
+    // "Dark", "Windows95" or "Vista"; empty in settings from before 0.9.8 (then DarkTheme decides).
+    public string ThemeName { get; set; } = "";
     public double SplitRatio { get; set; } = 0.65;
     public bool ShowCapcode { get; set; } = true;
     public bool ShowType { get; set; }

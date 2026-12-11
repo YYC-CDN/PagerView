@@ -9,7 +9,13 @@ namespace PagerScope.App;
 // Light and dark colour schemes. The dark one follows the SDR# look: charcoal panels, light grey text.
 public sealed class Theme
 {
+    // Saved in settings: "Dark", "Windows95" or "Vista".
+    public string Name { get; private init; } = "";
     public bool IsDark { get; private init; }
+    // Vista (Aero) look: white lists, soft blue gradients, light blue selection with black text.
+    public bool IsVista { get; private init; }
+    // The Windows 95 day theme (sunken 3D frames, navy highlights with white text).
+    public bool IsClassic => !IsDark && !IsVista;
     public Color Back { get; private init; }
     public Color Panel { get; private init; }
     public Color Text { get; private init; }
@@ -39,11 +45,13 @@ public sealed class Theme
 
     public static readonly Theme Light = new()
     {
+        Name = "Windows95",
         IsDark = false,
         Back = ClassicFace,
         Panel = ClassicFace,
         Text = Color.Black,
-        DimText = Color.FromArgb(64, 64, 64),
+        // Darker than before: Rob found the page text too faint on the grey (2026-12-11).
+        DimText = Color.FromArgb(40, 40, 40),
         Border = Color.FromArgb(128, 128, 128),
         // Lists and boxes grey too, a shade lighter than the face (Rob: "still too white", "more grey").
         InputBack = Color.FromArgb(212, 212, 212),
@@ -54,8 +62,9 @@ public sealed class Theme
         SelectionText = Color.White,
         MenuHover = Color.FromArgb(0, 0, 128),
         DamagedBack = Color.FromArgb(226, 196, 192),
-        NumericText = Color.FromArgb(0, 0, 128),
-        ToneText = Color.FromArgb(128, 128, 128),
+        // Numeric pages in plain black too (they are most of the traffic), tone-only a dark grey.
+        NumericText = Color.Black,
+        ToneText = Color.FromArgb(48, 48, 48),
         SyncBack = Color.FromArgb(0, 160, 0),
         WarnBack = Color.FromArgb(255, 255, 128),
         Splitter = ClassicFace,
@@ -64,8 +73,45 @@ public sealed class Theme
         StatusBack = ClassicFace
     };
 
+    // Vista theme (Rob, 2026-12-11, from the mockup): Aero blues, white lists, glossy title bars.
+    public static readonly Theme Vista = new()
+    {
+        Name = "Vista",
+        IsDark = false,
+        IsVista = true,
+        Back = Color.FromArgb(240, 244, 249),
+        Panel = Color.FromArgb(233, 239, 247),
+        Text = Color.Black,
+        DimText = Color.FromArgb(70, 70, 70),
+        Border = Color.FromArgb(160, 185, 215),
+        InputBack = Color.White,
+        GridBack = Color.White,
+        GridLine = Color.FromArgb(226, 233, 242),
+        HeaderBack = Color.FromArgb(238, 243, 250),
+        Selection = Color.FromArgb(204, 232, 255),
+        SelectionText = Color.Black,
+        MenuHover = Color.FromArgb(205, 225, 250),
+        DamagedBack = Color.FromArgb(255, 224, 224),
+        NumericText = Color.FromArgb(0, 40, 110),
+        ToneText = Color.FromArgb(90, 90, 90),
+        SyncBack = Color.FromArgb(60, 170, 80),
+        WarnBack = Color.FromArgb(255, 240, 150),
+        Splitter = Color.FromArgb(214, 226, 241),
+        PaneTitle = Color.FromArgb(60, 110, 175),
+        PaneTitleText = Color.White,
+        StatusBack = Color.FromArgb(233, 239, 247)
+    };
+
+    public static Theme ByName(string? name) => name switch
+    {
+        "Windows95" => Light,
+        "Vista" => Vista,
+        _ => Dark
+    };
+
     public static readonly Theme Dark = new()
     {
+        Name = "Dark",
         IsDark = true,
         Back = Color.FromArgb(37, 37, 38),
         Panel = Color.FromArgb(45, 45, 48),
@@ -121,11 +167,31 @@ public sealed class Theme
             // Mix towards white so dark blues and reds show on the charcoal background.
             return Color.FromArgb((c.R + 2 * 235) / 3, (c.G + 2 * 235) / 3, (c.B + 2 * 235) / 3);
         }
-        if (!IsDark && brightness > 0.7f)
+        if (!IsDark)
         {
-            return Color.FromArgb(c.R * 2 / 3, c.G * 2 / 3, c.B * 2 / 3);
+            // Darken until it reads clearly on this theme's list background (contrast 4.5:1 or better).
+            for (int i = 0; i < 12 && Contrast(c, GridBack) < 4.5; i++)
+            {
+                c = Color.FromArgb(c.R * 4 / 5, c.G * 4 / 5, c.B * 4 / 5);
+            }
         }
         return c;
+    }
+
+    private static double Luminance(Color c)
+    {
+        static double L(int v)
+        {
+            double x = v / 255.0;
+            return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * L(c.R) + 0.7152 * L(c.G) + 0.0722 * L(c.B);
+    }
+
+    private static double Contrast(Color a, Color b)
+    {
+        double la = Luminance(a), lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     public void Apply(Control root)
@@ -137,7 +203,7 @@ public sealed class Theme
         }
         if (root is Form form)
         {
-            SetDarkTitleBar(form, IsDark);
+            SetDarkTitleBar(form, this);
         }
     }
 
@@ -158,7 +224,7 @@ public sealed class Theme
             case TextBox box:
                 box.BackColor = InputBack;
                 box.ForeColor = Text;
-                box.BorderStyle = IsDark ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+                box.BorderStyle = IsClassic ? BorderStyle.Fixed3D : BorderStyle.FixedSingle;
                 break;
             case NumericUpDown num:
                 num.BackColor = InputBack;
@@ -174,10 +240,11 @@ public sealed class Theme
                 break;
             case Button button:
                 button.FlatStyle = IsDark ? FlatStyle.Flat : FlatStyle.Standard;
-                button.BackColor = IsDark ? Color.FromArgb(62, 62, 66) : Back;
+                button.BackColor = IsDark ? Color.FromArgb(62, 62, 66) : IsVista ? SystemColors.Control : Back;
                 button.ForeColor = Text;
-                // Not the Windows 10/11 visual style: in the day theme that gives the classic raised grey button.
-                button.UseVisualStyleBackColor = false;
+                // Windows 95: not the Windows 10/11 visual style, which gives the classic raised grey button.
+                // Vista: the normal Windows button with its soft gradient.
+                button.UseVisualStyleBackColor = IsVista;
                 button.FlatAppearance.BorderColor = Border;
                 // Tall enough for the text at any Windows scaling, so captions are not clipped at the bottom.
                 int need = TextRenderer.MeasureText("Ag", button.Font).Height + 10;
@@ -239,7 +306,7 @@ public sealed class Theme
         grid.EnableHeadersVisualStyles = false;
         grid.BackgroundColor = GridBack;
         grid.GridColor = GridLine;
-        grid.BorderStyle = IsDark ? BorderStyle.None : BorderStyle.Fixed3D;
+        grid.BorderStyle = IsDark ? BorderStyle.None : IsVista ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.DefaultCellStyle.BackColor = GridBack;
         grid.DefaultCellStyle.ForeColor = Text;
@@ -249,7 +316,7 @@ public sealed class Theme
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Text;
         grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = HeaderBack;
         grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = Text;
-        grid.ColumnHeadersBorderStyle = IsDark ? DataGridViewHeaderBorderStyle.Single : DataGridViewHeaderBorderStyle.Raised;
+        grid.ColumnHeadersBorderStyle = IsClassic ? DataGridViewHeaderBorderStyle.Raised : DataGridViewHeaderBorderStyle.Single;
         grid.RowHeadersDefaultCellStyle.BackColor = HeaderBack;
         grid.RowHeadersDefaultCellStyle.ForeColor = Text;
         grid.RowHeadersDefaultCellStyle.SelectionBackColor = Selection;
@@ -263,11 +330,11 @@ public sealed class Theme
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     // Windows 10 1809+ can draw a dark title bar; older systems ignore the request.
-    private static void SetDarkTitleBar(Form form, bool dark)
+    private static void SetDarkTitleBar(Form form, Theme theme)
     {
         if (!form.IsHandleCreated)
         {
-            form.HandleCreated += (_, _) => SetDarkTitleBar(form, dark);
+            form.HandleCreated += (_, _) => SetDarkTitleBar(form, theme);
             return;
         }
         try
@@ -281,8 +348,9 @@ public sealed class Theme
             }
             // Windows 11: day theme gets a Windows 98 navy title bar with white text (Rob, 2026-12-11).
             // COLORREF is 0x00BBGGRR; 0xFFFFFFFF puts the Windows default back. Windows 10 ignores these.
-            int caption = dark ? unchecked((int)0xFFFFFFFF) : 0x00800000;
-            int captionText = dark ? unchecked((int)0xFFFFFFFF) : 0x00FFFFFF;
+            // Vista: an Aero steel-blue title bar.
+            int caption = theme.IsDark ? unchecked((int)0xFFFFFFFF) : theme.IsVista ? 0x008C643C : 0x00800000;
+            int captionText = theme.IsDark ? unchecked((int)0xFFFFFFFF) : 0x00FFFFFF;
             DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
             DwmSetWindowAttribute(form.Handle, 36, ref captionText, sizeof(int));
         }
@@ -305,7 +373,7 @@ public sealed class Theme
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             e.TextColor = e.Item.Enabled ? _t.Text : _t.DimText;
-            if (!_t.IsDark && e.Item.Enabled && (e.Item.Selected || e.Item.Pressed))
+            if (_t.IsClassic && e.Item.Enabled && (e.Item.Selected || e.Item.Pressed))
             {
                 // Classic navy highlight needs white text.
                 e.TextColor = Color.White;
@@ -331,27 +399,28 @@ public sealed class Theme
         }
 
         private bool D => _t.IsDark;
-        public override Color MenuStripGradientBegin => _t.Panel;
-        public override Color MenuStripGradientEnd => _t.Panel;
+        private bool V => _t.IsVista;
+        public override Color MenuStripGradientBegin => V ? Color.FromArgb(252, 253, 255) : _t.Panel;
+        public override Color MenuStripGradientEnd => V ? Color.FromArgb(225, 233, 243) : _t.Panel;
         public override Color ToolStripDropDownBackground => _t.Panel;
         public override Color ImageMarginGradientBegin => _t.Panel;
         public override Color ImageMarginGradientMiddle => _t.Panel;
         public override Color ImageMarginGradientEnd => _t.Panel;
         public override Color MenuItemSelected => _t.MenuHover;
-        public override Color MenuItemSelectedGradientBegin => _t.MenuHover;
-        public override Color MenuItemSelectedGradientEnd => _t.MenuHover;
+        public override Color MenuItemSelectedGradientBegin => V ? Color.FromArgb(232, 242, 254) : _t.MenuHover;
+        public override Color MenuItemSelectedGradientEnd => V ? Color.FromArgb(196, 220, 248) : _t.MenuHover;
         public override Color MenuItemPressedGradientBegin => _t.MenuHover;
         public override Color MenuItemPressedGradientMiddle => _t.MenuHover;
         public override Color MenuItemPressedGradientEnd => _t.MenuHover;
-        public override Color MenuItemBorder => _t.Border;
+        public override Color MenuItemBorder => V ? Color.FromArgb(125, 162, 206) : _t.Border;
         public override Color MenuBorder => _t.Border;
         public override Color SeparatorDark => _t.Border;
         public override Color SeparatorLight => D ? _t.Border : Color.White;
         public override Color CheckBackground => D ? Color.FromArgb(0, 122, 204) : base.CheckBackground;
         public override Color CheckSelectedBackground => D ? Color.FromArgb(0, 122, 204) : base.CheckSelectedBackground;
         public override Color CheckPressedBackground => D ? Color.FromArgb(0, 122, 204) : base.CheckPressedBackground;
-        public override Color StatusStripGradientBegin => _t.Panel;
-        public override Color StatusStripGradientEnd => _t.Panel;
+        public override Color StatusStripGradientBegin => V ? Color.FromArgb(240, 245, 251) : _t.Panel;
+        public override Color StatusStripGradientEnd => V ? Color.FromArgb(214, 226, 241) : _t.Panel;
         public override Color ToolStripBorder => _t.Panel;
     }
 }
