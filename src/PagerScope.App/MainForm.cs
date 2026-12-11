@@ -463,6 +463,30 @@ public sealed partial class MainForm : Form
         var beep = new ToolStripMenuItem("Beep on a favorite") { CheckOnClick = true, Checked = _settings.BeepOnFavorite };
         beep.CheckedChanged += (_, _) => _settings.BeepOnFavorite = beep.Checked;
         filters.DropDownItems.Add(beep);
+        var sound = new ToolStripMenuItem("Favorite sound");
+        var disamb = new ToolStripMenuItem("Speech Disambiguation (Windows)") { Tag = DisambiguationWav };
+        var excl = new ToolStripMenuItem("Windows exclamation") { Tag = "" };
+        disamb.Click += (_, _) => SetFavoriteSound(DisambiguationWav);
+        excl.Click += (_, _) => SetFavoriteSound("");
+        sound.DropDownItems.Add(disamb);
+        sound.DropDownItems.Add(excl);
+        sound.DropDownItems.Add("Choose a .wav file...", null, (_, _) =>
+        {
+            using var dlg = new OpenFileDialog { Filter = "Sound files (*.wav)|*.wav", InitialDirectory = @"C:\Windows\Media" };
+            if (dlg.ShowDialog(this) == DialogResult.OK)
+            {
+                SetFavoriteSound(dlg.FileName);
+            }
+        });
+        sound.DropDownItems.Add(new ToolStripSeparator());
+        sound.DropDownItems.Add("Play it", null, (_, _) => PlayFavoriteSound());
+        sound.DropDownOpening += (_, _) =>
+        {
+            disamb.Enabled = File.Exists(DisambiguationWav);
+            disamb.Checked = string.Equals(_settings.FavoriteSound, DisambiguationWav, StringComparison.OrdinalIgnoreCase) && disamb.Enabled;
+            excl.Checked = !disamb.Checked && (_settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound));
+        };
+        filters.DropDownItems.Add(sound);
         filters.DropDownItems.Add(new ToolStripSeparator());
         filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
         filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
@@ -1451,7 +1475,7 @@ public sealed partial class MainForm : Form
             {
                 if (_settings.BeepOnFavorite)
                 {
-                    System.Media.SystemSounds.Exclamation.Play();
+                    PlayFavoriteSound();
                 }
             }
             if (Passes(entry))
@@ -1905,6 +1929,39 @@ public sealed partial class MainForm : Form
     private static string FormatLine(PagerMessage m)
     {
         return $"{m.Time:yyyy-MM-dd HH:mm:ss}\t{m.CapcodeText}\t{m.Type}\t{m.Text}";
+    }
+
+    private const string DisambiguationWav = @"C:\Windows\Media\Speech Disambiguation.wav";
+    private System.Media.SoundPlayer? _favPlayer;
+
+    private void SetFavoriteSound(string path)
+    {
+        _settings.FavoriteSound = path;
+        _settings.Save();
+        _favPlayer?.Dispose();
+        _favPlayer = null;
+        PlayFavoriteSound();
+    }
+
+    // The chosen .wav, or the Windows exclamation sound when there is none (not every Windows has
+    // the speech sounds: some Windows 11 versions dropped them).
+    private void PlayFavoriteSound()
+    {
+        try
+        {
+            string path = _settings.FavoriteSound;
+            if (path.Length > 0 && File.Exists(path))
+            {
+                _favPlayer ??= new System.Media.SoundPlayer(path);
+                _favPlayer.Play();
+                return;
+            }
+        }
+        catch (Exception)
+        {
+            _favPlayer = null;
+        }
+        System.Media.SystemSounds.Exclamation.Play();
     }
 
     private void OpenUrl(string url)

@@ -32,6 +32,8 @@ public sealed class AppSettings
     // Bring back the last 12 hours of pages from the log when PagerView starts (since 0.9.4).
     public bool RestorePages { get; set; } = true;
     public bool UseRuleColours { get; set; } = true;
+    // Sound for a new favorite: a .wav path, or "" for the Windows exclamation sound.
+    public string FavoriteSound { get; set; } = @"C:\Windows\Media\Speech Disambiguation.wav";
     // View > Message font (the two page lists). Consolas keeps capcodes and times lined up.
     public string MessageFontName { get; set; } = "Consolas";
     public float MessageFontSize { get; set; } = 9.5f;
