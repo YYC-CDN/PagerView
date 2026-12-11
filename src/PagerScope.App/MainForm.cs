@@ -186,6 +186,19 @@ public sealed partial class MainForm : Form
         _split.Panel1.Controls.Add(_grid);
         _split.Panel2.Controls.Add(_favGrid);
         _split.Panel2.Controls.Add(_favTitle);
+        // Day theme: the Favorites bar is a Windows 98 title bar (navy to blue gradient, bold white text).
+        _favTitle.Paint += (_, e) =>
+        {
+            if (_theme.IsDark)
+            {
+                return;
+            }
+            Rectangle r = _favTitle.ClientRectangle;
+            using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(r, Color.FromArgb(0, 0, 128), Color.FromArgb(16, 132, 208), System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(brush, r);
+            using var bold = new Font(_favTitle.Font, FontStyle.Bold);
+            TextRenderer.DrawText(e.Graphics, _favTitle.Text, bold, r, Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        };
 
         _status.Items.Add(_statusText);
         _status.Items.Add(_radioInfo);
@@ -1243,12 +1256,12 @@ public sealed partial class MainForm : Form
         if (_running && _engine != null)
         {
             _syncLabel.Text = RadioSynced ? "Sync" : _engine.Channels.Count == 0 ? "No channel" : "Searching";
-            _syncLabel.BackColor = RadioSynced ? _theme.SyncBack : _theme.PaneTitle;
+            _syncLabel.BackColor = RadioSynced ? _theme.SyncBack : _theme.StatusBack;
         }
         else if (!_running || hub == null)
         {
             _syncLabel.Text = "Stopped";
-            _syncLabel.BackColor = _theme.PaneTitle;
+            _syncLabel.BackColor = _theme.StatusBack;
         }
         else if (hub.Synced)
         {
@@ -1263,9 +1276,11 @@ public sealed partial class MainForm : Form
         else
         {
             _syncLabel.Text = "Searching";
-            _syncLabel.BackColor = _theme.PaneTitle;
+            _syncLabel.BackColor = _theme.StatusBack;
         }
-        _syncLabel.ForeColor = _theme.Text;
+        _syncLabel.ForeColor = !_theme.IsDark && _syncLabel.BackColor == _theme.SyncBack ? Color.White : _theme.Text;
+        // Day theme: a sunken status panel, like Windows 98.
+        _syncLabel.BorderStyle = _theme.IsDark ? BorderStyle.None : BorderStyle.Fixed3D;
     }
 
     private void OnAudioStopped(string reason)

@@ -29,10 +29,13 @@ public sealed class Theme
     public Color WarnBack { get; private init; }
     public Color Splitter { get; private init; }
     public Color PaneTitle { get; private init; }
+    public Color PaneTitleText { get; private init; }
+    // Background of the Stopped / Searching light when it isn't green or yellow.
+    public Color StatusBack { get; private init; }
 
-    // Day theme = classic Windows (2000 / XP "Windows Classic") colours, at Rob's request (2026-12-11):
-    // grey 3D face, white lists and boxes, navy selection with white text.
-    private static readonly Color ClassicFace = Color.FromArgb(212, 208, 200);
+    // Day theme = Windows 98 colours, at Rob's request (2026-12-11): silver 3D face, white lists and
+    // boxes, navy selection with white text, navy title bars, sunken frames.
+    private static readonly Color ClassicFace = Color.FromArgb(192, 192, 192);
 
     public static readonly Theme Light = new()
     {
@@ -40,22 +43,25 @@ public sealed class Theme
         Back = ClassicFace,
         Panel = ClassicFace,
         Text = Color.Black,
-        DimText = Color.FromArgb(80, 80, 80),
+        DimText = Color.FromArgb(64, 64, 64),
         Border = Color.FromArgb(128, 128, 128),
-        InputBack = Color.White,
-        GridBack = Color.White,
-        GridLine = Color.FromArgb(220, 217, 210),
+        // Lists and boxes a soft off-white instead of pure white (Rob: "still too white").
+        InputBack = Color.FromArgb(236, 236, 230),
+        GridBack = Color.FromArgb(228, 228, 222),
+        GridLine = Color.FromArgb(200, 200, 194),
         HeaderBack = ClassicFace,
-        Selection = Color.FromArgb(10, 36, 106),
+        Selection = Color.FromArgb(0, 0, 128),
         SelectionText = Color.White,
-        MenuHover = Color.FromArgb(10, 36, 106),
+        MenuHover = Color.FromArgb(0, 0, 128),
         DamagedBack = Color.FromArgb(255, 228, 225),
         NumericText = Color.FromArgb(0, 0, 128),
         ToneText = Color.FromArgb(128, 128, 128),
-        SyncBack = Color.FromArgb(150, 220, 160),
-        WarnBack = Color.FromArgb(255, 235, 156),
-        Splitter = Color.FromArgb(190, 186, 178),
-        PaneTitle = Color.FromArgb(192, 188, 180)
+        SyncBack = Color.FromArgb(0, 160, 0),
+        WarnBack = Color.FromArgb(255, 255, 128),
+        Splitter = ClassicFace,
+        PaneTitle = Color.FromArgb(0, 0, 128),
+        PaneTitleText = Color.White,
+        StatusBack = ClassicFace
     };
 
     public static readonly Theme Dark = new()
@@ -79,7 +85,9 @@ public sealed class Theme
         SyncBack = Color.FromArgb(40, 150, 70),
         WarnBack = Color.FromArgb(110, 90, 20),
         Splitter = Color.FromArgb(63, 63, 70),
-        PaneTitle = Color.FromArgb(50, 50, 54)
+        PaneTitle = Color.FromArgb(50, 50, 54),
+        PaneTitleText = Color.FromArgb(220, 220, 220),
+        StatusBack = Color.FromArgb(50, 50, 54)
     };
 
     // The classic 16-colour Windows palette that PDW labels use, indexed 1..16; 0 means "no colour set".
@@ -192,7 +200,7 @@ public sealed class Theme
                 if (c.Tag as string == "pane-title")
                 {
                     c.BackColor = PaneTitle;
-                    c.ForeColor = Text;
+                    c.ForeColor = PaneTitleText;
                 }
                 else if (c.Tag as string != "keep-colour")
                 {
@@ -241,7 +249,7 @@ public sealed class Theme
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Text;
         grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = HeaderBack;
         grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = Text;
-        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+        grid.ColumnHeadersBorderStyle = IsDark ? DataGridViewHeaderBorderStyle.Single : DataGridViewHeaderBorderStyle.Raised;
         grid.RowHeadersDefaultCellStyle.BackColor = HeaderBack;
         grid.RowHeadersDefaultCellStyle.ForeColor = Text;
         grid.RowHeadersDefaultCellStyle.SelectionBackColor = Selection;
@@ -269,6 +277,12 @@ public sealed class Theme
             {
                 DwmSetWindowAttribute(form.Handle, 19, ref value, sizeof(int));
             }
+            // Windows 11: day theme gets a Windows 98 navy title bar with white text (Rob, 2026-12-11).
+            // COLORREF is 0x00BBGGRR; 0xFFFFFFFF puts the Windows default back. Windows 10 ignores these.
+            int caption = dark ? unchecked((int)0xFFFFFFFF) : 0x00800000;
+            int captionText = dark ? unchecked((int)0xFFFFFFFF) : 0x00FFFFFF;
+            DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
+            DwmSetWindowAttribute(form.Handle, 36, ref captionText, sizeof(int));
         }
         catch (Exception)
         {
