@@ -527,11 +527,11 @@ public sealed partial class MainForm : Form
         help.DropDownItems.Add(autoUpdate);
         help.DropDown.ShowItemToolTips = true;
         help.DropDownItems.Add(new ToolStripSeparator());
-        help.DropDownItems.Add("About PagerView", null, (_, _) => MessageBox.Show(this,
-            $"PagerView {Branding.Version}\nA FLEX and POCSAG pager decoder for RTL-SDR.\n\n" +
-            "Produced by MrBungle. Copyright (C) 2026 MrBungle.\n" +
-            "Free software under the GNU General Public License v3 or later (see LICENSE.txt). It comes with NO WARRANTY.\n\n" +
-            "https://github.com/" + Updater.Repo, "About PagerView"));
+        help.DropDownItems.Add("About PagerView", null, (_, _) =>
+        {
+            using var about = new AboutForm("https://github.com/" + Updater.Repo);
+            about.ShowDialog(this);
+        });
 
         _menu.Items.Add(file);
         _menu.Items.Add(_inputMenu);
