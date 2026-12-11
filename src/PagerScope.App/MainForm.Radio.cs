@@ -31,7 +31,7 @@ public sealed partial class MainForm
     private readonly CheckBox _showFreqName = new() { Text = "Show frequency name instead of MHz" };
     private readonly TrackBar _gainBar = new() { Width = 84, Minimum = 0, Maximum = 28, TickStyle = TickStyle.None, AutoSize = false, Height = 22, Margin = new Padding(0, 2, 0, 0) };
     private readonly Label _gainText = new() { AutoSize = true, Text = "Auto", Padding = new Padding(0, 5, 0, 0), MinimumSize = new Size(40, 0) };
-    private readonly LevelMeter _adc = new() { Width = 170, Height = 14, Margin = new Padding(3, 2, 3, 2), Caption = "ADC" };
+    private readonly LevelMeter _adc = new() { Width = 220, Height = 22, Margin = new Padding(12, 5, 3, 3), Caption = "ADC" };
     private readonly CheckBox _autoGain = new() { Text = "Auto gain", AutoSize = true, Padding = new Padding(0, 2, 0, 0), Margin = new Padding(3, 1, 0, 1) };
     private readonly CheckBox _biasTee = new() { Text = "Bias-T power (for LNAs / active antennas)", AutoSize = true, Padding = new Padding(0, 2, 0, 0), Margin = new Padding(4, 1, 0, 1) };
     private readonly NumericUpDown _ppm = new() { Width = 44, Minimum = -200, Maximum = 200, Margin = new Padding(2, 2, 2, 2) };
@@ -68,7 +68,7 @@ public sealed partial class MainForm
         sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
         sliders.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
-        sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 29));
+        sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 4));
         var tips = new ToolTip();
         (string name, TrackBar bar, string tip)[] cols =
         {
@@ -107,10 +107,7 @@ public sealed partial class MainForm
         _zoomText.TextAlign = ContentAlignment.MiddleCenter;
         _zoomText.Margin = new Padding(0);
         sliders.Controls.Add(_zoomText, 1, 2);
-        _adc.Dock = DockStyle.Fill;
-        _adc.Margin = new Padding(2, 4, 2, 5);
-        sliders.Controls.Add(_adc, 0, 3);
-        sliders.SetColumnSpan(_adc, 4);
+        // The ADC bar moved to the top strip, right of the signal bar (Rob, 2026-12-11).
         // ValueChanged (not Scroll) so dragging, clicking the track, arrow keys and the wheel all zoom both ways.
         _zoomBar.ValueChanged += (_, _) =>
         {

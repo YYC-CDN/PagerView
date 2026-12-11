@@ -41,7 +41,7 @@ public sealed partial class MainForm : Form
     private readonly ToolStripMenuItem _startItem = new("Start listening");
     private readonly Button _startButton = new() { Text = "Start", Width = 80, Height = 26 };
     private readonly LevelMeter _level = new() { Width = 420, Height = 22, Margin = new Padding(3, 5, 3, 3) };
-    private readonly Label _syncLabel = new() { AutoSize = true, Text = "Stopped", Padding = new Padding(6, 4, 6, 4), Margin = new Padding(6, 4, 3, 3), Tag = "pane-title" };
+    private readonly Label _syncLabel = new() { AutoSize = true, Text = "Stopped", Padding = new Padding(6, 4, 6, 4), Margin = new Padding(6, 4, 3, 3), Tag = "pane-title", MinimumSize = new Size(84, 0), TextAlign = ContentAlignment.MiddleCenter };
     private readonly CheckBox _hideTone = new() { Text = "Hide tone-only pages" };
     private readonly CheckBox _hideNumeric = new() { Text = "Hide numeric pages" };
     private readonly CheckBox _groupSame = new() { Text = "Group the same page sent to many pagers" };
@@ -174,6 +174,8 @@ public sealed partial class MainForm : Form
         top.Controls.Add(Caption("Signal"));
         top.Controls.Add(_level);
         top.Controls.Add(_syncLabel);
+        top.Controls.Add(_adc);
+        new ToolTip().SetToolTip(_adc, "How loud the raw signal is going into the dongle. Aim for about 20-50%.\nRed \"ADC overload\" means the gain is too high: lower it.");
 
         SetUpGrid(_grid);
         SetUpGrid(_favGrid);
