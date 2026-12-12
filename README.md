@@ -20,6 +20,7 @@ It decodes POCSAG too (512, 1200 and 2400 bit/s).
 ### Radio
 - **Talks directly to RTL-SDR dongles** (RTL-SDR Blog V3/V4, Nooelec and other RTL2832U sticks). The rtl-sdr-blog driver DLL is included.
 - **Decodes several channels at once from one dongle.** Any channels within about 2 MHz of each other are decoded in parallel, each on its own processor core, so one SDR covers them all. A CPU meter in the status bar shows how much room is left for more. Each channel's marker turns green when it locks. Pick them under Radio > Channels to decode (Ctrl+K).
+- **Decode everything in the window.** One tick (Radio menu) and PagerView also listens on every 12.5 kHz channel each dongle covers, about 130 per dongle, and shows pages from any that come alive. Find paging channels you didn't know about; Statistics shows which are busiest. A shared front end slices the whole band in one step, so this costs about as much CPU as a handful of channels used to.
 - **More than one dongle for wider coverage (new in 0.9.9).** Channels spread over more than 2 MHz? Plug in more RTL-SDRs and tick them under Radio > Dongles... PagerView splits your channels across them automatically, starts only the dongles it needs, and puts every page in the same list. Each dongle keeps its own gain, PPM and Bias-T, and a box beside Channels... picks which one the waterfall shows.
 - **Tune anywhere.** Clicks snap to the 12.5 kHz FLEX grid; hold **Shift** to tune freely in 100 Hz steps, or **double-click** a signal to centre on it, for stations that sit between grid channels.
 - **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
@@ -42,7 +43,7 @@ It decodes POCSAG too (512, 1200 and 2400 bit/s).
 - **Brings back the last 12 hours of pages** when you restart (File menu), favorites included.
 - **Title bar shows what is happening**: which channels are decoding, the page count, and, PDW-style, every rejected or duplicate page as it goes by.
 - **Statistics** (View > Statistics, Ctrl+T), like PDW's: pages this hour and today per mode and speed, the busiest hour and busiest frequency, a chart of pages per hour, and a table of every frequency heard today, busiest first.
-- Message font choice, logging to file, and **F12 saves a screenshot** to your desktop.
+- Message font: Bigger / Smaller and three favourite fonts (Ctrl+Shift+1/2/3), logging to file, and **F12 saves a screenshot** to your desktop.
 
 ### Three looks (View > Theme)
 - **Dark**: the SDR#-style charcoal look, easy on the eyes at night.

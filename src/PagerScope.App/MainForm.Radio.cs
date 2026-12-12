@@ -381,6 +381,45 @@ public sealed partial class MainForm
             }
         };
         radio.DropDownItems.Add(pocsag);
+        var scanAll = new ToolStripMenuItem("Decode everything in the window")
+        {
+            CheckOnClick = true,
+            Checked = _settings.ScanAll,
+            AutoToolTip = false,
+            ToolTipText = "Also listens on every 12.5 kHz channel each dongle covers (about 150 per dongle) and shows pages\n" +
+                          "from any that come alive, so you find paging channels you didn't know about.\n" +
+                          "Every dongle ticked in Radio > Dongles... is used, each on its own stretch of band.",
+        };
+        scanAll.CheckedChanged += (_, _) =>
+        {
+            _settings.ScanAll = scanAll.Checked;
+            _settings.Save();
+            if (_radios.Count > 0)
+            {
+                SyncRadios();
+            }
+            _statusText.Text = scanAll.Checked ? "Decoding everything the dongles cover. Pages show their frequency; View > Statistics shows which are busiest." : "Decoding only your channels.";
+        };
+        radio.DropDownItems.Add(scanAll);
+        var shared = new ToolStripMenuItem("Shared front end (uses much less CPU)")
+        {
+            CheckOnClick = true,
+            Checked = _settings.SharedFrontEnd,
+            AutoToolTip = false,
+            ToolTipText = "One step slices the whole band for all channels instead of every channel filtering it on its own.\n" +
+                          "Same pages, far less CPU with many channels. Untick to go back to the old way and compare.\n" +
+                          "Decode everything always uses it.",
+        };
+        shared.CheckedChanged += (_, _) =>
+        {
+            _settings.SharedFrontEnd = shared.Checked;
+            _settings.Save();
+            foreach (Radio r in _radios)
+            {
+                r.Engine.SharedFrontEnd = shared.Checked;
+            }
+        };
+        radio.DropDownItems.Add(shared);
         radio.DropDown.ShowItemToolTips = true;
         radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));

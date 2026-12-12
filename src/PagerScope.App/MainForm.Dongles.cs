@@ -170,7 +170,8 @@ public sealed partial class MainForm
             }
         }
         List<List<double>> groups = DonglePlan.Groups(_settings.Channels, _settings.SdrSampleRate);
-        int wanted = Math.Max(1, Math.Min(groups.Count, use.Count));
+        // With "Decode everything" on, every ticked dongle is used, each watching its own stretch of band.
+        int wanted = _settings.ScanAll ? use.Count : Math.Max(1, Math.Min(groups.Count, use.Count));
         var problems = new List<string>();
         for (int k = 0; k < wanted; k++)
         {
@@ -198,7 +199,8 @@ public sealed partial class MainForm
                 problems.Add($"{label}: {ex.Message}");
                 continue;
             }
-            var engine = new RadioEngine(_settings.SdrSampleRate) { BandwidthHz = _settings.BandwidthHz, DecodePocsag = _settings.DecodePocsag };
+            var engine = new RadioEngine(_settings.SdrSampleRate) { BandwidthHz = _settings.BandwidthHz, DecodePocsag = _settings.DecodePocsag,
+                SharedFrontEnd = _settings.SharedFrontEnd };
             var radio = new Radio { Index = index, Label = label, Sdr = sdr, Engine = engine, Setting = setting, Number = _radios.Count + 1 };
             engine.MessageDecoded += m => _incoming.Enqueue(m);
             engine.SpectrumRow += row =>
@@ -325,7 +327,7 @@ public sealed partial class MainForm
             WarnIfShort(groups);
             return;
         }
-        if (allowRestart && groups.Count > _radios.Count && DongleCountForPlan() > _radios.Count)
+        if (allowRestart && (groups.Count > _radios.Count || _settings.ScanAll) && DongleCountForPlan() > _radios.Count)
         {
             RestartSdrSoon();
             return;
@@ -347,10 +349,28 @@ public sealed partial class MainForm
             assignment[best] = g;
             free.Remove(best);
         }
+        // Spare dongles with "Decode everything" on: line them up above the busy ones so the windows join up.
+        var spareCentres = new Dictionary<Radio, double>();
+        if (_settings.ScanAll)
+        {
+            var busy = _radios.Where(r => assignment.ContainsKey(r)).ToList();
+            double step = 2 * (DonglePlan.HalfSpan(_settings.SdrSampleRate) - 8_000) - RadioEngine.ScanStepHz;
+            double next = (busy.Count > 0 ? busy.Max(r => r.CenterHz) : _settings.CenterHz - step) + step;
+            foreach (Radio r in _radios.Where(r => !assignment.ContainsKey(r)).OrderBy(r => r.Number))
+            {
+                spareCentres[r] = Math.Round(next / 100) * 100;
+                next += step;
+            }
+        }
         foreach (Radio r in _radios)
         {
+            r.Engine.ScanAll = _settings.ScanAll;
             List<double> target = assignment.TryGetValue(r, out var g) ? g : new List<double>();
-            if (target.Count == 0 && forceTune)
+            if (spareCentres.TryGetValue(r, out double spare) && Math.Abs(spare - r.CenterHz) > 1)
+            {
+                TuneRadio(r, spare);
+            }
+            else if (target.Count == 0 && forceTune)
             {
                 TuneRadio(r, r.CenterHz);
             }

@@ -15,8 +15,10 @@ public sealed class IqChannel
     // Output limit, in units of the data deviation (room for tuning error).
     public static double Limit = double.Parse(Environment.GetEnvironmentVariable("PAGERSCOPE_LIMIT") ?? "1.6", System.Globalization.CultureInfo.InvariantCulture);
 
-    private readonly Decimator _stage1;
-    private readonly Decimator _stage2;
+    private readonly Decimator _stage1 = null!;
+    private readonly Decimator _stage2 = null!;
+    // Set when this channel takes its samples from the shared front end instead of its own mixer and filters.
+    internal Channelizer.Slice? Slice { get; }
     private readonly double _outRate;
     private double _rotRe, _rotIm;
     private double _oscRe = 1, _oscIm;
@@ -52,6 +54,18 @@ public sealed class IqChannel
         OffsetHz = offsetHz;
     }
 
+    // Shared front end (0.10.2): the slice does the mixing, filtering and decimating; this only demodulates.
+    internal IqChannel(Channelizer.Slice slice)
+    {
+        Slice = slice;
+        InputRate = slice.OutputRate * slice.Decimation;
+        BandwidthHz = slice.BandwidthHz;
+        NoiseBandwidthHz = slice.NoiseBandwidthHz;
+        _outRate = slice.OutputRate;
+        _blockLength = Math.Max(16, (int)(_outRate * 0.005));
+        _offset = slice.OffsetHz;
+    }
+
     public double InputRate { get; }
 
     public double BandwidthHz { get; }
@@ -67,6 +81,11 @@ public sealed class IqChannel
         set
         {
             _offset = value;
+            if (Slice != null)
+            {
+                Slice.OffsetHz = value;
+                return;
+            }
             double w = -2 * Math.PI * value / InputRate;
             _rotRe = Math.Cos(w);
             _rotIm = Math.Sin(w);
@@ -123,33 +142,52 @@ public sealed class IqChannel
             {
                 continue;
             }
-            double pw = r2 * r2 + i2 * i2;
-            _powerSum += pw;
-            _powerCount++;
-            _blockSum += pw;
-            if (++_blockCount >= _blockLength)
-            {
-                _peakBlock = Math.Max(_peakBlock, _blockSum / _blockCount);
-                _blockSum = 0;
-                _blockCount = 0;
-            }
-            // FM discriminator: phase step between successive samples.
-            double dr = r2 * _prevRe + i2 * _prevIm;
-            double di = i2 * _prevRe - r2 * _prevIm;
-            _prevRe = r2;
-            _prevIm = i2;
-            double hz = Math.Atan2(di, dr) * _outRate / (2 * Math.PI);
-            // Limit FM clicks: at low signal levels the discriminator throws spikes many times the data
-            // deviation, and a single spike can flip a whole symbol. Data never goes much past +/-1.
-            double v = hz / Deviation;
-            _buffer[_bufferCount++] = (float)Math.Clamp(v, -Limit, Limit);
-            if (_bufferCount == _buffer.Length)
-            {
-                output(_buffer.AsSpan(0, _bufferCount));
-                _bufferCount = 0;
-            }
+            Demodulate(r2, i2, output);
         }
         if (_bufferCount > 0)
+        {
+            output(_buffer.AsSpan(0, _bufferCount));
+            _bufferCount = 0;
+        }
+    }
+
+    // Baseband I/Q from the shared front end (already at OutputRate).
+    internal void ProcessBaseband(double[] re, double[] im, int count, AudioHandler output)
+    {
+        for (int k = 0; k < count; k++)
+        {
+            Demodulate(re[k], im[k], output);
+        }
+        if (_bufferCount > 0)
+        {
+            output(_buffer.AsSpan(0, _bufferCount));
+            _bufferCount = 0;
+        }
+    }
+
+    private void Demodulate(double r2, double i2, AudioHandler output)
+    {
+        double pw = r2 * r2 + i2 * i2;
+        _powerSum += pw;
+        _powerCount++;
+        _blockSum += pw;
+        if (++_blockCount >= _blockLength)
+        {
+            _peakBlock = Math.Max(_peakBlock, _blockSum / _blockCount);
+            _blockSum = 0;
+            _blockCount = 0;
+        }
+        // FM discriminator: phase step between successive samples.
+        double dr = r2 * _prevRe + i2 * _prevIm;
+        double di = i2 * _prevRe - r2 * _prevIm;
+        _prevRe = r2;
+        _prevIm = i2;
+        double hz = Math.Atan2(di, dr) * _outRate / (2 * Math.PI);
+        // Limit FM clicks: at low signal levels the discriminator throws spikes many times the data
+        // deviation, and a single spike can flip a whole symbol. Data never goes much past +/-1.
+        double v = hz / Deviation;
+        _buffer[_bufferCount++] = (float)Math.Clamp(v, -Limit, Limit);
+        if (_bufferCount == _buffer.Length)
         {
             output(_buffer.AsSpan(0, _bufferCount));
             _bufferCount = 0;

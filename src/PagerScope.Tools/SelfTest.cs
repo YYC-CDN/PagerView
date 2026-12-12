@@ -114,7 +114,17 @@ public static class SelfTest
                 bytes[2 * k + 1] = (byte)Math.Clamp(Math.Round(im * 127 + 127.4), 0, 255);
             }
             var engine = new RadioEngine(IqRate) { CenterHz = 0, BandwidthHz = double.Parse(Environment.GetEnvironmentVariable("PAGERSCOPE_BW") ?? "25000") };
-            engine.AddChannel(Offset);
+            // PAGERSCOPE_ENGINE: old (each channel filters on its own), shared (default since 0.10.2), scan (Decode everything).
+            string engineMode = Environment.GetEnvironmentVariable("PAGERSCOPE_ENGINE") ?? "shared";
+            engine.SharedFrontEnd = engineMode != "old";
+            if (engineMode == "scan")
+            {
+                engine.ScanAll = true;
+            }
+            else
+            {
+                engine.AddChannel(Offset);
+            }
             var got = new List<PagerMessage>();
             engine.MessageDecoded += got.Add;
             var iq = new float[bytes.Length];

@@ -1587,6 +1587,12 @@ public sealed partial class MainForm : Form
         {
             state = _hub?.Synced == true ? "Decoding sound card" : "Listening to sound card";
         }
+        if (_running && _settings.ScanAll && _radios.Count > 0)
+        {
+            var scan = _radios.SelectMany(r => r.Engine.ScanChannels).ToList();
+            int live = scan.Count(c => c.Synced);
+            state += $" - Everything: {scan.Count} more channels" + (live > 0 ? $", {live} decoding" : "");
+        }
         string title = $"PagerView {Branding.Version} - {state} - {_shownCount + _favoriteCount} pages";
         if (_recorder.IsRecording)
         {

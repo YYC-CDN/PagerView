@@ -18,6 +18,10 @@ public sealed class AppSettings
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }
     public bool DecodePocsag { get; set; } = true;
+    // 0.10.2: one FFT slices the window for every channel (Radio > Shared front end). On by default.
+    public bool SharedFrontEnd { get; set; } = true;
+    // 0.10.2: Radio > Decode everything in the window (every 12.5 kHz step each dongle covers).
+    public bool ScanAll { get; set; }
     /// <summary>Set once 0.9.2 has switched POCSAG on for older settings files.</summary>
     public bool PocsagDefaultApplied { get; set; } = true;
     public int SamePageMinutes { get; set; } = 10;

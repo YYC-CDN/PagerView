@@ -11,14 +11,22 @@ public sealed class RadioEngine : IDisposable
 {
     public sealed class Channel
     {
-        internal Channel(double frequencyHz, IqChannel iq, DecoderHub hub)
+        internal Channel(double frequencyHz, IqChannel iq, DecoderHub hub, bool isScan)
         {
             FrequencyHz = frequencyHz;
             Iq = iq;
             Hub = hub;
+            IsScan = isScan;
         }
 
         public double FrequencyHz { get; }
+
+        // Added by "Decode everything in the window", not one of the user's ticked channels.
+        public bool IsScan { get; }
+
+        // Strongest recent burst, fading 0.5 dB every fifth of a second (used to pick which of two
+        // neighbouring scan channels really carries a page).
+        public double RecentPeakDb { get; internal set; } = -120;
         internal IqChannel Iq { get; }
         public DecoderHub Hub { get; }
 
@@ -34,6 +42,9 @@ public sealed class RadioEngine : IDisposable
     private readonly Thread _thread;
     private readonly Spectrum _spectrum;
     private volatile Channel[] _channels = Array.Empty<Channel>();
+    private volatile Channel[] _ticked = Array.Empty<Channel>();
+    private volatile Channel[] _scan = Array.Empty<Channel>();
+    private readonly Channelizer _channelizer;
     private readonly object _edit = new();
     private float[] _iq = Array.Empty<float>();
     private double _centerHz;
@@ -49,6 +60,7 @@ public sealed class RadioEngine : IDisposable
         int blocksPerSecond = (int)(sampleRate / fftSize);
         _spectrum.BlocksPerRow = 3;
         _spectrum.Skip = Math.Max(1, blocksPerSecond / (20 * _spectrum.BlocksPerRow));
+        _channelizer = new Channelizer(sampleRate);
         _thread = new Thread(Run) { IsBackground = true, Name = "PagerScope radio" };
         _thread.Start();
     }
@@ -91,11 +103,171 @@ public sealed class RadioEngine : IDisposable
                 {
                     c.Iq.OffsetHz = c.FrequencyHz - value;
                 }
+                RebuildScan();
             }
         }
     }
 
-    public IReadOnlyList<Channel> Channels => _channels;
+    // The user's channels (scan channels are listed separately).
+    public IReadOnlyList<Channel> Channels => _ticked;
+
+    public IReadOnlyList<Channel> ScanChannels => _scan;
+
+    // Shared front end (0.10.2): one FFT slices the window for all channels instead of each channel
+    // filtering the full sample stream itself. Same pages, far less CPU with many channels.
+    public bool SharedFrontEnd
+    {
+        get => _shared;
+        set
+        {
+            lock (_edit)
+            {
+                if (_shared == value)
+                {
+                    return;
+                }
+                _shared = value;
+                _ticked = _ticked.Select(c => MakeChannel(c.FrequencyHz, BandwidthHz, false)).ToArray();
+                Publish();
+            }
+        }
+    }
+
+    private bool _shared;
+
+    // "Decode everything in the window": a channel on every 12.5 kHz step the dongle covers.
+    public bool ScanAll
+    {
+        get => _scanAll;
+        set
+        {
+            lock (_edit)
+            {
+                _scanAll = value;
+                RebuildScan();
+            }
+        }
+    }
+
+    private bool _scanAll;
+
+    // Scan channels use a 16 kHz filter: enough for FLEX and POCSAG, and it keeps a strong neighbour
+    // 12.5 kHz away mostly out.
+    public double ScanBandwidthHz { get; set; } = 16_000;
+
+    public const double ScanStepHz = 12_500;
+
+    // Scan channels run at about half the usual rate (a 16 kHz channel needs ~29 kHz) to halve their CPU.
+    public static double ScanMinRate = double.Parse(Environment.GetEnvironmentVariable("PV_SCANRATE") ?? "29000", System.Globalization.CultureInfo.InvariantCulture);
+
+    // Leaves out the dongle's centre spike and the rolled-off band edges.
+    public const double ScanCentreGuardHz = 15_000;
+
+    public double ScanHalfSpanHz => SampleRate * 0.42 - ScanBandwidthHz / 2;
+
+    private Channel MakeChannel(double frequencyHz, double bandwidthHz, bool isScan)
+    {
+        IqChannel iq = _shared || isScan
+            ? new IqChannel(new Channelizer.Slice(_channelizer, frequencyHz - _centerHz, bandwidthHz, isScan ? ScanMinRate : 50_000))
+            : new IqChannel(SampleRate, frequencyHz - _centerHz, bandwidthHz);
+        var hub = new DecoderHub(iq.OutputRate, fromIq: true) { DecodePocsag = _decodePocsag };
+        Channel? self = null;
+        hub.MessageDecoded += m =>
+        {
+            m.FrequencyHz = frequencyHz;
+            Heard(self!, m);
+        };
+        self = new Channel(frequencyHz, iq, hub, isScan);
+        return self;
+    }
+
+    // A channel 12.5 kHz from a busy channel catches the edge of its signal and can decode the same page
+    // (or a damaged copy), mostly with "Decode everything" on. So every page waits a second; then a page is dropped when a louder
+    // channel within 13 kHz decoded the same capcode, or when it's damaged and a louder channel is right next to it.
+    private sealed class HeardPage
+    {
+        public required Channel From;
+        public required PagerMessage Message;
+        public double Db;
+        public double LoudestNeighbourDb;
+        public long At;
+        public bool Done;
+    }
+
+    private readonly List<HeardPage> _heard = new();
+    private const double NeighbourHz = 13_000;
+
+    private void Heard(Channel from, PagerMessage m)
+    {
+        double loudest = -200;
+        foreach (Channel c in _channels)
+        {
+            if (!ReferenceEquals(c, from) && Math.Abs(c.FrequencyHz - from.FrequencyHz) <= NeighbourHz)
+            {
+                loudest = Math.Max(loudest, c.RecentPeakDb);
+            }
+        }
+        var h = new HeardPage { From = from, Message = m, Db = from.RecentPeakDb, LoudestNeighbourDb = loudest, At = _samples };
+        lock (_heard)
+        {
+            _heard.Add(h);
+        }
+    }
+
+    private void ReleaseHeard(bool all)
+    {
+        var send = new List<PagerMessage>();
+        lock (_heard)
+        {
+            foreach (HeardPage h in _heard)
+            {
+                if (h.Done || (!all && _samples - h.At < SampleRate))
+                {
+                    continue;
+                }
+                h.Done = true;
+                bool copy = _heard.Any(o => !ReferenceEquals(o, h) && o.Message.Capcode == h.Message.Capcode
+                                            && Math.Abs(o.From.FrequencyHz - h.From.FrequencyHz) <= NeighbourHz
+                                            && Math.Abs(o.At - h.At) < SampleRate * 3
+                                            && (o.Db > h.Db || (o.Db == h.Db && o.From.FrequencyHz < h.From.FrequencyHz)));
+                bool edgeJunk = (h.Message.HasErrors || (h.Message.Text ?? "").Trim().Length < 4) && h.LoudestNeighbourDb > h.Db + 1;
+                if (!copy && !edgeJunk)
+                {
+                    send.Add(h.Message);
+                }
+            }
+            _heard.RemoveAll(h => h.Done && _samples - h.At > SampleRate * 5);
+        }
+        foreach (PagerMessage m in send)
+        {
+            MessageDecoded?.Invoke(m);
+        }
+    }
+
+    private void RebuildScan()
+    {
+        var keep = new List<Channel>();
+        if (_scanAll)
+        {
+            double half = ScanHalfSpanHz;
+            long first = (long)Math.Ceiling((_centerHz - half) / ScanStepHz);
+            long last = (long)Math.Floor((_centerHz + half) / ScanStepHz);
+            for (long k = first; k <= last; k++)
+            {
+                double f = k * ScanStepHz;
+                if (Math.Abs(f - _centerHz) < ScanCentreGuardHz || _ticked.Any(c => Math.Abs(c.FrequencyHz - f) < 6_000))
+                {
+                    continue;
+                }
+                Channel? old = _scan.FirstOrDefault(c => Math.Abs(c.FrequencyHz - f) < 1);
+                keep.Add(old ?? MakeChannel(f, ScanBandwidthHz, true));
+            }
+        }
+        _scan = keep.ToArray();
+        Publish();
+    }
+
+    private void Publish() => _channels = _ticked.Concat(_scan).OrderBy(c => c.FrequencyHz).ToArray();
 
     // ADC use over the last fraction of a second: RMS level and peak (0..1 of full scale), and the share
     // of samples at the very ends of the 8-bit range (overload).
@@ -129,19 +301,12 @@ public sealed class RadioEngine : IDisposable
     {
         lock (_edit)
         {
-            if (_channels.Any(c => Math.Abs(c.FrequencyHz - frequencyHz) < 1000))
+            if (_ticked.Any(c => Math.Abs(c.FrequencyHz - frequencyHz) < 1000))
             {
                 return false;
             }
-            var iq = new IqChannel(SampleRate, frequencyHz - _centerHz, BandwidthHz);
-            var hub = new DecoderHub(iq.OutputRate, fromIq: true) { DecodePocsag = _decodePocsag };
-            double f = frequencyHz;
-            hub.MessageDecoded += m =>
-            {
-                m.FrequencyHz = f;
-                MessageDecoded?.Invoke(m);
-            };
-            _channels = _channels.Append(new Channel(frequencyHz, iq, hub)).OrderBy(c => c.FrequencyHz).ToArray();
+            _ticked = _ticked.Append(MakeChannel(frequencyHz, BandwidthHz, false)).OrderBy(c => c.FrequencyHz).ToArray();
+            RebuildScan();
             return true;
         }
     }
@@ -150,7 +315,8 @@ public sealed class RadioEngine : IDisposable
     {
         lock (_edit)
         {
-            _channels = _channels.Where(c => Math.Abs(c.FrequencyHz - frequencyHz) >= 1000).ToArray();
+            _ticked = _ticked.Where(c => Math.Abs(c.FrequencyHz - frequencyHz) >= 1000).ToArray();
+            RebuildScan();
         }
     }
 
@@ -211,18 +377,31 @@ public sealed class RadioEngine : IDisposable
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Channel[] channels = _channels;
         double monitor = MonitorFrequencyHz;
-        if (channels.Length <= 1 || !Parallel)
+        Channel[] own = channels.Where(c => c.Iq.Slice == null).ToArray();
+        Channel[] sliced = channels.Where(c => c.Iq.Slice != null).ToArray();
+        if (!Parallel || channels.Length <= 1)
         {
             _spectrum.Process(iq, row => SpectrumRow?.Invoke(row));
-            foreach (Channel c in channels)
+            foreach (Channel c in own)
             {
                 ProcessChannel(c, iq, monitor);
+            }
+            if (sliced.Length > 0)
+            {
+                _channelizer.Push(iq, block =>
+                {
+                    foreach (Channel c in sliced)
+                    {
+                        ProcessSlice(c, block, monitor);
+                    }
+                });
             }
         }
         else
         {
             // Since 0.10.0 (Rob, 2026-12-11): the waterfall and every channel run side by side on separate
             // CPU cores. Each channel has its own filter and decoders, so they share nothing but the input.
+            // Since 0.10.2 the shared front end is one more job here, and spreads its channels over the cores too.
             if (_parallelBuffer.Length < iq.Length)
             {
                 _parallelBuffer = new float[iq.Length];
@@ -230,15 +409,23 @@ public sealed class RadioEngine : IDisposable
             iq.CopyTo(_parallelBuffer);
             float[] buffer = _parallelBuffer;
             int length = iq.Length;
-            System.Threading.Tasks.Parallel.For(-1, channels.Length, i =>
+            System.Threading.Tasks.Parallel.For(-2, own.Length, i =>
             {
-                if (i < 0)
+                if (i == -2)
+                {
+                    if (sliced.Length > 0)
+                    {
+                        _channelizer.Push(buffer.AsSpan(0, length), block =>
+                            System.Threading.Tasks.Parallel.ForEach(sliced, c => ProcessSlice(c, block, monitor)));
+                    }
+                }
+                else if (i == -1)
                 {
                     _spectrum.Process(buffer.AsSpan(0, length), row => SpectrumRow?.Invoke(row));
                 }
                 else
                 {
-                    ProcessChannel(channels[i], buffer.AsSpan(0, length), monitor);
+                    ProcessChannel(own[i], buffer.AsSpan(0, length), monitor);
                 }
             });
         }
@@ -267,7 +454,9 @@ public sealed class RadioEngine : IDisposable
             {
                 c.PowerDb = c.Iq.ReadPowerDb();
                 c.PeakPowerDb = c.Iq.ReadPeakPowerDb();
+                c.RecentPeakDb = Math.Max(c.PeakPowerDb, c.RecentPeakDb - 0.5);
             }
+            ReleaseHeard(all: false);
         }
     }
 
@@ -282,6 +471,19 @@ public sealed class RadioEngine : IDisposable
                 MonitorAudio?.Invoke(audio);
             }
         });
+    }
+
+    private void ProcessSlice(Channel c, long block, double monitor)
+    {
+        bool isMonitor = Math.Abs(c.FrequencyHz - monitor) < 1000;
+        c.Iq.Slice!.Extract(block, (re, im, count) => c.Iq.ProcessBaseband(re, im, count, audio =>
+        {
+            c.Hub.Process(audio);
+            if (isMonitor)
+            {
+                MonitorAudio?.Invoke(audio);
+            }
+        }));
     }
 
     // Process channels on several CPU cores (on by default).
@@ -300,6 +502,7 @@ public sealed class RadioEngine : IDisposable
         {
             c.Hub.Flush();
         }
+        ReleaseHeard(all: true);
     }
 
     public void Dispose()
