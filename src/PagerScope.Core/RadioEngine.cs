@@ -208,20 +208,49 @@ public sealed class RadioEngine : IDisposable
             }
         }
         _adcCount += (iq.Length + 7) / 8;
-        _spectrum.Process(iq, row => SpectrumRow?.Invoke(row));
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Channel[] channels = _channels;
         double monitor = MonitorFrequencyHz;
-        foreach (Channel c in channels)
+        if (channels.Length <= 1 || !Parallel)
         {
-            bool isMonitor = Math.Abs(c.FrequencyHz - monitor) < 1000;
-            c.Iq.Process(iq, audio =>
+            _spectrum.Process(iq, row => SpectrumRow?.Invoke(row));
+            foreach (Channel c in channels)
             {
-                c.Hub.Process(audio);
-                if (isMonitor)
+                ProcessChannel(c, iq, monitor);
+            }
+        }
+        else
+        {
+            // Since 0.10.0 (Rob, 2026-12-11): the waterfall and every channel run side by side on separate
+            // CPU cores. Each channel has its own filter and decoders, so they share nothing but the input.
+            if (_parallelBuffer.Length < iq.Length)
+            {
+                _parallelBuffer = new float[iq.Length];
+            }
+            iq.CopyTo(_parallelBuffer);
+            float[] buffer = _parallelBuffer;
+            int length = iq.Length;
+            System.Threading.Tasks.Parallel.For(-1, channels.Length, i =>
+            {
+                if (i < 0)
                 {
-                    MonitorAudio?.Invoke(audio);
+                    _spectrum.Process(buffer.AsSpan(0, length), row => SpectrumRow?.Invoke(row));
+                }
+                else
+                {
+                    ProcessChannel(channels[i], buffer.AsSpan(0, length), monitor);
                 }
             });
+        }
+        _busyTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        _loadSamples += iq.Length / 2;
+        if (_loadSamples >= SampleRate)
+        {
+            // Share of real time spent processing: above 1.0 the engine can't keep up and data is skipped.
+            double busySeconds = (double)_busyTicks / System.Diagnostics.Stopwatch.Frequency;
+            Load = busySeconds / (_loadSamples / SampleRate);
+            _busyTicks = 0;
+            _loadSamples = 0;
         }
         _samples += iq.Length / 2;
         if (_samples - _lastPowerSample > SampleRate / 5)
@@ -241,6 +270,29 @@ public sealed class RadioEngine : IDisposable
             }
         }
     }
+
+    private void ProcessChannel(Channel c, ReadOnlySpan<float> iq, double monitor)
+    {
+        bool isMonitor = Math.Abs(c.FrequencyHz - monitor) < 1000;
+        c.Iq.Process(iq, audio =>
+        {
+            c.Hub.Process(audio);
+            if (isMonitor)
+            {
+                MonitorAudio?.Invoke(audio);
+            }
+        });
+    }
+
+    // Process channels on several CPU cores (on by default).
+    public bool Parallel { get; set; } = true;
+
+    // Share of real time this engine spends processing (0.25 = a quarter); measured each second of signal.
+    public double Load { get; private set; }
+
+    private float[] _parallelBuffer = Array.Empty<float>();
+    private long _busyTicks;
+    private long _loadSamples;
 
     public void Flush()
     {

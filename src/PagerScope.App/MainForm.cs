@@ -219,6 +219,8 @@ public sealed partial class MainForm : Form
         _status.Items.Add(_statusText);
         _status.Items.Add(_radioInfo);
         _status.Items.Add(_countText);
+        _status.Items.Add(_loadText);
+        _status.ShowItemToolTips = true;
 
         _scope.Visible = _showScope.Checked;
         _scope.Height = 90;

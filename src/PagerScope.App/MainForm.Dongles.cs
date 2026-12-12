@@ -26,6 +26,11 @@ public sealed partial class MainForm
     }
 
     private readonly List<Radio> _radios = new();
+    // Status bar load meter (0.10.0): PagerView's share of the CPU, and how close the busiest dongle is to
+    // falling behind (pages are only lost when its processing can't keep up with real time).
+    private readonly ToolStripStatusLabel _loadText = new() { AutoToolTip = false, Margin = new Padding(8, 3, 2, 2) };
+    private DateTime _loadAt = DateTime.MinValue;
+    private TimeSpan _loadCpu;
     private Radio? _viewRadio;
     private readonly ComboBox _dongleView = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210, Margin = new Padding(8, 9, 0, 0), Visible = false };
     private bool _fillingDongleView;
@@ -265,6 +270,8 @@ public sealed partial class MainForm
     {
         var radios = _radios.ToList();
         _radios.Clear();
+        _loadText.Text = "";
+        _loadAt = DateTime.MinValue;
         _viewRadio = null;
         foreach (Radio r in radios)
         {
@@ -761,6 +768,7 @@ public sealed partial class MainForm
             _level.Value = 0;
             _level.Caption = "no channel";
         }
+        UpdateLoadText();
         int dropped = _radios.Sum(r => r.Engine.Dropped);
         if (dropped > 0)
         {
@@ -891,5 +899,42 @@ public sealed partial class MainForm
             _statusText.Text += " Restarting the radio to use the change...";
             RestartSdrSoon();
         }
+    }
+
+    private void UpdateLoadText()
+    {
+        DateTime now = DateTime.UtcNow;
+        if ((now - _loadAt).TotalSeconds < 1)
+        {
+            return;
+        }
+        TimeSpan cpu;
+        using (var me = System.Diagnostics.Process.GetCurrentProcess())
+        {
+            cpu = me.TotalProcessorTime;
+        }
+        if (_loadAt != DateTime.MinValue && _radios.Count > 0)
+        {
+            double wall = (now - _loadAt).TotalSeconds;
+            double percent = (cpu - _loadCpu).TotalSeconds / wall / Environment.ProcessorCount * 100;
+            Radio busiest = _radios.OrderByDescending(r => r.Engine.Load).First();
+            double load = busiest.Engine.Load * 100;
+            _loadText.Text = $"CPU {percent:0}%";
+            _loadText.ForeColor = load > 90 ? Color.OrangeRed : load > 70 ? Color.DarkOrange : _theme.Text;
+            int channels = _settings.Channels.Count;
+            _loadText.ToolTipText =
+                $"PagerView is using {percent:0}% of this computer's processor ({Environment.ProcessorCount} cores).\n" +
+                (_radios.Count > 1 ? $"Busiest dongle (#{busiest.Number}) " : "The radio ") +
+                $"needs {load:0}% of real time to process its {busiest.Engine.Channels.Count} channel(s).\n" +
+                (load > 90 ? "That's close to the limit: pages may be lost. Remove a channel or two." :
+                 load > 70 ? "Getting busy, but still keeping up." :
+                 $"Plenty of room for more channels (you have {channels}).");
+        }
+        else if (_radios.Count == 0)
+        {
+            _loadText.Text = "";
+        }
+        _loadAt = now;
+        _loadCpu = cpu;
     }
 }
