@@ -368,8 +368,9 @@ public sealed partial class MainForm
                     live.Text = $"This dongle came back as {oldSerial}, not {newSerial}.";
                     body.Controls.Add(Text(
                         $"The new number IS saved in its memory chip (it was read back and checked), but this dongle starts up " +
-                        "with the Realtek chip's built-in settings and never reads that memory. Some cheap dongles are wired " +
-                        "this way, and their serial number can't be changed by any program.\n\n" +
+                        "with the Realtek chip's built-in settings and never reads that memory. Some dongles do this, even genuine " +
+                        "ones. First try a full power-off: unplug it for 10 seconds, or plug it into a different USB port. " +
+                        "If it still shows the old number, no program can change it on this dongle.\n\n" +
                         "That's OK: as long as no other dongle uses the same number, PagerView tells them apart fine. If two " +
                         "do, PagerView tells them apart by USB port instead - keep each one in the same port."));
                     // Dock=Top: higher index sits higher, so 1 puts it just under the live line, above the backup path.
