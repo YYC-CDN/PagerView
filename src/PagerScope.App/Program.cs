@@ -36,12 +36,28 @@ internal static class Program
         // Show the splash straight away, then build the main window behind it.
         var splash = new SplashForm();
         splash.Show();
-        splash.SetStatus("Loading settings and radios...");
+        splash.Log("PagerView " + Branding.Version + " starting...");
         Application.DoEvents();
 
+        // Airspy/SDR#-style: list each DLL as it loads (Rob, 2026-12-12).
+        // The runtime's own DLLs are already in memory by now, so they are listed from the process first.
+        AssemblyLoadEventHandler onLoad = (_, e) =>
+        {
+            if (!e.LoadedAssembly.IsDynamic)
+            {
+                splash.Log("Loading " + e.LoadedAssembly.GetName().Name + ".dll");
+            }
+        };
+        AppDomain.CurrentDomain.AssemblyLoad += onLoad;
+        ListLoadedModules(splash);
+        LoadDriver(splash, "rtlsdr.dll", "RTL-SDR driver");
+        splash.Log("Loading settings and radios...");
+
         var main = new MainForm();
+        splash.Log("Building the main window...");
         main.Shown += (_, _) =>
         {
+            AppDomain.CurrentDomain.AssemblyLoad -= onLoad;
             // Keep the splash up for 2 more seconds on top of the ready window, then hand over.
             splash.SetStatus("Ready.");
             var hold = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -56,6 +72,41 @@ internal static class Program
             hold.Start();
         };
         Application.Run(main);
+    }
+
+    // Lists the DLLs from PagerView's own folder that Windows has already loaded (the .NET runtime itself).
+    private static void ListLoadedModules(SplashForm splash)
+    {
+        try
+        {
+            string folder = AppContext.BaseDirectory;
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            foreach (System.Diagnostics.ProcessModule m in me.Modules)
+            {
+                string? file = m.FileName;
+                if (file != null && file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(Path.GetDirectoryName(file)?.TrimEnd('\\', '/'), folder.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                {
+                    splash.Log("Loaded " + Path.GetFileName(file));
+                }
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    // Loads a native DLL up front so it can be shown; the later calls into it reuse the same copy.
+    private static void LoadDriver(SplashForm splash, string dll, string what)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, dll);
+        if (!File.Exists(path))
+        {
+            splash.Log(dll + " not found (" + what + ")");
+            return;
+        }
+        splash.Log("Loading " + dll + " (" + what + ")");
+        System.Runtime.InteropServices.NativeLibrary.TryLoad(path, out _);
     }
 
     // Problems go to Documents\PagerView\errors.txt so they can be sent in.

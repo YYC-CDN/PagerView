@@ -62,16 +62,51 @@ internal sealed class SplashForm : Form
         Icon = Branding.AppIcon;
     }
 
-    public void SetStatus(string text)
+    // Airspy/SDR#-style loading log (Rob, 2026-12-12): the last few modules and steps, newest at the bottom.
+    private readonly List<string> _lines = new();
+    private const int MaxLines = 7;
+    private Bitmap? _cache;
+
+    public void SetStatus(string text) => Log(text);
+
+    public void Log(string text)
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+        if (InvokeRequired)
+        {
+            try
+            {
+                BeginInvoke(() => Log(text));
+            }
+            catch (Exception)
+            {
+            }
+            return;
+        }
         _status = text;
+        _lines.Add(text);
+        if (_lines.Count > MaxLines)
+        {
+            _lines.RemoveAt(0);
+        }
         Invalidate();
         Update();
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    // The picture and titles never change, so they are drawn once and reused: the log repaints many times a second.
+    private Bitmap StaticPart()
     {
-        var g = e.Graphics;
+        if (_cache != null && _cache.Size == ClientSize)
+        {
+            return _cache;
+        }
+        _cache?.Dispose();
+        _cache = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height));
+        using var g = Graphics.FromImage(_cache);
+        g.Clear(BackColor);
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
@@ -88,10 +123,8 @@ internal sealed class SplashForm : Form
         }
         using var title = new Font("Segoe UI", 64f, FontStyle.Bold, GraphicsUnit.Pixel);
         using var sub = new Font("Segoe UI", 22f, FontStyle.Regular, GraphicsUnit.Pixel);
-        using var small = new Font("Consolas", 15f, FontStyle.Bold, GraphicsUnit.Pixel);
         using var green = new SolidBrush(Color.FromArgb(190, 255, 200));
         using var dim = new SolidBrush(Color.FromArgb(140, 210, 160));
-        using var faint = new SolidBrush(Color.FromArgb(110, 190, 140));
         using var shadow = new SolidBrush(Color.FromArgb(170, 0, 0, 0));
         void Text(string t, Font f, Brush b, float x, float y)
         {
@@ -101,10 +134,37 @@ internal sealed class SplashForm : Form
         Text("PagerView", title, green, 605, 140);
         Text("FLEX & POCSAG pager decoder", sub, dim, 615, 235);
         Text("v" + Branding.Version + "   by MrBungle", sub, dim, 615, 270);
-        Text(_status, small, faint, 615, 455);
         g.ResetTransform();
         using var border = new Pen(Color.FromArgb(60, 200, 140), 2);
         g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        return _cache;
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.DrawImageUnscaled(StaticPart(), 0, 0);
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.ScaleTransform(_scale, _scale);
+        using var small = new Font("Consolas", 14f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var shadow = new SolidBrush(Color.FromArgb(170, 0, 0, 0));
+        // Newest line at the bottom in bright green, older lines fade upwards.
+        const float lineHeight = 18f, bottom = 482f;
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            int age = _lines.Count - 1 - i;
+            int alpha = Math.Max(60, 255 - age * 32);
+            Color c = age == 0 ? Color.FromArgb(alpha, 170, 255, 190) : Color.FromArgb(alpha, 110, 190, 140);
+            using var b = new SolidBrush(c);
+            float y = bottom - (age + 1) * lineHeight;
+            string t = _lines[i].Length > 46 ? _lines[i][..45] + "\u2026" : _lines[i];
+            g.DrawString(t, small, shadow, 616, y + 1);
+            g.DrawString(t, small, b, 615, y);
+        }
     }
 
     protected override void Dispose(bool disposing)
@@ -113,6 +173,7 @@ internal sealed class SplashForm : Form
         {
             _logo?.Dispose();
             _background?.Dispose();
+            _cache?.Dispose();
         }
         base.Dispose(disposing);
     }
