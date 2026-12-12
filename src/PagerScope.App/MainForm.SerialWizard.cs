@@ -70,7 +70,7 @@ public sealed partial class MainForm
             ShowInTaskbar = false
         };
         var heading = new Label { Dock = DockStyle.Top, Height = 40, Padding = new Padding(14, 12, 14, 0), Font = new Font("Segoe UI", 12f, FontStyle.Bold), UseMnemonic = false };
-        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 6, 16, 6) };
+        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 6, 16, 6), AutoScroll = true };
         var nav = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
         var cancel = new Button { Text = "Cancel", Width = 90 };
         var next = new Button { Text = "Next >", Width = 110 };
@@ -93,6 +93,32 @@ public sealed partial class MainForm
                 l.Height = height;
             }
             return l;
+        }
+
+        // Grows the window to fit the page's text (Rob, 2026-12-12: the "came back with the old number" text
+        // was cut off), up to most of the screen; past that the page scrolls. Stays centred.
+        void Fit()
+        {
+            int needed = body.Padding.Vertical;
+            foreach (Control c in body.Controls)
+            {
+                if (c.Visible)
+                {
+                    needed += c.Height + c.Margin.Vertical;
+                }
+            }
+            int extra = needed - body.ClientSize.Height;
+            if (extra <= 0)
+            {
+                return;
+            }
+            Rectangle area = Screen.FromControl(form).WorkingArea;
+            int height = Math.Min(form.Height + extra + 8, (int)(area.Height * 0.9));
+            if (height > form.Height)
+            {
+                form.Height = height;
+                form.Top = area.Top + (area.Height - form.Height) / 2;
+            }
         }
 
         // Shared state.
@@ -125,6 +151,7 @@ public sealed partial class MainForm
                 case 5: PageDone(); break;
             }
             _theme.Apply(form);
+            Fit();
         }
 
         // Step 1: nothing may be using the dongles.
@@ -375,6 +402,8 @@ public sealed partial class MainForm
                         "do, PagerView tells them apart by USB port instead - keep each one in the same port."));
                     // Dock=Top: higher index sits higher, so 1 puts it just under the live line, above the backup path.
                     body.Controls.SetChildIndex(body.Controls[^1], 1);
+                    _theme.Apply(form);
+                    Fit();
                 }
             }
         };
