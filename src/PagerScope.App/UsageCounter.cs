@@ -31,7 +31,11 @@ public static class UsageCounter
                 using var req = new HttpRequestMessage(HttpMethod.Post, Site + "/api/v0/count");
                 req.Headers.Add("Authorization", "Bearer " + Token);
                 req.Headers.UserAgent.ParseAdd("PagerView/" + version);
-                string body = "{\"no_sessions\":true,\"hits\":[{\"path\":\"/app/start/" + version + "\",\"title\":\"PagerView " + version + " started\"}]}";
+                // GoatCounter treats a hit with no browser-style user_agent as a bot and leaves it out of the
+                // dashboard (why Rob's own starts didn't show, 2026-12-11). This generic one says only "Windows, PagerView".
+                string ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) PagerView/" + version;
+                string body = "{\"no_sessions\":true,\"hits\":[{\"path\":\"/app/start/" + version + "\",\"title\":\"PagerView " + version +
+                              " started\",\"user_agent\":\"" + ua + "\"}]}";
                 req.Content = new StringContent(body, Encoding.UTF8, "application/json");
                 await http.SendAsync(req).ConfigureAwait(false);
             }
