@@ -33,6 +33,11 @@ public sealed class IqChannel
     private int _blockCount;
     private readonly int _blockLength;
     private double _peakBlock;
+    private double _offSum, _offWeight;
+    private double _offDecay = 1;
+
+    // Where the signal in this channel really sits, relative to its centre (see Demodulate).
+    public double RecentOffsetHz => _offWeight > 0 ? _offSum / _offWeight : 0;
 
     // bandwidthHz: total channel filter width (default 25 kHz; FLEX itself needs about 15 kHz).
     public IqChannel(double inputRate, double offsetHz, double bandwidthHz = 25_000)
@@ -51,6 +56,7 @@ public sealed class IqChannel
         // Noise-equivalent bandwidth of the channel filter (taps are normalised to unity gain at 0 Hz).
         NoiseBandwidthHz = (d2 > 1 ? rate1 : inputRate) * channelTaps.Sum(h => h * h);
         _blockLength = Math.Max(16, (int)(_outRate * 0.005));
+        _offDecay = Math.Exp(-1 / (_outRate * 2.0));
         OffsetHz = offsetHz;
     }
 
@@ -63,6 +69,7 @@ public sealed class IqChannel
         NoiseBandwidthHz = slice.NoiseBandwidthHz;
         _outRate = slice.OutputRate;
         _blockLength = Math.Max(16, (int)(_outRate * 0.005));
+        _offDecay = Math.Exp(-1 / (_outRate * 2.0));
         _offset = slice.OffsetHz;
     }
 
@@ -183,6 +190,10 @@ public sealed class IqChannel
         _prevRe = r2;
         _prevIm = i2;
         double hz = Math.Atan2(di, dr) * _outRate / (2 * Math.PI);
+        // Power-weighted average frequency over roughly the last two seconds: near 0 for a signal on this
+        // channel, several kHz off for the edge of a strong neighbour leaking in.
+        _offSum = _offSum * _offDecay + pw * hz;
+        _offWeight = _offWeight * _offDecay + pw;
         // Limit FM clicks: at low signal levels the discriminator throws spikes many times the data
         // deviation, and a single spike can flip a whole symbol. Data never goes much past +/-1.
         double v = hz / Deviation;

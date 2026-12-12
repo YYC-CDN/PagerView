@@ -195,14 +195,17 @@ public sealed class RadioEngine : IDisposable
     }
 
     // A channel 12.5 kHz from a busy channel catches the edge of its signal and can decode the same page
-    // (or a damaged copy), mostly with "Decode everything" on. So every page waits a second; then a page is dropped when a louder
-    // channel within 13 kHz decoded the same capcode, or when it's damaged and a louder channel is right next to it.
+    // (or a damaged copy, or junk), mostly with "Decode everything" on. So every page waits two seconds; then a page is dropped when a louder
+    // channel within 13 kHz decoded the same capcode, or when the signal it came from sat well off centre
+    // towards a louder neighbour (0.10.4; replaces 0.10.2's "damaged next to a louder channel" rule, which
+    // also threw away real tone-only pages).
     private sealed class HeardPage
     {
         public required Channel From;
         public required PagerMessage Message;
         public double Db;
         public double LoudestNeighbourDb;
+        public bool PulledToLouderNeighbour;
         public long At;
         public bool Done;
     }
@@ -213,14 +216,22 @@ public sealed class RadioEngine : IDisposable
     private void Heard(Channel from, PagerMessage m)
     {
         double loudest = -200;
+        // Where the signal really sits in this channel: a strong neighbour's edge shows up 3.5+ kHz off
+        // centre, towards that neighbour; a real signal on this channel sits within about 2 kHz.
+        double offset = from.Iq.RecentOffsetHz;
+        bool pulled = false;
         foreach (Channel c in _channels)
         {
             if (!ReferenceEquals(c, from) && Math.Abs(c.FrequencyHz - from.FrequencyHz) <= NeighbourHz)
             {
                 loudest = Math.Max(loudest, c.RecentPeakDb);
+                if (Math.Abs(offset) > 3_000 && Math.Sign(c.FrequencyHz - from.FrequencyHz) == Math.Sign(offset) && c.RecentPeakDb > from.RecentPeakDb)
+                {
+                    pulled = true;
+                }
             }
         }
-        var h = new HeardPage { From = from, Message = m, Db = from.RecentPeakDb, LoudestNeighbourDb = loudest, At = _samples };
+        var h = new HeardPage { From = from, Message = m, Db = from.RecentPeakDb, LoudestNeighbourDb = loudest, PulledToLouderNeighbour = pulled, At = _samples };
         lock (_heard)
         {
             _heard.Add(h);
@@ -234,22 +245,21 @@ public sealed class RadioEngine : IDisposable
         {
             foreach (HeardPage h in _heard)
             {
-                if (h.Done || (!all && _samples - h.At < SampleRate))
+                if (h.Done || (!all && _samples - h.At < SampleRate * 2))
                 {
                     continue;
                 }
                 h.Done = true;
                 bool copy = _heard.Any(o => !ReferenceEquals(o, h) && o.Message.Capcode == h.Message.Capcode
                                             && Math.Abs(o.From.FrequencyHz - h.From.FrequencyHz) <= NeighbourHz
-                                            && Math.Abs(o.At - h.At) < SampleRate * 3
+                                            && Math.Abs(o.At - h.At) < SampleRate * 5
                                             && (o.Db > h.Db || (o.Db == h.Db && o.From.FrequencyHz < h.From.FrequencyHz)));
-                bool edgeJunk = (h.Message.HasErrors || (h.Message.Text ?? "").Trim().Length < 4) && h.LoudestNeighbourDb > h.Db + 1;
-                if (!copy && !edgeJunk)
+                if (!copy && !h.PulledToLouderNeighbour)
                 {
                     send.Add(h.Message);
                 }
             }
-            _heard.RemoveAll(h => h.Done && _samples - h.At > SampleRate * 5);
+            _heard.RemoveAll(h => h.Done && _samples - h.At > SampleRate * 8);
         }
         foreach (PagerMessage m in send)
         {
