@@ -291,6 +291,18 @@ public sealed partial class MainForm : Form
         return new Font("Consolas", Math.Clamp(_settings.MessageFontSize, 6f, 36f));
     }
 
+    private (string Name, float Size) FontOption(int i)
+    {
+        string[] fallback = { "Verdana|10", "Cascadia Mono|10", "Segoe UI|10" };
+        string raw = i < _settings.FontOptions.Count ? _settings.FontOptions[i] : fallback[i];
+        string[] parts = raw.Split('|');
+        float size = parts.Length > 1 && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) ? f : 10f;
+        return (parts[0].Trim().Length > 0 ? parts[0].Trim() : "Segoe UI", Math.Clamp(size, 6f, 36f));
+    }
+
+    private bool IsMessageFont(string name, float size) =>
+        string.Equals(_settings.MessageFontName, name, StringComparison.OrdinalIgnoreCase) && Math.Abs(_settings.MessageFontSize - size) < 0.05f;
+
     // View > Message font...: font and size of the two page lists (menus and buttons stay Segoe UI).
     private void PickMessageFont()
     {
@@ -525,13 +537,52 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(columns);
         view.DropDownItems.Add(new ToolStripSeparator());
         var fontMenu = new ToolStripMenuItem("Message font");
-        fontMenu.DropDownItems.Add("Choose font and size...", null, (_, _) => PickMessageFont());
         fontMenu.DropDownItems.Add(new ToolStripMenuItem("Bigger", null, (_, _) => SetMessageFont(_settings.MessageFontName, Math.Min(36f, _settings.MessageFontSize + 1f)), Keys.Control | Keys.Shift | Keys.Oemplus));
         fontMenu.DropDownItems.Add(new ToolStripMenuItem("Smaller", null, (_, _) => SetMessageFont(_settings.MessageFontName, Math.Max(6f, _settings.MessageFontSize - 1f)), Keys.Control | Keys.Shift | Keys.OemMinus));
         fontMenu.DropDownItems.Add(new ToolStripSeparator());
-        fontMenu.DropDownItems.Add("Cascadia Mono (newer, easy on the eyes)", null, (_, _) => SetMessageFont("Cascadia Mono", _settings.MessageFontSize));
-        fontMenu.DropDownItems.Add("Segoe UI (regular, not lined up)", null, (_, _) => SetMessageFont("Segoe UI", _settings.MessageFontSize));
-        fontMenu.DropDownItems.Add("Back to the standard font (Consolas 9.5)", null, (_, _) => SetMessageFont("Consolas", 9.5f));
+        // Option 1-3: three favourite fonts, Ctrl+Shift+1/2/3. Ticked when it's the one in use.
+        var optionItems = new List<ToolStripMenuItem>();
+        for (int i = 0; i < 3; i++)
+        {
+            int n = i;
+            var item = new ToolStripMenuItem("", null, (_, _) =>
+            {
+                var (name, size) = FontOption(n);
+                SetMessageFont(name, size);
+            }, Keys.Control | Keys.Shift | (Keys.D1 + i));
+            optionItems.Add(item);
+            fontMenu.DropDownItems.Add(item);
+        }
+        var standard = new ToolStripMenuItem("Back to the standard font (Consolas 9.5)", null, (_, _) => SetMessageFont("Consolas", 9.5f));
+        fontMenu.DropDownItems.Add(standard);
+        fontMenu.DropDownItems.Add(new ToolStripSeparator());
+        fontMenu.DropDownItems.Add("Choose font and size...", null, (_, _) => PickMessageFont());
+        var save = new ToolStripMenuItem("Save current font as");
+        for (int i = 0; i < 3; i++)
+        {
+            int n = i;
+            save.DropDownItems.Add($"Option {i + 1}", null, (_, _) =>
+            {
+                while (_settings.FontOptions.Count < 3)
+                {
+                    _settings.FontOptions.Add("Segoe UI|10");
+                }
+                _settings.FontOptions[n] = _settings.MessageFontName + "|" + _settings.MessageFontSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                _settings.Save();
+                _statusText.Text = $"Option {n + 1} is now {_settings.MessageFontName} {_settings.MessageFontSize:0.#}";
+            });
+        }
+        fontMenu.DropDownItems.Add(save);
+        fontMenu.DropDownOpening += (_, _) =>
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var (name, size) = FontOption(i);
+                optionItems[i].Text = $"Option {i + 1}: {name} {size:0.#}";
+                optionItems[i].Checked = IsMessageFont(name, size);
+            }
+            standard.Checked = IsMessageFont("Consolas", 9.5f);
+        };
         view.DropDownItems.Add(fontMenu);
         var ruleColours = new ToolStripMenuItem("Use rule colours") { CheckOnClick = true, Checked = _settings.UseRuleColours, AutoToolTip = false,
             ToolTipText = "Shows favorite pages in their rule's colour (set in the rules window's Colour column; PDW's label colours)." };

@@ -39,6 +39,8 @@ public sealed class AppSettings
     public string MessageFontName { get; set; } = "Consolas";
     public PagerView.Alerts.EmailSettings Email { get; set; } = new();
     public float MessageFontSize { get; set; } = 9.5f;
+    // View > Message font > Option 1-3 (Rob, 2026-12-12: Verdana 10 is his favourite). "Name|size", changeable with Save current font as.
+    public List<string> FontOptions { get; set; } = new() { "Verdana|10", "Cascadia Mono|10", "Segoe UI|10" };
     public DateTime? MessagesClearedAt { get; set; }
     public DateTime? FavoritesClearedAt { get; set; }
     public bool ReportGrouped { get; set; } = true;
