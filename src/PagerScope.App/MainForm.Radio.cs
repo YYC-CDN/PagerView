@@ -206,7 +206,13 @@ public sealed partial class MainForm
         foreach (WaterfallControl v in Views)
         {
             v.ChannelAddRequested += AddChannel;
-            v.CentreShiftRequested += delta => SetCentre(_settings.CenterHz + delta);
+            v.CentreShiftRequested += delta =>
+            {
+                if (!Combined)
+                {
+                    SetCentre(_settings.CenterHz + delta);
+                }
+            };
             v.ChannelRemoveRequested += RemoveChannel;
             v.ChannelMonitorRequested += SetMonitor;
             v.TuneRequested += Tune;
@@ -468,6 +474,14 @@ public sealed partial class MainForm
         waterfall.DropDownItems.Add(new ToolStripMenuItem("Zoom out", null, (_, _) => _waterfall.Zoom(0.5), Keys.Control | Keys.OemMinus));
         waterfall.DropDownItems.Add("Show the whole band", null, (_, _) => _waterfall.ResetView());
         waterfall.DropDownItems.Add("Reset waterfall view (whole band, default floor and range)", null, (_, _) => ResetRadioView());
+        var combined = new ToolStripMenuItem("Combined waterfall (all dongles side by side)") { Checked = _settings.CombinedWaterfall, CheckOnClick = true, ToolTipText = "With more than one dongle, show everything they cover in one wide waterfall instead of one dongle at a time." };
+        combined.CheckedChanged += (_, _) =>
+        {
+            _settings.CombinedWaterfall = combined.Checked;
+            ApplyCombinedLayout(force: true);
+        };
+        waterfall.DropDownItems.Add(new ToolStripSeparator());
+        waterfall.DropDownItems.Add(combined);
         radio.DropDownItems.Add(waterfall);
         return radio;
     }

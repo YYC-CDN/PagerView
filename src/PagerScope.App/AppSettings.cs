@@ -22,6 +22,8 @@ public sealed class AppSettings
     public bool SharedFrontEnd { get; set; } = true;
     // 0.10.2: Radio > Decode everything in the window (every 12.5 kHz step each dongle covers).
     public bool ScanAll { get; set; }
+    // With more than one dongle, the waterfall shows all of them side by side (0.10.4, Rob 2026-12-12).
+    public bool CombinedWaterfall { get; set; } = true;
     /// <summary>Set once 0.9.2 has switched POCSAG on for older settings files.</summary>
     public bool PocsagDefaultApplied { get; set; } = true;
     public int SamePageMinutes { get; set; } = 10;

@@ -437,6 +437,11 @@ public sealed partial class MainForm
     private void SetViewCentre(double hz)
     {
         _settings.CenterHz = hz;
+        if (Combined)
+        {
+            ApplyCombinedLayout(force: false);
+            return;
+        }
         foreach (WaterfallControl v in Views)
         {
             v.CenterHz = hz;
@@ -746,12 +751,134 @@ public sealed partial class MainForm
             : $"{_settings.Channels.Count} channel{(_settings.Channels.Count == 1 ? "" : "s")} decoding. {centres}";
     }
 
+    // ---- Combined waterfall (0.10.4) ---------------------------------------------------------------------
+    // With several dongles the waterfall can show all of them side by side: one wide row is stitched from each
+    // dongle's latest row. Where two dongles overlap, the one whose centre is nearer wins, and each dongle's
+    // own centre spike is covered by a neighbour when one sees that spot.
+
+    private bool Combined => _settings.CombinedWaterfall && _radios.Count > 1;
+    private double _combLow, _combHigh;
+    private int[]? _combRadio;
+    private int[]? _combBin;
+    private int _combRowLength;
+    private bool _combShown;
+    private string _combKey = "";
+
+    private void ApplyCombinedLayout(bool force)
+    {
+        if (!Combined)
+        {
+            if (_combShown || force)
+            {
+                _combShown = false;
+                _combRadio = null;
+                double centre = _viewRadio?.CenterHz ?? _settings.CenterHz;
+                foreach (WaterfallControl v in Views)
+                {
+                    v.SampleRate = _settings.SdrSampleRate;
+                    v.CenterHz = centre;
+                    v.Clear();
+                    v.ResetView();
+                }
+                SyncZoomBar();
+            }
+            return;
+        }
+        if (_radios.Any(r => r.Engine.SampleRate <= 0 || r.CenterHz <= 0))
+        {
+            return;
+        }
+        double low = _radios.Min(r => r.CenterHz - r.Engine.SampleRate / 2);
+        double high = _radios.Max(r => r.CenterHz + r.Engine.SampleRate / 2);
+        string key = string.Join(",", _radios.Select(r => r.CenterHz.ToString("0") + "/" + r.Engine.SampleRate.ToString("0")));
+        if (!force && _combShown && key == _combKey)
+        {
+            return;
+        }
+        _combKey = key;
+        _combShown = true;
+        _combLow = low;
+        _combHigh = high;
+        _combRadio = null;
+        foreach (WaterfallControl v in Views)
+        {
+            v.SampleRate = high - low;
+            v.CenterHz = (low + high) / 2;
+            v.Clear();
+            v.ResetView();
+        }
+        SyncZoomBar();
+    }
+
+    private void BuildCombinedMap(int rowLength)
+    {
+        double rate = _radios[0].Engine.SampleRate;
+        double binHz = rate / rowLength;
+        int n = (int)Math.Ceiling((_combHigh - _combLow) / binHz);
+        _combRadio = new int[n];
+        _combBin = new int[n];
+        _combRowLength = rowLength;
+        for (int i = 0; i < n; i++)
+        {
+            double hz = _combLow + (i + 0.5) * binHz;
+            int best = -1;
+            int bin = 0;
+            double bestScore = double.MaxValue;
+            for (int k = 0; k < _radios.Count; k++)
+            {
+                Radio r = _radios[k];
+                double half = r.Engine.SampleRate / 2;
+                double off = hz - r.CenterHz;
+                if (Math.Abs(off) >= half)
+                {
+                    continue;
+                }
+                double score = Math.Abs(off) + (Math.Abs(off) < 20_000 ? 10e6 : 0) + (Math.Abs(off) > half * 0.9 ? 5e6 : 0);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = k;
+                    bin = (int)((off + half) / r.Engine.SampleRate * rowLength);
+                }
+            }
+            _combRadio[i] = best;
+            _combBin[i] = Math.Clamp(bin, 0, rowLength - 1);
+        }
+    }
+
+    private float[]? ComposeCombinedRow()
+    {
+        float[]? first = _radios[0].LastRow ?? _viewRadio?.LastRow;
+        if (first == null)
+        {
+            return null;
+        }
+        if (_combRadio == null || _combRowLength != first.Length)
+        {
+            BuildCombinedMap(first.Length);
+        }
+        var row = new float[_combRadio!.Length];
+        float floor = -200;
+        for (int i = 0; i < row.Length; i++)
+        {
+            int k = _combRadio[i];
+            float[]? src = k >= 0 ? _radios[k].LastRow : null;
+            row[i] = src != null && src.Length == _combRowLength ? src[_combBin![i]] : floor;
+        }
+        return row;
+    }
+
     // ---- 100 ms UI timer ------------------------------------------------------------------------------
 
     private void RadioTick()
     {
         Radio? view = _viewRadio;
         bool any = false;
+        bool combined = Combined;
+        if (combined)
+        {
+            ApplyCombinedLayout(force: false);
+        }
         foreach (Radio r in _radios)
         {
             while (r.Rows.TryDequeue(out float[]? row))
@@ -759,8 +886,9 @@ public sealed partial class MainForm
                 r.LastRow = row;
                 if (r == view)
                 {
-                    _waterfall.AddRow(row);
-                    _spectrumView.AddRow(row);
+                    float[] shown = combined ? ComposeCombinedRow() ?? row : row;
+                    _waterfall.AddRow(shown);
+                    _spectrumView.AddRow(shown);
                     any = true;
                 }
             }
