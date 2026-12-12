@@ -30,7 +30,16 @@ public sealed class PageStats
         public int Repeats { get; set; }
         public int Tests { get; set; }
         public int Unreadable { get; set; }
+        // Per frequency (Rob, 2026-12-12: which frequency is the busiest). Key = Hz rounded to 100 Hz.
+        public Dictionary<string, int> FreqDay { get; set; } = new();
+        public Dictionary<string, int> FreqHour { get; set; } = new();
+        public Dictionary<string, int> FreqShown { get; set; } = new();
     }
+
+    public static string FreqKey(double hz) => ((long)Math.Round(hz / 100.0) * 100).ToString(CultureInfo.InvariantCulture);
+
+    private static void Bump(Dictionary<string, int> counts, string key) =>
+        counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
 
     private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PagerView", "stats.json");
 
@@ -94,6 +103,19 @@ public sealed class PageStats
         Bump(D.HourCounts, mode, kind);
         Bump(D.DayCounts, mode, kind);
         D.PagesByHour[now.Hour]++;
+        if (m.FrequencyHz > 0)
+        {
+            string fk = FreqKey(m.FrequencyHz);
+            D.FreqDay ??= new();
+            D.FreqHour ??= new();
+            D.FreqShown ??= new();
+            Bump(D.FreqDay, fk);
+            Bump(D.FreqHour, fk);
+            if (hidden == null)
+            {
+                Bump(D.FreqShown, fk);
+            }
+        }
         if (m.HasErrors)
         {
             D.Damaged++;
@@ -153,6 +175,7 @@ public sealed class PageStats
         }
         D.Hour = now.Hour;
         D.HourCounts = new();
+        D.FreqHour = new();
         Save();
     }
 

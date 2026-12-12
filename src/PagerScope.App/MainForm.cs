@@ -2275,7 +2275,8 @@ public sealed partial class MainForm : Form
             _statsForm.Activate();
             return;
         }
-        _statsForm = new StatisticsForm(Stats, _theme, _settings, _log.Folder);
+        _statsForm = new StatisticsForm(Stats, _theme, _settings, _log.Folder,
+            hz => _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name))?.Name ?? "");
         _statsForm.Show(this);
     }
 

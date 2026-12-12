@@ -23,19 +23,34 @@ public sealed class StatisticsForm : Form
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
         ScrollBars = ScrollBars.None,
     };
-    private readonly Label _summary = new() { Dock = DockStyle.Top, Height = 78, Padding = new Padding(6, 6, 6, 0) };
+    private readonly Label _summary = new() { Dock = DockStyle.Top, Height = 98, Padding = new Padding(6, 6, 6, 0) };
     private readonly Panel _chart = new() { Dock = DockStyle.Fill, MinimumSize = new Size(0, 120) };
+    private readonly DataGridView _freqGrid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AllowUserToDeleteRows = false,
+        AllowUserToResizeRows = false,
+        RowHeadersVisible = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+        ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+    };
+    private readonly Func<double, string> _nameOf;
+    private Font? _bold;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
 
-    public StatisticsForm(PageStats stats, Theme theme, AppSettings settings, string logFolder)
+    public StatisticsForm(PageStats stats, Theme theme, AppSettings settings, string logFolder, Func<double, string> nameOf)
     {
         _stats = stats;
+        _nameOf = nameOf;
         _theme = theme;
         Text = "PagerView Statistics";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(860, 640);
-        MinimumSize = new Size(700, 540);
+        Size = new Size(1000, 680);
+        MinimumSize = new Size(820, 560);
         ShowInTaskbar = false;
         Font = new Font("Segoe UI", 9f);
 
@@ -83,23 +98,46 @@ public sealed class StatisticsForm : Form
         bottom.Controls.AddRange(new Control[] { toFile, open, close });
 
         var chartTitle = new Label { Text = "Pages per hour today", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
+
+        // Frequencies today, busiest first, beside the hourly chart.
+        foreach (var (head, weight, right) in new[] { ("Frequency", 95, false), ("Name", 130, false), ("This hour", 60, true), ("Today", 60, true), ("Shown", 60, true), ("Share", 55, true) })
+        {
+            var col = new DataGridViewTextBoxColumn { HeaderText = head, FillWeight = weight, SortMode = DataGridViewColumnSortMode.NotSortable };
+            if (right)
+            {
+                col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
+            _freqGrid.Columns.Add(col);
+        }
+        var tip2 = new ToolTip();
+        tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.");
+        var freqTitle = new Label { Text = "Frequencies today (busiest first)", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
+        var freqPanel = new Panel { Dock = DockStyle.Right, Width = 470, Padding = new Padding(4, 0, 6, 6) };
+        freqPanel.Controls.Add(_freqGrid);
+        freqPanel.Controls.Add(freqTitle);
+        var chartPanel = new Panel { Dock = DockStyle.Fill };
+        chartPanel.Controls.Add(_chart);
+        chartPanel.Controls.Add(chartTitle);
+        var lower = new Panel { Dock = DockStyle.Fill };
+        lower.Controls.Add(chartPanel);
+        lower.Controls.Add(freqPanel);
         _chart.Paint += PaintChart;
         _chart.Resize += (_, _) => _chart.Invalidate();
         typeof(Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.SetValue(_chart, true);
 
-        Controls.Add(_chart);
-        Controls.Add(chartTitle);
+        Controls.Add(lower);
         Controls.Add(_summary);
         Controls.Add(_grid);
         Controls.Add(bottom);
 
         theme.Apply(this);
         theme.ApplyGrid(_grid);
+        theme.ApplyGrid(_freqGrid);
         _grid.CellBorderStyle = DataGridViewCellBorderStyle.Single;
         _chart.BackColor = theme.GridBack;
 
         _timer.Tick += (_, _) => Refresh2();
-        Shown += (_, _) => { FitGrid(); Refresh2(); _grid.ClearSelection(); _timer.Start(); };
+        Shown += (_, _) => { FitGrid(); Refresh2(); _grid.ClearSelection(); _freqGrid.ClearSelection(); _timer.Start(); };
         DpiChanged += (_, _) => FitGrid();
         FormClosed += (_, _) => _timer.Dispose();
     }
@@ -134,11 +172,65 @@ public sealed class StatisticsForm : Form
             int hour = Array.IndexOf(d.PagesByHour, max);
             busiest = $"    Busiest hour: {DateTime.Today.AddHours(hour):h tt} ({max:N0})";
         }
+        string busiestFreq = FillFrequencies(d);
         _summary.Text =
-            $"Today: {today:N0} pages decoded    Favorites: {d.Favorites:N0}    Damaged: {d.Damaged:N0}{busiest}\n" +
+            $"Today: {today:N0} pages decoded    Favorites: {d.Favorites:N0}    Damaged: {d.Damaged:N0}{busiest}{busiestFreq}\n" +
             $"Hidden today: {d.Rejected:N0} by ignore rules,  {d.Repeats:N0} repeats,  {d.Tests:N0} test/keep-alive,  {d.Unreadable:N0} unreadable\n" +
             $"This hour started {DateTime.Today.AddHours(d.Hour):h tt}. Counts reset at midnight and include hidden pages, like PDW.";
         _chart.Invalidate();
+    }
+
+    // Returns "    Busiest frequency: ..." for the summary line, or "" when nothing has come in yet.
+    private string FillFrequencies(PageStats.Data d)
+    {
+        var day = d.FreqDay ?? new();
+        var hour = d.FreqHour ?? new();
+        var shown = d.FreqShown ?? new();
+        int total = day.Values.Sum();
+        var rows = day.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+        while (_freqGrid.Rows.Count < rows.Count)
+        {
+            _freqGrid.Rows.Add();
+        }
+        while (_freqGrid.Rows.Count > rows.Count)
+        {
+            _freqGrid.Rows.RemoveAt(_freqGrid.Rows.Count - 1);
+        }
+        for (int i = 0; i < rows.Count; i++)
+        {
+            string key = rows[i].Key;
+            double hz = double.TryParse(key, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : 0;
+            hour.TryGetValue(key, out int h);
+            shown.TryGetValue(key, out int sh);
+            int t = rows[i].Value;
+            SetText(_freqGrid.Rows[i].Cells[0], (hz / 1e6).ToString("0.0000"));
+            SetText(_freqGrid.Rows[i].Cells[1], _nameOf(hz));
+            SetText(_freqGrid.Rows[i].Cells[2], h == 0 ? "-" : h.ToString("N0"));
+            SetText(_freqGrid.Rows[i].Cells[3], t.ToString("N0"));
+            SetText(_freqGrid.Rows[i].Cells[4], sh == 0 ? "-" : sh.ToString("N0"));
+            SetText(_freqGrid.Rows[i].Cells[5], total == 0 ? "-" : (100.0 * t / total).ToString("0") + "%");
+            _bold ??= new Font(_freqGrid.Font, FontStyle.Bold);
+            Font? want = i == 0 ? _bold : null;
+            if (_freqGrid.Rows[i].DefaultCellStyle.Font != want)
+            {
+                _freqGrid.Rows[i].DefaultCellStyle.Font = want;
+            }
+        }
+        if (rows.Count == 0)
+        {
+            return "";
+        }
+        double top = double.TryParse(rows[0].Key, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double tv) ? tv : 0;
+        string name = _nameOf(top);
+        return $"\nBusiest frequency: {top / 1e6:0.0000} MHz{(name.Length > 0 ? " (" + name + ")" : "")} with {rows[0].Value:N0} pages, {(total == 0 ? 0 : 100.0 * rows[0].Value / total):0}% of today";
+    }
+
+    private static void SetText(DataGridViewCell cell, string text)
+    {
+        if (!Equals(cell.Value, text))
+        {
+            cell.Value = text;
+        }
     }
 
     // Tall enough for the header and every row (FLEX 6400 and Total were cut off at some display scalings).
