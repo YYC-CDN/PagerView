@@ -41,7 +41,7 @@ It decodes POCSAG too (512, 1200 and 2400 bit/s).
 - **Frequency column with names**: turn it on under View > Columns and see your saved names (e.g. "American Messaging") to tell which channel is busiest.
 - **Brings back the last 12 hours of pages** when you restart (File menu), favorites included.
 - **Title bar shows what is happening**: which channels are decoding, the page count, and, PDW-style, every rejected or duplicate page as it goes by.
-- **Statistics** (View > Statistics, Ctrl+T), like PDW's: pages this hour and today per mode and speed, the busiest hour, and a chart of pages per hour.
+- **Statistics** (View > Statistics, Ctrl+T), like PDW's: pages this hour and today per mode and speed, the busiest hour and busiest frequency, a chart of pages per hour, and a table of every frequency heard today, busiest first.
 - Message font choice, logging to file, and **F12 saves a screenshot** to your desktop.
 
 ### Three looks (View > Theme)
