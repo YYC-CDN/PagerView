@@ -103,6 +103,8 @@ public sealed partial class MainForm
         var replugTimer = new System.Windows.Forms.Timer { Interval = 800 };
         int replugStage = 0;
         int countBefore = 0;
+        int backWithOldNumber = 0;
+        bool ignoresEeprom = false;
 
         void Show(int p)
         {
@@ -316,8 +318,10 @@ public sealed partial class MainForm
             body.Controls.Add(Text($"✓ Serial {newSerial} was written and checked.\n\n" +
                                    "Windows only reads the new number when the dongle is plugged in, so: unplug it now, wait a " +
                                    "second, and plug it back into the same USB port. PagerView will spot it by itself."));
-            next.Text = "Skip";
+            // "Next >", not "Skip" (Rob, 2026-12-12: Skip was confusing). The new number is already written.
+            next.Text = "Next >";
             replugStage = 0;
+            backWithOldNumber = 0;
             countBefore = RtlSdr.Devices().Count;
             live.Text = "Waiting for you to unplug the dongle...";
             replugTimer.Start();
@@ -354,6 +358,23 @@ public sealed partial class MainForm
             else if (replugStage == 1 && now.Count >= countBefore)
             {
                 live.Text = "Plugged in, waiting for Windows to finish setting it up...";
+                // Back, but still showing the old number after a few seconds: this dongle starts up with the
+                // chip's built-in defaults (Realtek / RTL2838UHIDIR / 00000001) and never reads its EEPROM.
+                if (now.Any(d => d.Serial == oldSerial) && ++backWithOldNumber >= 6)
+                {
+                    replugTimer.Stop();
+                    ignoresEeprom = true;
+                    live.ForeColor = Color.FromArgb(200, 120, 0);
+                    live.Text = $"This dongle came back as {oldSerial}, not {newSerial}.";
+                    body.Controls.Add(Text(
+                        $"The new number IS saved in its memory chip (it was read back and checked), but this dongle starts up " +
+                        "with the Realtek chip's built-in settings and never reads that memory. Some cheap dongles are wired " +
+                        "this way, and their serial number can't be changed by any program.\n\n" +
+                        "That's OK: as long as no other dongle uses the same number, PagerView tells them apart fine. If two " +
+                        "do, PagerView tells them apart by USB port instead - keep each one in the same port."));
+                    // Dock=Top: higher index sits higher, so 1 puts it just under the live line, above the backup path.
+                    body.Controls.SetChildIndex(body.Controls[^1], 1);
+                }
             }
         };
 
@@ -362,13 +383,19 @@ public sealed partial class MainForm
 
         void PageDone()
         {
+            if (ignoresEeprom)
+            {
+                done = false;
+            }
             heading.Text = done ? "All done" : "Finished";
             restart = new CheckBox { Text = "Start listening again now", Checked = wasRunning, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 10, 0, 0) };
             body.Controls.Add(restart);
             body.Controls.Add(Text(done
                 ? $"Dongle serial changed from {oldSerial} to {newSerial}. PagerView keeps its gain, PPM and Bias-T settings.\n\n" +
                   "Tip: write the new number on a label on the dongle. Other programs (SDR#, OnAir, rtl_tcp...) will see the new number too."
-                : "Nothing was changed."));
+                : ignoresEeprom
+                    ? $"This dongle keeps reporting {oldSerial}: it doesn't read its memory chip at start-up, so its number can't be changed."
+                    : "Nothing was changed."));
             next.Text = "Finish";
             cancel.Visible = false;
         }
