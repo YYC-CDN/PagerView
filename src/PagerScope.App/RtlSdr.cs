@@ -150,6 +150,12 @@ public sealed class RtlSdr : IDisposable
             {
                 throw new InvalidOperationException("Writing the EEPROM failed. The old contents are saved in " + backupPath);
             }
+            // Read it back to be sure the new number is really there.
+            var check = new byte[256];
+            if (rtlsdr_read_eeprom(dev, check, 0, (ushort)check.Length) < 0 || !check.AsSpan(0, pos + len).SequenceEqual(data.AsSpan(0, pos + len)))
+            {
+                throw new InvalidOperationException("The new serial did not read back correctly. The old contents are saved in " + backupPath);
+            }
             return old;
         }
         finally

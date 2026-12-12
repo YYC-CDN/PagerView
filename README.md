@@ -90,7 +90,7 @@ No installer, and no separate .NET download: everything PagerView needs is in th
 ### Tips
 - **Find active channels:** look for bursts on the waterfall, click them, and save the frequency with **+**. RadioReference lists paging frequencies for most areas.
 - **Several channels at once:** add more channels within about 2 MHz of each other. They're all decoded in parallel.
-- **Channels further apart:** add a second (or third) dongle under Radio > Dongles... Use a powered USB hub: each dongle at 2.4 MHz moves about 5 MB/s and draws real power. Dongles that share a serial number can swap places after a replug; give each its own with **Change serial...** in Radio > Dongles... (it writes the new number to the dongle's EEPROM and saves a backup first, no extra tools needed).
+- **Channels further apart:** add a second (or third) dongle under Radio > Dongles... Use a powered USB hub: each dongle at 2.4 MHz moves about 5 MB/s and draws real power. Dongles that share a serial number can swap places after a replug; give each its own with **Radio > Change a dongle's serial number...**, a step-by-step guide that stops PagerView, checks no other program holds the dongle, backs up and writes the EEPROM, and waits for you to replug it. No extra tools needed.
 - **Weak channel?** Try a narrower channel bandwidth (16 kHz) and raise the gain until the ADC bar sits around 20-50%. If it says "ADC overload", lower the gain.
 - **Missing a page you expected?** Turn on View > Show hidden pages. Every hidden page then shows the reason, including the exact rule that hid it.
 

@@ -410,6 +410,7 @@ public sealed partial class MainForm
         radio.DropDownItems.Add(digitalAgc);
         radio.DropDownItems.Add(MenuToggle(_biasTee));
         radio.DropDownItems.Add(new ToolStripMenuItem("Dongles...", null, (_, _) => ShowDongles()) { ToolTipText = "Use more than one RTL-SDR dongle to cover channels more than 2 MHz apart." });
+        radio.DropDownItems.Add(new ToolStripMenuItem("Change a dongle's serial number...", null, (_, _) => RunSerialWizard()) { ToolTipText = "Step by step: give a dongle its own serial number so several dongles can be told apart." });
         var ppm = new ToolStripMenuItem("Frequency correction (PPM)...", null, (_, _) => SetPpm());
         radio.DropDownOpening += (_, _) => ppm.Text = $"Frequency correction (PPM: {_ppm.Value})...";
         radio.DropDownItems.Add(ppm);
