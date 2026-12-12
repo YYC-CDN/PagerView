@@ -32,7 +32,8 @@ public sealed partial class MainForm
     private DateTime _loadAt = DateTime.MinValue;
     private TimeSpan _loadCpu;
     private Radio? _viewRadio;
-    private readonly ComboBox _dongleView = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210, Margin = new Padding(8, 9, 0, 0), Visible = false };
+    private readonly ToolTip _tip = new();
+    private readonly ComboBox _dongleView = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250, Margin = new Padding(8, 9, 0, 0), Visible = false };
     private bool _fillingDongleView;
     private bool _restartPending;
 
@@ -525,10 +526,21 @@ public sealed partial class MainForm
         try
         {
             _dongleView.Items.Clear();
+            int widest = _dongleView.Width;
             foreach (Radio r in _radios)
             {
                 int n = r.Engine.Channels.Count;
-                _dongleView.Items.Add($"Dongle {r.Number}: {r.CenterHz / 1e6:0.000} MHz, {n} ch");
+                // Serial number first, so it's clear which stick is which (Rob, 2026-12-12: "is it 0222 or 0333?").
+                string serial = DeviceCache.TryGetValue(r.Index, out var d) && d.Serial.Length > 0 ? d.Serial : "";
+                string who = serial.Length > 0 ? "SN " + serial : $"Dongle {r.Number}";
+                string text = $"{who}: {r.CenterHz / 1e6:0.000} MHz, {n} ch";
+                _dongleView.Items.Add(text);
+                widest = Math.Max(widest, TextRenderer.MeasureText(text, _dongleView.Font).Width + 24);
+            }
+            _dongleView.DropDownWidth = Math.Min(widest, 500);
+            if (_viewRadio != null)
+            {
+                _tip.SetToolTip(_dongleView, "Which dongle the waterfall, gain slider and meters show.\nShowing: " + _viewRadio.Label);
             }
             _dongleView.Visible = _radios.Count > 1;
             if (_viewRadio != null)
@@ -944,7 +956,7 @@ public sealed partial class MainForm
             int channels = _settings.Channels.Count;
             _loadText.ToolTipText =
                 $"PagerView is using {percent:0}% of this computer's processor ({Environment.ProcessorCount} cores).\n" +
-                (_radios.Count > 1 ? $"Busiest dongle (#{busiest.Number}) " : "The radio ") +
+                (_radios.Count > 1 ? $"Busiest dongle ({busiest.Label}) " : "The radio ") +
                 $"needs {load:0}% of real time to process its {busiest.Engine.Channels.Count} channel(s).\n" +
                 (load > 90 ? "That's close to the limit: pages may be lost. Remove a channel or two." :
                  load > 70 ? "Getting busy, but still keeping up." :
