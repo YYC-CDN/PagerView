@@ -496,6 +496,7 @@ public sealed partial class MainForm : Form
         ToolStripMenuItem waterfallItem = MenuToggle(_showRadio);
         waterfallItem.ShortcutKeys = Keys.F9;
         view.DropDownItems.Add(waterfallItem);
+        view.DropDownItems.Add(BuildWaterfallMenu());
         view.DropDownItems.Add(MenuToggle(_showScope));
         view.DropDownItems.Add(new ToolStripSeparator());
 

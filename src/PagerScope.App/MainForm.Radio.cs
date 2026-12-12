@@ -468,7 +468,12 @@ public sealed partial class MainForm
         var ppm = new ToolStripMenuItem("Frequency correction (PPM)...", null, (_, _) => SetPpm());
         radio.DropDownOpening += (_, _) => ppm.Text = $"Frequency correction (PPM: {_ppm.Value})...";
         radio.DropDownItems.Add(ppm);
-        radio.DropDownItems.Add(new ToolStripSeparator());
+        return radio;
+    }
+
+    // View > Waterfall (moved from the Radio menu, Rob 2026-12-12).
+    private ToolStripMenuItem BuildWaterfallMenu()
+    {
         var waterfall = new ToolStripMenuItem("Waterfall");
         waterfall.DropDownItems.Add(new ToolStripMenuItem("Zoom in", null, (_, _) => _waterfall.Zoom(2), Keys.Control | Keys.Oemplus));
         waterfall.DropDownItems.Add(new ToolStripMenuItem("Zoom out", null, (_, _) => _waterfall.Zoom(0.5), Keys.Control | Keys.OemMinus));
@@ -482,8 +487,7 @@ public sealed partial class MainForm
         };
         waterfall.DropDownItems.Add(new ToolStripSeparator());
         waterfall.DropDownItems.Add(combined);
-        radio.DropDownItems.Add(waterfall);
-        return radio;
+        return waterfall;
     }
 
     private void RefreshSavedFrequencies()
