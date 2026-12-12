@@ -245,9 +245,11 @@ public sealed partial class MainForm
         }
         SyncRadios(allowRestart: false, forceTune: true);
 
-        if (_settings.Channels.Count > 0)
+        if (_settings.Channels.Count > 0 && _radios.Count > 0)
         {
-            _rate = (int)Math.Round(new IqChannel(_settings.SdrSampleRate, 0, _settings.BandwidthHz).OutputRate);
+            // The recorder and scope must use the rate the channels really put out (75 kHz with the shared
+            // front end at 2.4 MS/s, 60 kHz the old way); 0.10.2's recordings were labelled 60 kHz by mistake.
+            _rate = (int)Math.Round(_radios[0].Engine.ChannelAudioRate);
         }
         _scope.FromSdr = true;
         _scope.SampleRate = _rate;

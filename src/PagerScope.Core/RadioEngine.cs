@@ -27,6 +27,14 @@ public sealed class RadioEngine : IDisposable
         // Strongest recent burst, fading 0.5 dB every fifth of a second (used to pick which of two
         // neighbouring scan channels really carries a page).
         public double RecentPeakDb { get; internal set; } = -120;
+
+        // Scan channels only: decoded until this block (something was heard recently), skipped after.
+        internal long ActiveUntil = -1;
+        internal double BlockPower;
+
+        // True while a scan channel has signal on it and is being decoded (user channels: always).
+        public bool Active => !IsScan || ActiveUntil > LastBlock;
+        internal long LastBlock;
         internal IqChannel Iq { get; }
         public DecoderHub Hub { get; }
 
@@ -134,6 +142,11 @@ public sealed class RadioEngine : IDisposable
     }
 
     private bool _shared;
+
+    // Sample rate of a user channel's demodulated audio (what the monitor, scope and recorder get).
+    public double ChannelAudioRate => _shared
+        ? SampleRate / Channelizer.Slice.DecimationFor(SampleRate, BandwidthHz)
+        : new IqChannel(SampleRate, 0, BandwidthHz).OutputRate;
 
     // "Decode everything in the window": a channel on every 12.5 kHz step the dongle covers.
     public bool ScanAll
@@ -388,13 +401,7 @@ public sealed class RadioEngine : IDisposable
             }
             if (sliced.Length > 0)
             {
-                _channelizer.Push(iq, block =>
-                {
-                    foreach (Channel c in sliced)
-                    {
-                        ProcessSlice(c, block, monitor);
-                    }
-                });
+                _channelizer.Push(iq, block => ProcessBlock(sliced, block, monitor, parallel: false));
             }
         }
         else
@@ -415,8 +422,7 @@ public sealed class RadioEngine : IDisposable
                 {
                     if (sliced.Length > 0)
                     {
-                        _channelizer.Push(buffer.AsSpan(0, length), block =>
-                            System.Threading.Tasks.Parallel.ForEach(sliced, c => ProcessSlice(c, block, monitor)));
+                        _channelizer.Push(buffer.AsSpan(0, length), block => ProcessBlock(sliced, block, monitor, parallel: true));
                     }
                 }
                 else if (i == -1)
@@ -471,6 +477,73 @@ public sealed class RadioEngine : IDisposable
                 MonitorAudio?.Invoke(audio);
             }
         });
+    }
+
+    // "Decode everything" (0.10.2): most of the ~150 scan channels are empty, so each block first measures every
+    // scan channel's power straight from the shared FFT (cheap), and only channels clearly above the
+    // typical (median) channel - 3 dB or more - are demodulated and decoded, for 3 s after the last time
+    // they were. User channels are always decoded.
+    private double[] _powers = Array.Empty<double>();
+
+    private void ProcessBlock(Channel[] sliced, long block, double monitor, bool parallel)
+    {
+        Channel[] scan = sliced.Where(c => c.IsScan).ToArray();
+        if (scan.Length > 0)
+        {
+            if (parallel)
+            {
+                System.Threading.Tasks.Parallel.ForEach(scan, c => c.BlockPower = c.Iq.Slice!.BlockPower());
+            }
+            else
+            {
+                foreach (Channel c in scan)
+                {
+                    c.BlockPower = c.Iq.Slice!.BlockPower();
+                }
+            }
+            if (_powers.Length != scan.Length)
+            {
+                _powers = new double[scan.Length];
+            }
+            for (int i = 0; i < scan.Length; i++)
+            {
+                _powers[i] = scan[i].BlockPower;
+            }
+            Array.Sort(_powers);
+            double median = _powers[_powers.Length / 2];
+            long hang = (long)(3 * SampleRate / _channelizer.Hop) + 1;
+            foreach (Channel c in scan)
+            {
+                c.LastBlock = block;
+                if (c.BlockPower > 2 * median)
+                {
+                    c.ActiveUntil = block + hang;
+                }
+            }
+        }
+        var run = new List<Channel>(sliced.Length);
+        foreach (Channel c in sliced)
+        {
+            if (!c.IsScan || block < c.ActiveUntil)
+            {
+                run.Add(c);
+            }
+            else
+            {
+                c.Iq.Slice!.Skip();
+            }
+        }
+        if (parallel && run.Count > 1)
+        {
+            System.Threading.Tasks.Parallel.ForEach(run, c => ProcessSlice(c, block, monitor));
+        }
+        else
+        {
+            foreach (Channel c in run)
+            {
+                ProcessSlice(c, block, monitor);
+            }
+        }
     }
 
     private void ProcessSlice(Channel c, long block, double monitor)

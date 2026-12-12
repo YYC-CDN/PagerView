@@ -89,6 +89,7 @@ public sealed class Channelizer
         private double _oscRe = 1, _oscIm;
         private double _blockPhase;
         private readonly double[] _outRe, _outIm;
+        private readonly double[] _h2;           // |filter|^2 per bin, for the quick power check
 
         // minOutputRate: lowest sample rate wanted out (the decoders get this rate or a little more).
         public Slice(Channelizer owner, double offsetHz, double bandwidthHz, double minOutputRate = 50_000)
@@ -96,11 +97,7 @@ public sealed class Channelizer
             _owner = owner;
             BandwidthHz = bandwidthHz = Math.Clamp(bandwidthHz, 10_000, 40_000);
             double fs = owner.InputRate;
-            int d = 1;
-            while (d * 2 <= MaxDecimation && fs / (d * 2) >= Math.Max(minOutputRate, bandwidthHz * 1.8))
-            {
-                d *= 2;
-            }
+            int d = DecimationFor(fs, bandwidthHz, minOutputRate);
             Decimation = d;
             OutputRate = fs / d;
             int m = owner.Size / d;
@@ -122,17 +119,30 @@ public sealed class Channelizer
             Fft.Get(n).Transform(fr, fi, inverse: false);
             _hr = new double[m];
             _hi = new double[m];
+            _h2 = new double[m];
             for (int j = 0; j < m; j++)
             {
                 int bin = j < m / 2 ? j : n - (m - j);
                 // 1/N here makes the inverse FFT come out at the input's scale (unity gain in the passband).
                 _hr[j] = fr[bin] / n;
                 _hi[j] = fi[bin] / n;
+                _h2[j] = _hr[j] * _hr[j] + _hi[j] * _hi[j];
             }
             OffsetHz = offsetHz;
         }
 
         public double BandwidthHz { get; }
+
+        public static int DecimationFor(double inputRate, double bandwidthHz, double minOutputRate = 50_000)
+        {
+            bandwidthHz = Math.Clamp(bandwidthHz, 10_000, 40_000);
+            int d = 1;
+            while (d * 2 <= MaxDecimation && inputRate / (d * 2) >= Math.Max(minOutputRate, bandwidthHz * 1.8))
+            {
+                d *= 2;
+            }
+            return d;
+        }
 
         public int Decimation { get; }
 
@@ -154,6 +164,44 @@ public sealed class Channelizer
         }
 
         private double _offset;
+
+        // Channel power in the block just transformed, straight from the bins (no inverse FFT). Only for
+        // comparing channels with each other: "Decode everything" uses it to skip channels with nothing on them.
+        public double BlockPower()
+        {
+            int n = _owner.Size;
+            int m = _h2.Length;
+            double[] xr = _owner._xr, xi = _owner._xi;
+            int start = ((_bin % n) + n) % n;
+            double sum = 0;
+            for (int j = 0; j < m; j++)
+            {
+                double w = _h2[j];
+                if (w < 1e-14)
+                {
+                    continue;
+                }
+                int src = start + (j < m / 2 ? j : j - m);
+                if (src >= n)
+                {
+                    src -= n;
+                }
+                else if (src < 0)
+                {
+                    src += n;
+                }
+                sum += (xr[src] * xr[src] + xi[src] * xi[src]) * w;
+            }
+            return sum;
+        }
+
+        // Keeps the block-to-block phase in step for a block that was skipped.
+        public void Skip()
+        {
+            int n = _owner.Size;
+            double hopTurns = (double)_bin * _owner.Hop / n;
+            _blockPhase = (_blockPhase - 2 * Math.PI * (hopTurns - Math.Floor(hopTurns))) % (2 * Math.PI);
+        }
 
         // Pulls this channel's samples out of the block just transformed and hands them to output (re, im, count).
         public void Extract(long block, Action<double[], double[], int> output)

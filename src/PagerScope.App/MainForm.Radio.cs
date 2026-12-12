@@ -418,6 +418,15 @@ public sealed partial class MainForm
             {
                 r.Engine.SharedFrontEnd = shared.Checked;
             }
+            if (_radios.Count > 0)
+            {
+                if (_recorder.IsRecording)
+                {
+                    StopRecording();
+                }
+                _rate = (int)Math.Round(_radios[0].Engine.ChannelAudioRate);
+                _scope.SampleRate = _rate;
+            }
         };
         radio.DropDownItems.Add(shared);
         radio.DropDown.ShowItemToolTips = true;
