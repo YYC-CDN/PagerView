@@ -801,6 +801,7 @@ public sealed partial class MainForm
                 double centre = _viewRadio?.CenterHz ?? _settings.CenterHz;
                 foreach (WaterfallControl v in Views)
                 {
+                    v.Segments = Array.Empty<(double, double)>();
                     v.SampleRate = _settings.SdrSampleRate;
                     v.CenterHz = centre;
                     v.Clear();
@@ -814,8 +815,25 @@ public sealed partial class MainForm
         {
             return;
         }
-        double low = _radios.Min(r => r.CenterHz - r.Engine.SampleRate / 2);
-        double high = _radios.Max(r => r.CenterHz + r.Engine.SampleRate / 2);
+        // 0.10.6: dongles that don't touch leave black gaps; squeeze them out by only showing the frequencies
+        // some dongle actually sees (Segments), drawn back to back with a break mark on the axis.
+        var spans = _radios.Select(r => (Low: r.CenterHz - r.Engine.SampleRate / 2, High: r.CenterHz + r.Engine.SampleRate / 2))
+            .OrderBy(x => x.Low).ToList();
+        var segments = new List<(double Low, double High)>();
+        foreach (var sp in spans)
+        {
+            if (segments.Count > 0 && sp.Low <= segments[^1].High)
+            {
+                segments[^1] = (segments[^1].Low, Math.Max(segments[^1].High, sp.High));
+            }
+            else
+            {
+                segments.Add(sp);
+            }
+        }
+        double total = segments.Sum(x => x.High - x.Low);
+        double low = segments[0].Low;
+        double high = low + total;
         string key = string.Join(",", _radios.Select(r => r.CenterHz.ToString("0") + "/" + r.Engine.SampleRate.ToString("0")));
         if (!force && _combShown && key == _combKey)
         {
@@ -828,6 +846,7 @@ public sealed partial class MainForm
         _combRadio = null;
         foreach (WaterfallControl v in Views)
         {
+            v.Segments = segments;
             v.SampleRate = high - low;
             v.CenterHz = (low + high) / 2;
             v.Clear();
@@ -846,7 +865,7 @@ public sealed partial class MainForm
         _combRowLength = rowLength;
         for (int i = 0; i < n; i++)
         {
-            double hz = _combLow + (i + 0.5) * binHz;
+            double hz = _waterfall.Real(_combLow + (i + 0.5) * binHz);
             int best = -1;
             int bin = 0;
             double bestScore = double.MaxValue;

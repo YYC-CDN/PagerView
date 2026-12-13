@@ -109,6 +109,57 @@ public sealed class WaterfallControl : Control
 
     public double ViewCenterHz => (_viewHighHz + _viewLowHz) / 2;
 
+    // The real frequency in the middle of what is shown.
+    public double ViewCenterRealHz => Real(CenterHz + ViewCenterHz);
+
+    // Combined waterfall with dongles far apart (0.10.6, Rob 2026-12-12): the stretches the dongles cover, in real
+    // Hz, sorted and not overlapping. They are drawn side by side with the empty gaps squeezed out, so inside this
+    // control "frequency" is a virtual one that runs on across each gap. Empty = no gaps (virtual = real).
+    public IReadOnlyList<(double Low, double High)> Segments { get; set; } = Array.Empty<(double, double)>();
+
+    // Real frequency -> virtual (a frequency inside a gap lands on the edge of the stretch before it).
+    public double Virt(double real)
+    {
+        if (Segments.Count < 2)
+        {
+            return real;
+        }
+        double v = Segments[0].Low;
+        foreach ((double low, double high) in Segments)
+        {
+            if (real < low)
+            {
+                return v;
+            }
+            if (real <= high)
+            {
+                return v + (real - low);
+            }
+            v += high - low;
+        }
+        return v;
+    }
+
+    // Virtual frequency -> real.
+    public double Real(double virt)
+    {
+        if (Segments.Count < 2)
+        {
+            return virt;
+        }
+        double v = Segments[0].Low;
+        foreach ((double low, double high) in Segments)
+        {
+            double len = high - low;
+            if (virt <= v + len)
+            {
+                return low + Math.Max(0, virt - v);
+            }
+            v += len;
+        }
+        return Segments[^1].High;
+    }
+
     public void ResetView()
     {
         SetView(-SampleRate / 2, SampleRate / 2);
@@ -159,7 +210,7 @@ public sealed class WaterfallControl : Control
     // Shows a span around a frequency (absolute Hz).
     public void ShowAround(double frequencyHz, double spanHz)
     {
-        double mid = frequencyHz - CenterHz;
+        double mid = Virt(frequencyHz) - CenterHz;
         SetView(mid - spanHz / 2, mid + spanHz / 2);
     }
 
@@ -333,7 +384,7 @@ public sealed class WaterfallControl : Control
 
     private double OffsetAt(int x) => _viewLowHz + (_viewHighHz - _viewLowHz) * x / Math.Max(1, Width);
 
-    private float XOf(double frequencyHz) => (float)((frequencyHz - CenterHz - _viewLowHz) / (_viewHighHz - _viewLowHz) * Width);
+    private float XOf(double frequencyHz) => (float)((Virt(frequencyHz) - CenterHz - _viewLowHz) / (_viewHighHz - _viewLowHz) * Width);
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -379,16 +430,29 @@ public sealed class WaterfallControl : Control
             g.FillRectangle(axisBrush, 0, SpectrumHeight, w, AxisHeight);
         }
         double step = NiceStep(span / Math.Max(1, w / 90.0));
-        double first = Math.Ceiling((CenterHz + _viewLowHz) / step) * step;
         using (var font = new Font("Segoe UI", 7.5f))
         using (var tick = new Pen(_theme.DimText))
+        using (var brk = new Pen(_theme.IsDark ? Color.FromArgb(200, 255, 200, 80) : Color.FromArgb(200, 160, 100, 0), 1.5f))
         {
-            for (double f = first; f < CenterHz + _viewHighHz; f += step)
+            // One run of labels per stretch; where a gap was squeezed out, a small break mark on the scale.
+            IReadOnlyList<(double Low, double High)> runs = Segments.Count >= 2 ? Segments : new[] { (Real(CenterHz + _viewLowHz), Real(CenterHz + _viewHighHz)) };
+            double viewLowReal = Real(CenterHz + _viewLowHz), viewHighReal = Real(CenterHz + _viewHighHz);
+            for (int i = 0; i < runs.Count; i++)
             {
-                float x = XOf(f);
-                g.DrawLine(tick, x, SpectrumHeight, x, SpectrumHeight + 3);
-                string label = (f / 1e6).ToString(step < 10_000 ? "0.0000" : step < 100_000 ? "0.000" : "0.00");
-                TextRenderer.DrawText(g, label, font, new Point((int)x + 2, SpectrumHeight), _theme.DimText);
+                double lo = Math.Max(runs[i].Low, viewLowReal), hi = Math.Min(runs[i].High, viewHighReal);
+                if (i > 0 && runs[i].Low >= viewLowReal && runs[i].Low <= viewHighReal)
+                {
+                    float bx = XOf(runs[i].Low);
+                    g.DrawLine(brk, bx - 3, SpectrumHeight + AxisHeight - 1, bx + 1, SpectrumHeight + 1);
+                    g.DrawLine(brk, bx + 1, SpectrumHeight + AxisHeight - 1, bx + 5, SpectrumHeight + 1);
+                }
+                for (double f = Math.Ceiling(lo / step) * step; f < hi; f += step)
+                {
+                    float x = XOf(f);
+                    g.DrawLine(tick, x, SpectrumHeight, x, SpectrumHeight + 3);
+                    string label = (f / 1e6).ToString(step < 10_000 ? "0.0000" : step < 100_000 ? "0.000" : "0.00");
+                    TextRenderer.DrawText(g, label, font, new Point((int)x + 2, SpectrumHeight), _theme.DimText);
+                }
             }
         }
         }
@@ -535,7 +599,7 @@ public sealed class WaterfallControl : Control
         if (_draggingLine && Math.Abs(e.X - _dragStart.X) > 1)
         {
             _moved = true;
-            double hz = Snap(CenterHz + OffsetAt(e.X));
+            double hz = Snap(Real(CenterHz + OffsetAt(e.X)));
             if (Math.Abs(hz - TunedHz) > 1)
             {
                 TunedHz = hz;
@@ -570,7 +634,7 @@ public sealed class WaterfallControl : Control
             else if (!_moved)
             {
                 // A plain click tunes there.
-                double hz = Snap(CenterHz + OffsetAt(e.X));
+                double hz = Snap(Real(CenterHz + OffsetAt(e.X)));
                 TunedHz = hz;
                 Invalidate();
                 TuneRequested?.Invoke(hz);
@@ -601,7 +665,7 @@ public sealed class WaterfallControl : Control
         {
             return;
         }
-        double hz = Math.Round((CenterHz + centre.Value) / 100) * 100;
+        double hz = Math.Round(Real(CenterHz + centre.Value) / 100) * 100;
         TunedHz = hz;
         Invalidate();
         TuneRequested?.Invoke(hz);
@@ -677,7 +741,7 @@ public sealed class WaterfallControl : Control
 
     private void ShowMenu(Point at)
     {
-        double hz = CenterHz + OffsetAt(at.X);
+        double hz = Real(CenterHz + OffsetAt(at.X));
         double tolerance = Math.Max(15_000, (_viewHighHz - _viewLowHz) / Math.Max(1, Width) * 8);
         Marker? near = Markers.OrderBy(m => Math.Abs(m.FrequencyHz - hz)).FirstOrDefault(m => Math.Abs(m.FrequencyHz - hz) < tolerance);
         var menu = new ContextMenuStrip();

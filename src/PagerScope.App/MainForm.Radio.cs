@@ -268,7 +268,7 @@ public sealed partial class MainForm
     private void ApplyZoomBar()
     {
         double span = ZoomSpan(_zoomBar.Value);
-        double centre = double.IsNaN(_waterfall.TunedHz) ? _waterfall.CenterHz + _waterfall.ViewCenterHz : _waterfall.TunedHz;
+        double centre = double.IsNaN(_waterfall.TunedHz) ? _waterfall.ViewCenterRealHz : _waterfall.TunedHz;
         _syncingZoom = true;
         try
         {
