@@ -228,11 +228,13 @@ public sealed partial class MainForm : Form
 
         BuildMenu();
         Controls.Add(_split);
+        Controls.Add(_touchTabs);
         Controls.Add(_scope);
         Controls.Add(_radioSplitter);
         Controls.Add(_radioPanel);
         Controls.Add(_touchRail);
         Controls.Add(top);
+        Controls.Add(_touchBar);
         Controls.Add(_menu);
         Controls.Add(_status);
         MainMenuStrip = _menu;
@@ -250,7 +252,7 @@ public sealed partial class MainForm : Form
         }
         grid.ColumnWidthChanged += (_, e) =>
         {
-            if (e.Column.AutoSizeMode != DataGridViewAutoSizeColumnMode.Fill)
+            if (e.Column.AutoSizeMode != DataGridViewAutoSizeColumnMode.Fill && !_touch)
             {
                 _settings.ColumnWidths[key + ":" + e.Column.HeaderText] = e.Column.Width;
             }
@@ -415,7 +417,8 @@ public sealed partial class MainForm : Form
 
     private void ApplyTheme()
     {
-        _theme = Theme.ByName(_themeName);
+        // Touch mode always uses the dark look, whatever theme is picked.
+        _theme = Theme.ByName(_touch ? "Dark" : _themeName);
         _theme.Apply(this);
         _scope.Theme = _theme;
         _waterfall.Theme = _theme;
@@ -423,6 +426,10 @@ public sealed partial class MainForm : Form
         _freqDisplay.Theme = _theme;
         UpdateSyncLabel();
         UpdateStartButtonColour();
+        if (_touch)
+        {
+            ApplyTouchGridColours();
+        }
     }
 
     // Start is a green "go" button and Stop a muted red one (Rob, 2026-12-11).
