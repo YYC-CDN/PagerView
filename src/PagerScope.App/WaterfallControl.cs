@@ -457,16 +457,10 @@ public sealed class WaterfallControl : Control
             using var font = new Font("Segoe UI", 10f, FontStyle.Bold);
             using var text = new SolidBrush(Color.FromArgb(150, 255, 255, 255));
             using var shadow = new SolidBrush(Color.FromArgb(110, 0, 0, 0));
-            using var divider = new Pen(Color.FromArgb(90, 255, 255, 255)) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
-            float top = SpectrumHeight + AxisHeight;
             for (int i = 0; i < Sections.Count; i++)
             {
                 Section sec = Sections[i];
                 float x0 = XOf(sec.LowHz), x1 = XOf(sec.HighHz);
-                if (i > 0 && x0 > 0 && x0 < w)
-                {
-                    g.DrawLine(divider, x0, top, x0, Height);
-                }
                 float left = Math.Max(0, x0), right = Math.Min(w, x1);
                 SizeF size = g.MeasureString(sec.Text, font);
                 if (right - left < size.Width + 12)
