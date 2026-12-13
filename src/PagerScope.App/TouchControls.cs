@@ -43,7 +43,7 @@ internal static class TouchStyle
     }
 }
 
-internal enum TouchIcon { None, Waterfall, Channels, Dongle, Stats, Rules, ZoomIn, ZoomOut, Newest, Exit, Menu }
+internal enum TouchIcon { None, Waterfall, Channels, Dongle, Stats, Rules, ZoomIn, ZoomOut, Newest, Exit, Menu, Settings }
 
 internal class TouchButton : Control
 {
@@ -173,6 +173,15 @@ internal class TouchButton : Control
                 g.DrawLine(pen, P(0.15f, 0.12f), P(0.85f, 0.12f));
                 g.DrawLine(pen, P(0.5f, 0.3f), P(0.5f, 0.9f));
                 g.DrawLines(pen, new[] { P(0.25f, 0.55f), P(0.5f, 0.3f), P(0.75f, 0.55f) });
+                break;
+            case TouchIcon.Settings:
+                // A gear: ring plus eight teeth.
+                g.DrawEllipse(pen, l + 0.28f * w, t + 0.28f * h, 0.44f * w, 0.44f * h);
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4;
+                    g.DrawLine(pen, P(0.5f + 0.3f * (float)Math.Cos(a), 0.5f + 0.3f * (float)Math.Sin(a)), P(0.5f + 0.46f * (float)Math.Cos(a), 0.5f + 0.46f * (float)Math.Sin(a)));
+                }
                 break;
             case TouchIcon.Exit:
                 g.DrawRectangle(pen, l + 0.1f * w, t + 0.15f * h, 0.8f * w, 0.7f * h);

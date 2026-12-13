@@ -486,17 +486,22 @@ public sealed partial class MainForm : Form
         file.DropDownItems.Add("Decode a recording...", null, async (_, _) => await DecodeFileAsync());
         _recordItem.Click += (_, _) => ToggleRecording();
         file.DropDownItems.Add(_recordItem);
-        file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add(MenuToggle(_logToFile));
+        // 0.10.7: the set-and-forget options live in File > Settings... now (Rob: the menus were getting busy).
+        _settingItems.Clear();
+        _settingShortcuts.Clear();
         var restore = new ToolStripMenuItem("Bring back the last 12 hours of pages at start") { CheckOnClick = true, Checked = _settings.RestorePages };
         restore.CheckedChanged += (_, _) => { _settings.RestorePages = restore.Checked; _settings.Save(); };
-        file.DropDownItems.Add(restore);
-        file.DropDownItems.Add("Open log folder", null, (_, _) => OpenLogFolder());
-        file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add("Back up settings and rules...", null, (_, _) => BackUpSettings());
-        file.DropDownItems.Add("Restore from a backup...", null, (_, _) => RestoreSettings());
+        AddSetting("General", SettingToggle.From(restore, "When PagerView opens, the pages from the last 12 hours are shown again from the log."));
+        AddSetting("General", SettingToggle.From(_logToFile, "Every page is written to a text file per day in the log folder (needed for the Favorites report)."));
+        AddSetting("General", new SettingButtons("", null, new (Func<string>, Action)[] { (() => "Open log folder", OpenLogFolder) }));
+        AddSetting("Backup", new SettingHeading("Back up and restore"));
+        AddSetting("Backup", new SettingButtons("", "One zip with your settings, saved frequencies, favorites and ignore rules, dongles, statistics and email setup. "
+            + "Restoring saves your current setup first (\"before-restore\" in Documents\\PagerView\\Backups), so it can be undone.",
+            new (Func<string>, Action)[] { (() => "Back up now...", BackUpSettings), (() => "Restore from a backup...", RestoreSettings) }));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
+        file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add(new ToolStripMenuItem("Settings...", null, (_, _) => ShowSettings(null), Keys.Control | Keys.Oemcomma) { ShortcutKeyDisplayString = "Ctrl+," });
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
 
@@ -514,7 +519,9 @@ public sealed partial class MainForm : Form
             _themeItems.Add(item);
             themeMenu.DropDownItems.Add(item);
         }
-        view.DropDownItems.Add(themeMenu);
+        string[] themeNames = { "Dark", "Windows95", "Vista" };
+        AddSetting("Display", new SettingChoice("Theme", null, new[] { "Dark", "Windows 95 (grey)", "Vista" },
+            () => Array.IndexOf(themeNames, _themeName), i => SetTheme(themeNames[i])));
         ToolStripMenuItem waterfallItem = MenuToggle(_showRadio);
         waterfallItem.ShortcutKeys = Keys.F9;
         view.DropDownItems.Add(waterfallItem);
@@ -522,42 +529,26 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(MenuToggle(_showScope));
         view.DropDownItems.Add(new ToolStripSeparator());
 
-        var hide = new ToolStripMenuItem("Hide pages");
-        hide.DropDownItems.Add(MenuToggle(_hideErrors));
-        hide.DropDownItems.Add(MenuToggle(_hideUnreadable));
-        hide.DropDownItems.Add(MenuToggle(_hideTests));
-        hide.DropDownItems.Add(MenuToggle(_hideNumeric));
-        hide.DropDownItems.Add(MenuToggle(_hideTone));
-        view.DropDownItems.Add(hide);
         view.DropDownItems.Add(MenuToggle(_showHidden));
-
-        var repeats = new ToolStripMenuItem("Repeated pages");
-        repeats.DropDownItems.Add(MenuToggle(_groupSame));
-        repeats.DropDownItems.Add(MenuToggle(_dropDuplicates));
-        var window = new ToolStripMenuItem("Same page if repeated within");
-        foreach (int min in new[] { 2, 5, 10, 15, 30 })
-        {
-            var item = new ToolStripMenuItem($"{min} minutes") { Tag = min };
-            item.Click += (_, _) => { _settings.SamePageMinutes = min; _settings.Save(); };
-            window.DropDownItems.Add(item);
-        }
-        window.DropDownOpening += (_, _) =>
-        {
-            foreach (ToolStripMenuItem i in window.DropDownItems.OfType<ToolStripMenuItem>())
-            {
-                i.Checked = (int)i.Tag! == _settings.SamePageMinutes;
-            }
-        };
-        repeats.DropDownItems.Add(window);
-        view.DropDownItems.Add(repeats);
-
-        var columns = new ToolStripMenuItem("Columns");
-        columns.DropDownItems.Add(MenuToggle(_showFrequency));
-        columns.DropDownItems.Add(MenuToggle(_showFreqName));
-        columns.DropDownItems.Add(MenuToggle(_showCapcode));
-        columns.DropDownItems.Add(MenuToggle(_showType));
-        columns.DropDownItems.Add(MenuToggle(_showLabel));
-        view.DropDownItems.Add(columns);
+        AddSetting("Pages", new SettingHeading("Hide pages"));
+        AddSetting("Pages", SettingToggle.From(_hideErrors));
+        AddSetting("Pages", SettingToggle.From(_hideUnreadable));
+        AddSetting("Pages", SettingToggle.From(_hideTests));
+        AddSetting("Pages", SettingToggle.From(_hideNumeric));
+        AddSetting("Pages", SettingToggle.From(_hideTone));
+        AddSetting("Pages", SettingToggle.From(_showHidden, "Also in the View menu."));
+        AddSetting("Pages", new SettingHeading("Repeated pages"));
+        AddSetting("Pages", SettingToggle.From(_groupSame));
+        AddSetting("Pages", SettingToggle.From(_dropDuplicates));
+        int[] minutes = { 2, 5, 10, 15, 30 };
+        AddSetting("Pages", new SettingChoice("Same page if repeated within", null, minutes.Select(m => $"{m} minutes").ToArray(),
+            () => Array.IndexOf(minutes, _settings.SamePageMinutes), i => { _settings.SamePageMinutes = minutes[i]; _settings.Save(); }));
+        AddSetting("Display", new SettingHeading("Columns"));
+        AddSetting("Display", SettingToggle.From(_showFrequency));
+        AddSetting("Display", SettingToggle.From(_showFreqName));
+        AddSetting("Display", SettingToggle.From(_showCapcode));
+        AddSetting("Display", SettingToggle.From(_showType));
+        AddSetting("Display", SettingToggle.From(_showLabel));
         view.DropDownItems.Add(new ToolStripSeparator());
         var fontMenu = new ToolStripMenuItem("Message font");
         fontMenu.DropDownItems.Add(new ToolStripMenuItem("Bigger", null, (_, _) => SetMessageFont(_settings.MessageFontName, Math.Min(36f, _settings.MessageFontSize + 1f)), Keys.Control | Keys.Shift | Keys.Oemplus));
@@ -606,15 +597,35 @@ public sealed partial class MainForm : Form
             }
             standard.Checked = IsMessageFont("Consolas", 9.5f);
         };
-        view.DropDownItems.Add(fontMenu);
+        // The font items keep their Ctrl+Shift shortcuts (handled in ProcessCmdKey, as they're not on a menu now).
+        foreach (ToolStripMenuItem item in fontMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.ShortcutKeys != Keys.None))
+        {
+            ToolStripMenuItem it = item;
+            _settingShortcuts[it.ShortcutKeys] = () => it.PerformClick();
+        }
+        AddSetting("Display", new SettingHeading("Message font"));
+        AddSetting("Display", new SettingButtons("", "Ctrl+Shift+Plus / Minus: bigger / smaller. Ctrl+Shift+1, 2, 3: your three saved fonts.", new (Func<string>, Action)[]
+        {
+            (() => "Bigger", () => SetMessageFont(_settings.MessageFontName, Math.Min(36f, _settings.MessageFontSize + 1f))),
+            (() => "Smaller", () => SetMessageFont(_settings.MessageFontName, Math.Max(6f, _settings.MessageFontSize - 1f))),
+            (() => "Choose font and size...", PickMessageFont),
+            (() => "Standard (Consolas 9.5)", () => SetMessageFont("Consolas", 9.5f)),
+        }));
+        AddSetting("Display", new SettingButtons("Saved fonts", null, Enumerable.Range(0, 3).Select(i => ((Func<string>)(() =>
+        {
+            var (name, size) = FontOption(i);
+            return $"{(IsMessageFont(name, size) ? "\u2714 " : "")}Option {i + 1}: {name} {size:0.#}";
+        }), (Action)(() => { var (name, size) = FontOption(i); SetMessageFont(name, size); }))).ToArray()));
+        AddSetting("Display", new SettingButtons("Save the current font as", null, Enumerable.Range(0, 3).Select(i => ((Func<string>)(() => $"Option {i + 1}"),
+            (Action)(() => save.DropDownItems[i].PerformClick()))).ToArray()));
         var ruleColours = new ToolStripMenuItem("Use rule colours") { CheckOnClick = true, Checked = _settings.UseRuleColours, AutoToolTip = false,
             ToolTipText = "Shows favorite pages in their rule's colour (set in the rules window's Colour column; PDW's label colours)." };
         ruleColours.CheckedChanged += (_, _) => { _settings.UseRuleColours = ruleColours.Checked; _settings.Save(); RebuildGrid(); };
-        view.DropDownItems.Add(ruleColours);
+        AddSetting("Display", new SettingHeading("Page lists"));
+        AddSetting("Display", SettingToggle.From(ruleColours));
+        AddSetting("Display", SettingToggle.From(_newestFirst));
+        AddSetting("Display", SettingToggle.From(_autoScroll));
         view.DropDown.ShowItemToolTips = true;
-        view.DropDownItems.Add(MenuToggle(_newestFirst));
-        view.DropDownItems.Add(MenuToggle(_autoScroll));
-        view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Statistics...", null, (_, _) => ShowStatistics(), Keys.Control | Keys.T));
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
@@ -630,9 +641,12 @@ public sealed partial class MainForm : Form
         useIgnore.CheckedChanged += (_, _) => _settings.UseIgnoreRules = useIgnore.Checked;
         filters.DropDownOpening += (_, _) => useIgnore.Checked = _settings.UseIgnoreRules;
         filters.DropDownItems.Add(useIgnore);
+        AddSetting("Pages", new SettingHeading("Rules"));
+        AddSetting("Pages", new SettingToggle("Use ignore rules", "Also in the Favorites menu.", () => _settings.UseIgnoreRules, v => useIgnore.Checked = v));
         var beep = new ToolStripMenuItem("Beep on a favorite") { CheckOnClick = true, Checked = _settings.BeepOnFavorite };
         beep.CheckedChanged += (_, _) => _settings.BeepOnFavorite = beep.Checked;
-        filters.DropDownItems.Add(beep);
+        AddSetting("Alerts", new SettingHeading("Favorites"));
+        AddSetting("Alerts", SettingToggle.From(beep, "Plays the favorite sound when a page matches a favorite rule."));
         var sound = new ToolStripMenuItem("Favorite sound");
         var disamb = new ToolStripMenuItem("Speech Disambiguation (Windows)") { Tag = DisambiguationWav };
         var excl = new ToolStripMenuItem("Windows exclamation") { Tag = "" };
@@ -656,8 +670,23 @@ public sealed partial class MainForm : Form
             disamb.Checked = string.Equals(_settings.FavoriteSound, DisambiguationWav, StringComparison.OrdinalIgnoreCase) && disamb.Enabled;
             excl.Checked = !disamb.Checked && (_settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound));
         };
-        filters.DropDownItems.Add(sound);
-        filters.DropDownItems.Add("Email alerts...", null, (_, _) => EditEmailAlerts());
+        AddSetting("Alerts", new SettingChoice("Favorite sound", null, new[] { "Speech Disambiguation (Windows)", "Windows exclamation", "A .wav file of your own..." },
+            () => string.Equals(_settings.FavoriteSound, DisambiguationWav, StringComparison.OrdinalIgnoreCase) && File.Exists(DisambiguationWav) ? 0
+                : _settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound) ? 1 : 2,
+            i =>
+            {
+                if (i == 0) SetFavoriteSound(DisambiguationWav);
+                else if (i == 1) SetFavoriteSound("");
+                else sound.DropDownItems[2].PerformClick();
+            }));
+        AddSetting("Alerts", new SettingButtons("", null, new (Func<string>, Action)[]
+        {
+            (() => "Play it", PlayFavoriteSound),
+            (() => "Choose a .wav file...", () => sound.DropDownItems[2].PerformClick()),
+        }));
+        AddSetting("Alerts", new SettingHeading("Email"));
+        AddSetting("Alerts", new SettingButtons("", "Sends an email when a page matches a rule with Email ticked in the rules window.",
+            new (Func<string>, Action)[] { (() => "Email alerts...", EditEmailAlerts) }));
         filters.DropDownItems.Add(new ToolStripSeparator());
         filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
         filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
@@ -684,7 +713,9 @@ public sealed partial class MainForm : Form
                           "If there is one, you choose: Update now, Skip this version, or Later.",
         };
         autoUpdate.CheckedChanged += (_, _) => _settings.CheckUpdatesAtStart = autoUpdate.Checked;
-        help.DropDownItems.Add(autoUpdate);
+        AddSetting("General", new SettingHeading("Updates"));
+        AddSetting("General", SettingToggle.From(autoUpdate));
+        AddSetting("General", new SettingButtons("", null, new (Func<string>, Action)[] { (() => "Check for updates now...", () => CheckForUpdates(true)) }));
         help.DropDown.ShowItemToolTips = true;
         help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("About PagerView", null, (_, _) =>

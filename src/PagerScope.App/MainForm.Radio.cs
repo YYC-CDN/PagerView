@@ -365,7 +365,7 @@ public sealed partial class MainForm
             ToolTipText = "Starts listening on your channels as soon as PagerView opens, as if you clicked Start.",
         };
         autoStart.CheckedChanged += (_, _) => { _settings.AutoStart = autoStart.Checked; _settings.Save(); };
-        radio.DropDownItems.Add(autoStart);
+        AddSetting("General", SettingToggle.From(autoStart), first: true);
         var pocsag = new ToolStripMenuItem("Also decode POCSAG")
         {
             CheckOnClick = true,
@@ -386,7 +386,8 @@ public sealed partial class MainForm
                 h.DecodePocsag = pocsag.Checked;
             }
         };
-        radio.DropDownItems.Add(pocsag);
+        AddSetting("Radio", new SettingHeading("Decoding"));
+        AddSetting("Radio", SettingToggle.From(pocsag));
         var scanAll = new ToolStripMenuItem("Decode everything in the window")
         {
             CheckOnClick = true,
@@ -406,7 +407,7 @@ public sealed partial class MainForm
             }
             _statusText.Text = scanAll.Checked ? "Decoding everything the dongles cover. Pages show their frequency; View > Statistics shows which are busiest." : "Decoding only your channels.";
         };
-        radio.DropDownItems.Add(scanAll);
+        AddSetting("Radio", SettingToggle.From(scanAll, "Also listens on every 12.5 kHz channel each dongle covers (about 150 per dongle) and shows pages from any that come alive. Uses a lot of CPU."));
         var shared = new ToolStripMenuItem("Shared front end (uses much less CPU)")
         {
             CheckOnClick = true,
@@ -434,7 +435,7 @@ public sealed partial class MainForm
                 _scope.SampleRate = _rate;
             }
         };
-        radio.DropDownItems.Add(shared);
+        AddSetting("Radio", SettingToggle.From(shared));
         radio.DropDown.ShowItemToolTips = true;
         radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
@@ -442,7 +443,8 @@ public sealed partial class MainForm
         radio.DropDownItems.Add("Rename the selected saved frequency...", null, (_, _) => RenameSavedFrequency());
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
         radio.DropDownItems.Add(new ToolStripSeparator());
-        radio.DropDownItems.Add(MenuToggle(_autoGain));
+        AddSetting("Radio", new SettingHeading("Dongle"));
+        AddSetting("Radio", SettingToggle.From(_autoGain, "The dongle's own gain control. Untick to set the gain with the Gain slider."));
         var digitalAgc = new ToolStripMenuItem("Extra digital gain (RTL AGC)")
         {
             CheckOnClick = true,
@@ -461,13 +463,12 @@ public sealed partial class MainForm
                 r.Sdr.SetGain(r.Setting.GainTenths, _settings.DigitalAgc);
             }
         };
-        radio.DropDownItems.Add(digitalAgc);
-        radio.DropDownItems.Add(MenuToggle(_biasTee));
+        AddSetting("Radio", SettingToggle.From(digitalAgc));
+        AddSetting("Radio", SettingToggle.From(_biasTee, "Powers an LNA or active antenna through the coax. Leave off with a plain antenna."));
         radio.DropDownItems.Add(new ToolStripMenuItem("Dongles...", null, (_, _) => ShowDongles()) { ToolTipText = "Use more than one RTL-SDR dongle to cover channels more than 2 MHz apart." });
         radio.DropDownItems.Add(new ToolStripMenuItem("Change a dongle's serial number...", null, (_, _) => RunSerialWizard()) { ToolTipText = "Step by step: give a dongle its own serial number so several dongles can be told apart." });
-        var ppm = new ToolStripMenuItem("Frequency correction (PPM)...", null, (_, _) => SetPpm());
-        radio.DropDownOpening += (_, _) => ppm.Text = $"Frequency correction (PPM: {_ppm.Value})...";
-        radio.DropDownItems.Add(ppm);
+        AddSetting("Radio", new SettingButtons("Frequency correction", "Corrects a dongle whose frequency is a little off (parts per million).",
+            new (Func<string>, Action)[] { (() => $"PPM: {_ppm.Value}...", SetPpm) }));
         return radio;
     }
 
@@ -487,6 +488,8 @@ public sealed partial class MainForm
         };
         waterfall.DropDownItems.Add(new ToolStripSeparator());
         waterfall.DropDownItems.Add(combined);
+        AddSetting("Display", new SettingHeading("Waterfall"));
+        AddSetting("Display", SettingToggle.From(combined, "With more than one dongle, show everything they cover in one wide waterfall. Also in View > Waterfall."));
         return waterfall;
     }
 

@@ -75,6 +75,7 @@ public sealed partial class MainForm
         Add(new TouchButton { Text = "Dongles", Icon = TouchIcon.Dongle }, ShowDongles);
         Add(new TouchButton { Text = "Statistics", Icon = TouchIcon.Stats }, ShowStatistics);
         Add(new TouchButton { Text = "Rules", Icon = TouchIcon.Rules }, () => EditFilters(null));
+        Add(new TouchButton { Text = "Settings", Icon = TouchIcon.Settings }, () => ShowSettings(null));
         Add(new TouchButton { Text = "Zoom in", Icon = TouchIcon.ZoomIn }, () => _waterfall.Zoom(2));
         Add(new TouchButton { Text = "Zoom out", Icon = TouchIcon.ZoomOut }, () => _waterfall.Zoom(0.5));
         Add(new TouchButton { Text = "Newest", Icon = TouchIcon.Newest }, ShowNewestPage);
