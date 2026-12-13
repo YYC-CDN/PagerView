@@ -12,15 +12,26 @@ public sealed class MessageViewForm : Form
 {
     private static readonly Regex UrlPattern = new(@"(https?://|www\.)[^\s<>""|]+", RegexOptions.IgnoreCase);
 
-    public MessageViewForm(PagerMessage m, string? label, Theme theme, IReadOnlyList<string>? others = null, FilterRule? rule = null)
+    // touch (0.10.6, Rob 2026-12-12): opened from touch mode, so it gets the same dark look, big text and big
+    // finger-sized buttons, and the carrier name on top. carrier = the channel's saved name (or MHz).
+    public MessageViewForm(PagerMessage m, string? label, Theme theme, IReadOnlyList<string>? others = null, FilterRule? rule = null, bool touch = false, string? carrier = null)
     {
         Text = "Page from " + m.CapcodeText;
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(640, 380);
         MinimumSize = new Size(360, 220);
-        BackColor = theme.Back;
-        ForeColor = theme.Text;
+        if (touch)
+        {
+            // Big, but always fits the screen it opens on.
+            Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Size = new Size(Math.Min(1000, work.Width * 9 / 10), Math.Min(720, work.Height * 85 / 100));
+            MinimumSize = new Size(Math.Min(520, work.Width), Math.Min(400, work.Height));
+        }
+        Color back = touch ? TouchStyle.Back : theme.Back;
+        Color panel = touch ? TouchStyle.Panel : theme.GridBack;
+        BackColor = back;
+        ForeColor = touch ? TouchStyle.Text : theme.Text;
         KeyPreview = true;
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
 
@@ -49,19 +60,41 @@ public sealed class MessageViewForm : Form
             Multiline = true,
             WordWrap = true,
             BorderStyle = BorderStyle.None,
-            BackColor = theme.Back,
-            ForeColor = theme.DimText,
+            BackColor = back,
+            ForeColor = touch ? TouchStyle.Muted : theme.DimText,
             Dock = DockStyle.Fill,
             TabStop = false,
         };
-        var topPanel = new Panel { Dock = DockStyle.Top, Padding = new Padding(8, 6, 8, 4), BackColor = theme.Back };
+        if (touch)
+        {
+            top.Font = new Font("Segoe UI", 12f);
+        }
+        var topPanel = new Panel { Dock = DockStyle.Top, Padding = touch ? new Padding(18, 4, 18, 8) : new Padding(8, 6, 8, 4), BackColor = back };
         topPanel.Controls.Add(top);
+        Label? carrierLabel = null;
+        if (touch)
+        {
+            // Carrier first, big and cyan like the touch list.
+            carrierLabel = new Label
+            {
+                Text = string.IsNullOrWhiteSpace(carrier) ? (m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000") + " MHz" : "Page") : carrier,
+                Dock = DockStyle.Top,
+                AutoSize = false,
+                Height = 48,
+                Padding = new Padding(16, 10, 16, 0),
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
+                ForeColor = TouchStyle.Cyan,
+                BackColor = back,
+                Tag = "keep-colour",
+                AutoEllipsis = true,
+            };
+        }
         void FitTop()
         {
             // Grow the header to fit its text at the current width (it wraps on narrow windows).
-            int width = Math.Max(100, ClientSize.Width - 16);
+            int width = Math.Max(100, ClientSize.Width - topPanel.Padding.Horizontal);
             Size need = TextRenderer.MeasureText(top.Text, top.Font, new Size(width, 0), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
-            topPanel.Height = need.Height + 14;
+            topPanel.Height = need.Height + topPanel.Padding.Vertical + 2;
         }
         Resize += (_, _) => FitTop();
         Load += (_, _) => FitTop();
@@ -74,60 +107,82 @@ public sealed class MessageViewForm : Form
             WordWrap = true,
             DetectUrls = true,
             BorderStyle = BorderStyle.None,
-            Font = new Font("Consolas", 11f),
-            BackColor = theme.GridBack,
-            ForeColor = theme.Text,
+            Font = touch ? new Font("Segoe UI", 20f) : new Font("Consolas", 11f),
+            BackColor = panel,
+            ForeColor = touch ? TouchStyle.Text : theme.Text,
             Text = body,
             ScrollBars = RichTextBoxScrollBars.Vertical,
         };
         box.LinkClicked += (_, e) => OpenLink(e.LinkText);
         Shown += (_, _) => { top.SelectionLength = 0; ActiveControl = box; };
-        var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8), BackColor = theme.GridBack };
+        var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = touch ? new Padding(20, 14, 12, 14) : new Padding(8), BackColor = panel };
         bodyPanel.Controls.Add(box);
 
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
-        var close = new Button { Text = "Close", Width = 90, DialogResult = DialogResult.Cancel };
-        var copyCap = new Button { Text = "Copy capcode", Width = 100 };
-        copyCap.Click += (_, _) => Clipboard.SetText(m.CapcodeText);
-        var addFav = new Button { Text = "Add capcode to favorites...", Width = 170 };
-        addFav.Click += (_, _) => { AddCapcodeToFavorites = true; Close(); };
-        var copy = new Button { Text = "Copy text", Width = 90 };
-        copy.Click += (_, _) => Clipboard.SetText(box.SelectionLength > 0 ? box.SelectedText : body);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 6, 6, 2), BackColor = back };
         // Close sits alone on the bottom row, bottom-right (Rob: it's the most used button).
-        var closeRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 0, 6, 6) };
+        var closeRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 0, 6, 6), BackColor = back };
+        if (touch)
+        {
+            buttons.Padding = new Padding(12, 10, 12, 4);
+            closeRow.Padding = new Padding(12, 4, 12, 12);
+        }
+        // Normal buttons, or big rounded finger-sized ones in touch mode.
+        Control MakeButton(string text, int width, Action? click)
+        {
+            Control b;
+            if (touch)
+            {
+                b = new TouchButton { Text = text, Size = new Size(Math.Max(170, width + 70), 64), Margin = new Padding(6) };
+            }
+            else
+            {
+                var nb = new Button { Text = text, Width = width, AutoSize = true };
+                nb.MinimumSize = new Size(width, 0);
+                theme.Apply(nb);
+                b = nb;
+            }
+            if (click != null)
+            {
+                b.Click += (_, _) => click();
+            }
+            return b;
+        }
+        Control close = MakeButton("Close", 90, touch ? new Action(Close) : null);
+        if (close is Button closeButton)
+        {
+            closeButton.DialogResult = DialogResult.Cancel;
+            CancelButton = closeButton;
+        }
+        else if (close is TouchButton tb)
+        {
+            tb.Fill = TouchStyle.Blue;
+            tb.Edge = TouchStyle.Blue;
+            tb.Size = new Size(240, 72);
+            tb.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
+        }
         closeRow.Controls.Add(close);
-        buttons.Padding = new Padding(6, 6, 6, 2);
-        buttons.Controls.Add(copy);
-        buttons.Controls.Add(copyCap);
-        buttons.Controls.Add(addFav);
+        buttons.Controls.Add(MakeButton("Copy text", 90, () => Clipboard.SetText(box.SelectionLength > 0 ? box.SelectedText : body)));
+        buttons.Controls.Add(MakeButton("Copy capcode", 100, () => Clipboard.SetText(m.CapcodeText)));
+        buttons.Controls.Add(MakeButton(touch ? "Add to favorites" : "Add capcode to favorites...", touch ? 120 : 170, () => { AddCapcodeToFavorites = true; Close(); }));
         if (rule != null)
         {
-            var showRule = new Button { Text = "Show this rule...", Width = 120 };
-            showRule.Click += (_, _) => { ShowMatchedRule = true; Close(); };
-            buttons.Controls.Add(showRule);
+            buttons.Controls.Add(MakeButton(touch ? "Show rule" : "Show this rule...", touch ? 100 : 120, () => { ShowMatchedRule = true; Close(); }));
         }
         var links = UrlPattern.Matches(body).Select(x => x.Value.TrimEnd('.', ',', ')', '>')).Distinct().ToList();
         if (links.Count > 0)
         {
-            var open = new Button { Text = links.Count == 1 ? "Open link" : $"Open first link", Width = 110 };
-            open.Click += (_, _) => OpenLink(links[0]);
-            var copyLink = new Button { Text = "Copy link", Width = 90 };
-            copyLink.Click += (_, _) => Clipboard.SetText(links[0]);
-            buttons.Controls.Add(open);
-            buttons.Controls.Add(copyLink);
+            buttons.Controls.Add(MakeButton(links.Count == 1 ? "Open link" : "Open first link", 110, () => OpenLink(links[0])));
+            buttons.Controls.Add(MakeButton("Copy link", 90, () => Clipboard.SetText(links[0])));
         }
-        foreach (Button b in buttons.Controls.OfType<Button>().Append(close))
-        {
-            b.AutoSize = true;
-            b.MinimumSize = new Size(b.Width, 0);
-            theme.Apply(b);
-        }
-        CancelButton = close;
 
         Controls.Add(bodyPanel);
         Controls.Add(buttons);
         Controls.Add(closeRow);
         Controls.Add(topPanel);
+        if (carrierLabel != null)
+        {
+            Controls.Add(carrierLabel);
+        }
     }
 
     // Set when "Add capcode to favorites..." was pressed: the main window then opens the rules editor.

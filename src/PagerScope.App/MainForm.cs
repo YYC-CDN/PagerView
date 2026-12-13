@@ -374,7 +374,7 @@ public sealed partial class MainForm : Form
         {
             string? label = grid.SelectedRows[0].Cells[ColLabel].Value as string;
             Entry? entry = _all.FirstOrDefault(x => ReferenceEquals(x.Message, m));
-            using var view = new MessageViewForm(m, label, _theme, entry?.Others, entry?.Favorite);
+            using var view = new MessageViewForm(m, label, _theme, entry?.Others, entry?.Favorite, _touch, m.FrequencyHz > 0 ? ChannelName(m.FrequencyHz) : null);
             view.ShowDialog(this);
             if (view.ShowMatchedRule && entry?.Favorite != null)
             {
