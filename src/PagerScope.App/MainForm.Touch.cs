@@ -78,7 +78,7 @@ public sealed partial class MainForm
         Add(new TouchButton { Text = "Zoom in", Icon = TouchIcon.ZoomIn }, () => _waterfall.Zoom(2));
         Add(new TouchButton { Text = "Zoom out", Icon = TouchIcon.ZoomOut }, () => _waterfall.Zoom(0.5));
         Add(new TouchButton { Text = "Newest", Icon = TouchIcon.Newest }, ShowNewestPage);
-        Add(new TouchButton { Text = "Normal view", Icon = TouchIcon.Exit }, () => ApplyTouch(false));
+        Add(new TouchButton { Text = "Normal", Icon = TouchIcon.Exit }, () => ApplyTouch(false));
         _touchRail.Controls.Add(flow);
         _touchRail.Paint += (_, e) =>
         {
@@ -419,25 +419,56 @@ public sealed partial class MainForm
         e.Handled = true;
     }
 
-    // The menus (behind ☰) get bigger text in touch mode, including ones opened later.
+    // The menus (behind ☰) get bigger text in touch mode, including ones opened later. Sizes always come from
+    // the normal menu font (never from an already-enlarged one, which compounded and stuck after leaving touch
+    // mode), and leaving puts back each item's own font from before touch mode was first turned on.
     private void ScaleMenu(ToolStripItemCollection items, bool on)
+    {
+        CaptureMenuFonts(items);
+        ApplyMenuFonts(items, on);
+    }
+
+    private void CaptureMenuFonts(ToolStripItemCollection items)
     {
         foreach (ToolStripItem item in items)
         {
-            if (!_menuFonts.TryGetValue(item, out Font? orig))
+            if (!_menuFonts.ContainsKey(item) && !_touch)
             {
-                orig = item.Font;
-                _menuFonts[item] = orig;
+                _menuFonts[item] = item.Font;
             }
-            item.Font = on ? new Font(orig.FontFamily, orig.SizeInPoints * 1.5f, orig.Style) : orig;
+            if (item is ToolStripMenuItem mi && mi.HasDropDown)
+            {
+                CaptureMenuFonts(mi.DropDownItems);
+            }
+        }
+    }
+
+    private void ApplyMenuFonts(ToolStripItemCollection items, bool on)
+    {
+        float baseSize = (SystemFonts.MenuFont ?? Font).SizeInPoints;
+        foreach (ToolStripItem item in items)
+        {
+            if (on)
+            {
+                Font current = _menuFonts.TryGetValue(item, out Font? orig) ? orig : item.Font;
+                item.Font = new Font(current.FontFamily, baseSize * 1.5f, current.Style);
+            }
+            else if (_menuFonts.TryGetValue(item, out Font? orig))
+            {
+                item.Font = orig;
+            }
+            else
+            {
+                item.ResetFont();
+            }
             if (item is ToolStripMenuItem mi && mi.HasDropDown)
             {
                 ToolStripDropDown dd = mi.DropDown;
                 if (_scaledDropDowns.Add(dd))
                 {
-                    dd.Opening += (_, _) => ScaleMenu(dd.Items, _touch);
+                    dd.Opening += (_, _) => ApplyMenuFonts(dd.Items, _touch);
                 }
-                ScaleMenu(dd.Items, on);
+                ApplyMenuFonts(dd.Items, on);
             }
         }
     }
