@@ -501,8 +501,6 @@ public sealed partial class MainForm : Form
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
         file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add(new ToolStripMenuItem("Settings...", null, (_, _) => ShowSettings(null), Keys.Control | Keys.Oemcomma) { ShortcutKeyDisplayString = "Ctrl+," });
-        file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
 
         _startItem.ShortcutKeys = Keys.F5;
@@ -729,6 +727,9 @@ public sealed partial class MainForm : Form
         _menu.Items.Add(BuildRadioMenu());
         _menu.Items.Add(view);
         _menu.Items.Add(filters);
+        // Settings is its own top-level item (Rob, 2026-12-13), one click opens the window. Ctrl+, too.
+        _menu.Items.Add(new ToolStripMenuItem("&Settings", null, (_, _) => ShowSettings(null)) { ToolTipText = "All the options (Ctrl+,)" });
+        _settingShortcuts[Keys.Control | Keys.Oemcomma] = () => ShowSettings(null);
         _menu.Items.Add(help);
         BuildTouch();
         StickyMenus.Attach(_menu);
