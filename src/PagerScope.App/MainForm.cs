@@ -63,8 +63,8 @@ public sealed partial class MainForm : Form
     private readonly CheckBox _showScope = new() { Text = "Signal monitor" };
     private readonly SignalScope _scope = new() { Dock = DockStyle.Top, Height = 120 };
     private readonly SplitContainer _split = new() { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6, FixedPanel = FixedPanel.None };
-    private readonly DataGridView _grid = new();
-    private readonly DataGridView _favGrid = new();
+    private readonly TouchGrid _grid = new();
+    private readonly TouchGrid _favGrid = new();
     private readonly Label _favTitle = new() { Text = "  Favorites", Dock = DockStyle.Top, Height = 22, TextAlign = ContentAlignment.MiddleLeft, Tag = "pane-title" };
     private readonly Font _boldFont = new("Consolas", 9.5f, FontStyle.Bold);
     private readonly MenuStrip _menu = new();
@@ -231,6 +231,7 @@ public sealed partial class MainForm : Form
         Controls.Add(_scope);
         Controls.Add(_radioSplitter);
         Controls.Add(_radioPanel);
+        Controls.Add(_touchRail);
         Controls.Add(top);
         Controls.Add(_menu);
         Controls.Add(_status);
@@ -277,7 +278,7 @@ public sealed partial class MainForm : Form
     {
         try
         {
-            var f = new Font(_settings.MessageFontName, Math.Clamp(_settings.MessageFontSize, 6f, 36f));
+            var f = new Font(_settings.MessageFontName, Math.Clamp(_settings.MessageFontSize + (_touch ? 4f : 0f), 6f, 40f));
             // Windows quietly swaps in another font when the name isn't installed; fall back to Consolas then.
             if (string.Equals(f.Name, _settings.MessageFontName, StringComparison.OrdinalIgnoreCase))
             {
@@ -288,7 +289,7 @@ public sealed partial class MainForm : Form
         catch (ArgumentException)
         {
         }
-        return new Font("Consolas", Math.Clamp(_settings.MessageFontSize, 6f, 36f));
+        return new Font("Consolas", Math.Clamp(_settings.MessageFontSize + (_touch ? 4f : 0f), 6f, 40f));
     }
 
     private (string Name, float Size) FontOption(int i)
@@ -319,7 +320,8 @@ public sealed partial class MainForm : Form
         {
             return;
         }
-        SetMessageFont(dlg.Font.Name, dlg.Font.Size);
+        // Touch mode shows the font 4 pt bigger; save the normal size.
+        SetMessageFont(dlg.Font.Name, Math.Max(6f, dlg.Font.SizeInPoints - (_touch ? 4f : 0f)));
     }
 
     private void SetMessageFont(string name, float size)
@@ -331,7 +333,7 @@ public sealed partial class MainForm : Form
         foreach (DataGridView grid in new[] { _grid, _favGrid })
         {
             grid.DefaultCellStyle.Font = MessageFont();
-            grid.RowTemplate.Height = grid.DefaultCellStyle.Font.Height + 7;
+            grid.RowTemplate.Height = grid.DefaultCellStyle.Font.Height + RowPad;
         }
         RebuildGrid();
         _statusText.Text = $"Message font: {_grid.DefaultCellStyle.Font.Name} {_grid.DefaultCellStyle.Font.SizeInPoints:0.#} pt";
@@ -348,7 +350,7 @@ public sealed partial class MainForm : Form
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
         grid.DefaultCellStyle.Font = MessageFont();
-        grid.RowTemplate.Height = grid.DefaultCellStyle.Font.Height + 7;
+        grid.RowTemplate.Height = grid.DefaultCellStyle.Font.Height + RowPad;
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
         grid.Columns.Add(Column("Date / time", 160));
         grid.Columns.Add(Column("MHz", 85));
@@ -677,6 +679,7 @@ public sealed partial class MainForm : Form
         _menu.Items.Add(view);
         _menu.Items.Add(filters);
         _menu.Items.Add(help);
+        BuildTouch();
         StickyMenus.Attach(_menu);
     }
 

@@ -109,6 +109,40 @@ public sealed class WaterfallControl : Control
         SetView(-SampleRate / 2, SampleRate / 2);
     }
 
+    // Touch (0.10.5): pinch to zoom around the fingers, drag a finger to pan. Taps still tune (they arrive as clicks).
+    private double _pinchDist;
+    private int _panX;
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == Gestures.WM_GESTURE && Gestures.TryRead(ref m, out Gestures.Info g) && (g.Id == Gestures.GID_ZOOM || g.Id == Gestures.GID_PAN))
+        {
+            Point at = PointToClient(g.Screen);
+            if (g.Id == Gestures.GID_ZOOM)
+            {
+                double dist = Math.Max(1, (double)(g.Arguments & 0xFFFFFFFF));
+                if ((g.Flags & Gestures.GF_BEGIN) == 0 && _pinchDist > 0)
+                {
+                    Zoom(dist / _pinchDist, OffsetAt(at.X));
+                }
+                _pinchDist = dist;
+            }
+            else
+            {
+                if ((g.Flags & Gestures.GF_BEGIN) == 0)
+                {
+                    double hzPerPixel = (_viewHighHz - _viewLowHz) / Math.Max(1, Width);
+                    double shift = -(at.X - _panX) * hzPerPixel;
+                    SetView(_viewLowHz + shift, _viewHighHz + shift);
+                }
+                _panX = at.X;
+            }
+            Gestures.Done(ref m);
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
     public void Zoom(double factor, double aroundOffsetHz = double.NaN)
     {
         double mid = double.IsNaN(aroundOffsetHz) ? (_viewLowHz + _viewHighHz) / 2 : aroundOffsetHz;
