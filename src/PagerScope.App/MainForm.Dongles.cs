@@ -538,8 +538,7 @@ public sealed partial class MainForm
             {
                 int n = r.Engine.Channels.Count;
                 // Serial number first, so it's clear which stick is which (Rob, 2026-12-12: "is it 0222 or 0333?").
-                string serial = DeviceCache.TryGetValue(r.Index, out var d) && d.Serial.Length > 0 ? d.Serial : "";
-                string who = serial.Length > 0 ? "SN " + serial : $"Dongle {r.Number}";
+                string who = DongleName(r);
                 string text = $"{who}: {r.CenterHz / 1e6:0.000} MHz, {n} ch";
                 _dongleView.Items.Add(text);
                 widest = Math.Max(widest, TextRenderer.MeasureText(text, _dongleView.Font).Width + 24);
@@ -719,8 +718,35 @@ public sealed partial class MainForm
         FillDongleView();
     }
 
+    private static string DongleName(Radio r) =>
+        DeviceCache.TryGetValue(r.Index, out var d) && d.Serial.Length > 0 ? "SN " + d.Serial : $"Dongle {r.Number}";
+
+    // Labels each dongle's stretch of the waterfall with its serial number (split halfway between centres).
+    private void UpdateSections()
+    {
+        var sections = new List<WaterfallControl.Section>();
+        if (Combined)
+        {
+            List<Radio> sorted = _radios.OrderBy(r => r.CenterHz).ToList();
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                Radio r = sorted[i];
+                double low = i == 0 ? r.CenterHz - r.Engine.SampleRate / 2 : (sorted[i - 1].CenterHz + r.CenterHz) / 2;
+                double high = i == sorted.Count - 1 ? r.CenterHz + r.Engine.SampleRate / 2 : (r.CenterHz + sorted[i + 1].CenterHz) / 2;
+                sections.Add(new WaterfallControl.Section(low, high, DongleName(r)));
+            }
+        }
+        else if (_viewRadio != null && _radios.Count > 1)
+        {
+            Radio r = _viewRadio;
+            sections.Add(new WaterfallControl.Section(r.CenterHz - r.Engine.SampleRate / 2, r.CenterHz + r.Engine.SampleRate / 2, DongleName(r)));
+        }
+        _waterfall.Sections = sections;
+    }
+
     private void UpdateMarkers()
     {
+        UpdateSections();
         var synced = new HashSet<double>();
         foreach (RadioEngine.Channel c in AllRadioChannels)
         {
