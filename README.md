@@ -11,7 +11,7 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
-![PagerView decoding several FLEX channels](docs/screenshot-1.png)
+![PagerView 0.10.5 decoding with three dongles (Dark theme, message text blurred)](docs/gallery/theme-dark.png)
 
 ## Screenshots
 
@@ -28,7 +28,7 @@ PagerView 0.10.5 with three dongles. Message text is blurred. Click any picture 
   </tr>
   <tr>
     <td width="50%" align="center"><a href="docs/gallery/touch-hidden.png"><img src="docs/gallery/touch-hidden.png" alt="Touch mode, Hidden tab"></a><br><b>Touch mode</b>, Hidden tab (shows why each page was hidden)</td>
-    <td width="50%" align="center"><a href="docs/screenshot-2.png"><img src="docs/screenshot-2.png" alt="Favorites pane"></a><br><b>Favorites</b> pane</td>
+    <td width="50%" align="center"><a href="docs/gallery/touch-favorites.png"><img src="docs/gallery/touch-favorites.png" alt="Touch mode, Favorites tab"></a><br><b>Touch mode</b>, Favorites tab</td>
   </tr>
 </table>
 
