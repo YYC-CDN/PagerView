@@ -90,7 +90,9 @@ internal sealed class SettingsForm : Form
         }
         else
         {
-            var b = new Button { Text = "Close", Width = 90, AutoSize = true, DialogResult = DialogResult.Cancel };
+            // The window is modeless (Show, not ShowDialog), so DialogResult alone doesn't close it: close on click.
+            var b = new Button { Text = "Close", Width = 90, AutoSize = true };
+            b.Click += (_, _) => Close();
             CancelButton = b;
             close = b;
         }
