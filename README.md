@@ -13,6 +13,27 @@ It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
 ![PagerView decoding several FLEX channels](docs/screenshot-1.png)
 
+## Screenshots
+
+PagerView 0.10.5 with three dongles. Message text is blurred. Click any picture to see it full size.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/gallery/theme-dark.png"><img src="docs/gallery/theme-dark.png" alt="Dark theme"></a><br><b>Dark</b> theme</td>
+    <td width="50%" align="center"><a href="docs/gallery/theme-windows95.png"><img src="docs/gallery/theme-windows95.png" alt="Windows 95 theme"></a><br><b>Windows 95</b> theme</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/gallery/theme-vista.png"><img src="docs/gallery/theme-vista.png" alt="Vista theme"></a><br><b>Vista</b> theme</td>
+    <td width="50%" align="center"><a href="docs/gallery/touch-all.png"><img src="docs/gallery/touch-all.png" alt="Touch mode"></a><br><b>Touch mode</b>: carrier and message only</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/gallery/touch-hidden.png"><img src="docs/gallery/touch-hidden.png" alt="Touch mode, Hidden tab"></a><br><b>Touch mode</b>, Hidden tab (shows why each page was hidden)</td>
+    <td width="50%" align="center"><a href="docs/screenshot-2.png"><img src="docs/screenshot-2.png" alt="Favorites pane"></a><br><b>Favorites</b> pane</td>
+  </tr>
+</table>
+
+The combined waterfall across the top of each picture covers about 6 MHz from three RTL-SDRs side by side.
+
 ---
 
 ## Features
@@ -55,14 +76,10 @@ For touchscreen laptops such as a rugged Toughbook. Tap **Touch mode** on the me
 - The normal menus are one tap away behind the ☰ button.
 - Finger gestures work in either mode: pinch or drag the waterfall, and drag up or down to scroll the page lists.
 
-![Touch mode (message text blurred)](docs/touch-mode.png)
-
 ### Three looks (View > Theme)
 - **Dark**: the SDR#-style charcoal look, easy on the eyes at night.
 - **Windows 95**: silver 3D panels, raised buttons, navy highlights and solid black text on grey, for that classic feel.
 - **Vista**: a hand-drawn Aero look with a glossy toolbar band, buttons that glow blue under the mouse, a shiny green Start / red Stop pill, glass signal meters with the Vista progress-bar fill, and Explorer-style lists with a rounded pale-blue highlight.
-
-![Favorites pane](docs/screenshot-2.png)
 
 ### Favorites and ignore rules (PDW compatible)
 - **Imports your PDW `filters.ini`** (Favorites > Import PDW filters.ini...). PagerView keeps its own copy and never changes PDW's file.
