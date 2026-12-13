@@ -266,13 +266,19 @@ public sealed partial class MainForm
 
     private void ApplyTouch(bool on)
     {
+        // Remember each menu item's normal font BEFORE touch mode is marked on (0.10.6 captured too late, so
+        // nothing was remembered and the menu bar stayed huge after leaving touch mode).
+        if (on && !_touch)
+        {
+            CaptureMenuFonts(_menu.Items);
+        }
         _touch = on;
         _touchMenu.Text = on ? "Touch mode: ON" : "Touch mode";
         _touchMenu.Checked = on;
         SuspendLayout();
         try
         {
-            ScaleMenu(_menu.Items, on);
+            ApplyMenuFonts(_menu.Items, on);
             _touchBar.Visible = on;
             _touchRail.Visible = on;
             _touchTabs.Visible = on;
@@ -422,12 +428,6 @@ public sealed partial class MainForm
     // The menus (behind ☰) get bigger text in touch mode, including ones opened later. Sizes always come from
     // the normal menu font (never from an already-enlarged one, which compounded and stuck after leaving touch
     // mode), and leaving puts back each item's own font from before touch mode was first turned on.
-    private void ScaleMenu(ToolStripItemCollection items, bool on)
-    {
-        CaptureMenuFonts(items);
-        ApplyMenuFonts(items, on);
-    }
-
     private void CaptureMenuFonts(ToolStripItemCollection items)
     {
         foreach (ToolStripItem item in items)
@@ -459,7 +459,9 @@ public sealed partial class MainForm
             }
             else
             {
-                item.ResetFont();
+                // Not remembered (an item added later): set the normal size outright. ResetFont isn't enough,
+                // because a drop-down inherits its font from the (possibly still big) item that opened it.
+                item.Font = new Font((SystemFonts.MenuFont ?? Font).FontFamily, baseSize, item.Font.Style);
             }
             if (item is ToolStripMenuItem mi && mi.HasDropDown)
             {
