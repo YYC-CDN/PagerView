@@ -60,7 +60,7 @@ public sealed partial class MainForm
         };
 
         // ---- right rail ----
-        var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(0), BackColor = TouchStyle.Panel, Tag = "keep-colour" };
+        var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = false, Padding = new Padding(0), BackColor = TouchStyle.Panel, Tag = "keep-colour" };
         void Add(TouchButton b, Action act)
         {
             b.Size = new Size(118, 78);
@@ -81,6 +81,24 @@ public sealed partial class MainForm
         Add(new TouchButton { Text = "Newest", Icon = TouchIcon.Newest }, ShowNewestPage);
         Add(new TouchButton { Text = "Normal", Icon = TouchIcon.Exit }, () => ApplyTouch(false));
         _touchRail.Controls.Add(flow);
+        // Never scroll bars on the rail (Rob, 2026-12-13): the buttons shrink to fit the height instead.
+        void FitRail()
+        {
+            List<TouchButton> buttons = flow.Controls.OfType<TouchButton>().ToList();
+            if (buttons.Count == 0 || flow.ClientSize.Height <= 0)
+            {
+                return;
+            }
+            int gap = flow.ClientSize.Height < buttons.Count * 70 ? 4 : 10;
+            int h = Math.Clamp(flow.ClientSize.Height / buttons.Count - gap, 34, 78);
+            int w = Math.Max(60, flow.ClientSize.Width - 4);
+            foreach (TouchButton b in buttons)
+            {
+                b.Size = new Size(w, h);
+                b.Margin = new Padding(2, 0, 2, gap);
+            }
+        }
+        flow.Resize += (_, _) => FitRail();
         _touchRail.Paint += (_, e) =>
         {
             using var pen = new Pen(TouchStyle.Border);
