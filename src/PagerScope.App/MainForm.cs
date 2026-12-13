@@ -116,6 +116,15 @@ public sealed partial class MainForm : Form
             {
                 _statusText.Text = $"Updated to PagerView {Branding.Version}";
             }
+            if (Program.RestoredFrom != null)
+            {
+                _statusText.Text = "Restored from " + Program.RestoredFrom;
+                MessageBox.Show(this, "Settings and rules restored from\n" + Program.RestoredFrom, "Restore", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else if (Program.RestoreError != null)
+            {
+                MessageBox.Show(this, "The restore didn't work, so your settings were left as they were.\n\n" + Program.RestoreError, "Restore", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             if (_settings.AutoStart && !_running)
             {
                 var go = new System.Windows.Forms.Timer { Interval = 500 };
@@ -483,6 +492,10 @@ public sealed partial class MainForm : Form
         restore.CheckedChanged += (_, _) => { _settings.RestorePages = restore.Checked; _settings.Save(); };
         file.DropDownItems.Add(restore);
         file.DropDownItems.Add("Open log folder", null, (_, _) => OpenLogFolder());
+        file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add("Back up settings and rules...", null, (_, _) => BackUpSettings());
+        file.DropDownItems.Add("Restore from a backup...", null, (_, _) => RestoreSettings());
+        file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());

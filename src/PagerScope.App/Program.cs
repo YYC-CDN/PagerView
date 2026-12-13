@@ -7,6 +7,10 @@ internal static class Program
 {
     public static bool JustUpdated { get; private set; }
 
+    // Set after File > Restore from a backup... restarted PagerView: the zip's name, or the error.
+    public static string? RestoredFrom { get; private set; }
+    public static string? RestoreError { get; private set; }
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -25,6 +29,20 @@ internal static class Program
                 }
             }
             JustUpdated |= args[i] == "--updated";
+        }
+        // Restore a backup now, after the old copy has closed and before any settings are read.
+        int restore = Array.IndexOf(args, "--restore");
+        if (restore >= 0 && restore + 1 < args.Length)
+        {
+            try
+            {
+                Backup.Restore(args[restore + 1]);
+                RestoredFrom = Path.GetFileName(args[restore + 1]);
+            }
+            catch (Exception ex)
+            {
+                RestoreError = ex.Message;
+            }
         }
 
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
