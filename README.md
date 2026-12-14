@@ -174,13 +174,13 @@ and blur capcodes and message text before posting screenshots.
 PagerView is an early, actively developed hobby project, and it is free. Testers are very welcome: if something
 breaks or decodes oddly, press **F12** for a screenshot and open an [issue](../../issues) describing what happened.
 
-Built by a radio hobbyist in the USA, with coding help from Claude.
+Built by a radio hobbyist in Canada. 
 
 ---
 
 ## License
 
-Copyright (C) 2026 MrBungle.
+Copyright (C) 2026 MrBungle. Not the band, but me.
 
 PagerView is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License version 3](LICENSE) (or, at your option, any later version).
