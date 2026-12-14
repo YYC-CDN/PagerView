@@ -1962,10 +1962,10 @@ public sealed partial class MainForm : Form
         return text.Replace("<CR><LF>", "<LF>").Replace("<LF>", " | ").Replace("<CR>", " | ");
     }
 
-    private void AddRow(Entry e)
+    // One page as a grid row, styled, not yet in the grid. Used by AddRow and by RebuildGrid's batch add.
+    private DataGridViewRow BuildRow(Entry e, DataGridView grid, out object[] cells)
     {
         PagerMessage m = e.Message;
-        DataGridView grid = e.InFavPane ? _favGrid : _grid;
         string text = DisplayText(m.Text);
         if (m.HasErrors)
         {
@@ -1975,33 +1975,11 @@ public sealed partial class MainForm : Form
         {
             text = $"[hidden: {e.Hidden}]  {text}";
         }
-        object[] cells = { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), FreqCell(m.FrequencyHz), e.CapcodeCell, TypeName(m.Type), e.Favorite?.Label ?? "", text };
-        int i;
-        if (_newestFirst.Checked)
-        {
-            // Inserting at the top pushes everything down one row: keep the rows you're reading still.
-            int first = grid.Rows.Count > 0 ? grid.FirstDisplayedScrollingRowIndex : -1;
-            grid.Rows.Insert(0, cells);
-            i = 0;
-            if (first > 0)
-            {
-                try
-                {
-                    grid.FirstDisplayedScrollingRowIndex = first + 1;
-                }
-                catch (InvalidOperationException)
-                {
-                }
-            }
-        }
-        else
-        {
-            i = grid.Rows.Add(cells);
-        }
-        DataGridViewRow row = grid.Rows[i];
+        cells = new object[] { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), FreqCell(m.FrequencyHz), e.CapcodeCell, TypeName(m.Type), e.Favorite?.Label ?? "", text };
+        var row = new DataGridViewRow();
+        row.CreateCells(grid, cells);
+        row.Height = grid.RowTemplate.Height;
         row.Tag = m;
-        FitColumn(grid, ColFreq, (string)cells[ColFreq]);
-        FitColumn(grid, ColCapcode, (string)cells[ColCapcode]);
         if (e.Hidden != null)
         {
             row.DefaultCellStyle.ForeColor = _theme.DimText;
@@ -2028,6 +2006,35 @@ public sealed partial class MainForm : Form
                 row.DefaultCellStyle.ForeColor = c;
             }
         }
+        return row;
+    }
+
+    private void AddRow(Entry e)
+    {
+        DataGridView grid = e.InFavPane ? _favGrid : _grid;
+        DataGridViewRow row = BuildRow(e, grid, out object[] cells);
+        if (_newestFirst.Checked)
+        {
+            // Inserting at the top pushes everything down one row: keep the rows you're reading still.
+            int first = grid.Rows.Count > 0 ? grid.FirstDisplayedScrollingRowIndex : -1;
+            grid.Rows.Insert(0, row);
+            if (first > 0)
+            {
+                try
+                {
+                    grid.FirstDisplayedScrollingRowIndex = first + 1;
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+        }
+        else
+        {
+            grid.Rows.Add(row);
+        }
+        FitColumn(grid, ColFreq, (string)cells[ColFreq]);
+        FitColumn(grid, ColCapcode, (string)cells[ColCapcode]);
         if (e.InFavPane)
         {
             _favoriteCount++;
@@ -2126,14 +2133,55 @@ public sealed partial class MainForm : Form
         _favoriteCount = 0;
         _theme.ApplyGrid(_grid);
         _theme.ApplyGrid(_favGrid);
+        // 0.10.8: build all rows first and add them in one go. Adding thousands one at a time (each one
+        // inserted at the top, and each one measured for column width) froze the window for seconds whenever
+        // the lists were rebuilt, e.g. after closing a settings or rules window (Rob, 2026-12-13).
+        var mainRows = new List<DataGridViewRow>();
+        var favRows = new List<DataGridViewRow>();
+        string longFreq = "", longCap = "", longFavFreq = "", longFavCap = "";
         int start = Math.Max(0, _all.Count - MaxRows);
         for (int i = start; i < _all.Count; i++)
         {
-            if (Passes(_all[i]))
+            Entry e = _all[i];
+            if (!Passes(e))
             {
-                AddRow(_all[i]);
+                continue;
+            }
+            DataGridView grid = e.InFavPane ? _favGrid : _grid;
+            DataGridViewRow row = BuildRow(e, grid, out object[] cells);
+            string f = (string)cells[ColFreq], c = (string)cells[ColCapcode];
+            if (e.InFavPane)
+            {
+                favRows.Add(row);
+                if (f.Length > longFavFreq.Length) longFavFreq = f;
+                if (c.Length > longFavCap.Length) longFavCap = c;
+            }
+            else
+            {
+                mainRows.Add(row);
+                if (f.Length > longFreq.Length) longFreq = f;
+                if (c.Length > longCap.Length) longCap = c;
             }
         }
+        foreach (List<DataGridViewRow> rows in new[] { mainRows, favRows })
+        {
+            if (rows.Count > MaxRows)
+            {
+                rows.RemoveRange(0, rows.Count - MaxRows);
+            }
+            if (_newestFirst.Checked)
+            {
+                rows.Reverse();
+            }
+        }
+        _grid.Rows.AddRange(mainRows.ToArray());
+        _favGrid.Rows.AddRange(favRows.ToArray());
+        _shownCount = mainRows.Count;
+        _favoriteCount = favRows.Count;
+        FitColumn(_grid, ColFreq, longFreq);
+        FitColumn(_grid, ColCapcode, longCap);
+        FitColumn(_favGrid, ColFreq, longFavFreq);
+        FitColumn(_favGrid, ColCapcode, longFavCap);
         _grid.ResumeLayout();
         _favGrid.ResumeLayout();
         Restore(_grid, mainAtNewest, mainAnchor);

@@ -75,6 +75,12 @@ internal sealed class TouchGrid : DataGridView
     private int _lastY;
     private double _carry;
 
+    // Double-buffered: big lists repaint without flicker or stalls when windows move over them.
+    public TouchGrid()
+    {
+        DoubleBuffered = true;
+    }
+
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == Gestures.WM_GESTURE && Gestures.TryRead(ref m, out Gestures.Info g) && g.Id == Gestures.GID_PAN)
