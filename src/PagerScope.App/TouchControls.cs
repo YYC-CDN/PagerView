@@ -96,7 +96,7 @@ internal class TouchButton : Control
             g.DrawPath(pen, path);
         }
         Rectangle text = ClientRectangle;
-        // Too short for icon + text (rail buttons shrink on small screens): text only.
+        // Too short for icon + text (rail buttons shrink on small screens): show the text only.
         if (Icon != TouchIcon.None && (Text.Length == 0 || Height >= 58))
         {
             bool stacked = Text.Length > 0;
