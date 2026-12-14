@@ -114,6 +114,17 @@ public sealed class MessageViewForm : Form
             ScrollBars = RichTextBoxScrollBars.Vertical,
         };
         box.LinkClicked += (_, e) => OpenLink(e.LinkText);
+        // Free copying (Rob, 2026-12-13): drag with the mouse to highlight any part, then Ctrl+C or right-click > Copy.
+        // The highlight stays visible when a button is clicked, and Copy text copies just the highlighted part.
+        box.HideSelection = false;
+        top.HideSelection = false;
+        box.ContextMenuStrip = CopyMenu(box, body);
+        top.ContextMenuStrip = CopyMenu(top, top.Text);
+        box.KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.A) { box.SelectAll(); e.SuppressKeyPress = true; } };
+        top.KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.A) { top.SelectAll(); e.SuppressKeyPress = true; } };
+        TextBoxBase lastSelected = box;
+        box.SelectionChanged += (_, _) => { if (box.SelectionLength > 0) lastSelected = box; };
+        top.MouseUp += (_, _) => { if (top.SelectionLength > 0) lastSelected = top; };
         Shown += (_, _) => { top.SelectionLength = 0; ActiveControl = box; };
         var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = touch ? new Padding(20, 14, 12, 14) : new Padding(8), BackColor = panel };
         bodyPanel.Controls.Add(box);
@@ -161,7 +172,7 @@ public sealed class MessageViewForm : Form
             tb.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
         }
         closeRow.Controls.Add(close);
-        buttons.Controls.Add(MakeButton("Copy text", 90, () => Clipboard.SetText(box.SelectionLength > 0 ? box.SelectedText : body)));
+        buttons.Controls.Add(MakeButton("Copy text", 90, () => Clipboard.SetText(lastSelected.SelectionLength > 0 ? lastSelected.SelectedText : body)));
         buttons.Controls.Add(MakeButton("Copy capcode", 100, () => Clipboard.SetText(m.CapcodeText)));
         buttons.Controls.Add(MakeButton(touch ? "Add to favorites" : "Add capcode to favorites...", touch ? 120 : 170, () => { AddCapcodeToFavorites = true; Close(); }));
         if (rule != null)
@@ -190,6 +201,19 @@ public sealed class MessageViewForm : Form
 
     // Set when "Show this rule..." was pressed: the main window opens the rules editor on that rule.
     public bool ShowMatchedRule { get; private set; }
+
+    // Right-click menu for the text boxes: Copy (the highlighted part), Copy the whole message, Select all.
+    private static ContextMenuStrip CopyMenu(TextBoxBase box, string whole)
+    {
+        var menu = new ContextMenuStrip();
+        var copy = new ToolStripMenuItem("Copy", null, (_, _) => { if (box.SelectionLength > 0) Clipboard.SetText(box.SelectedText); }) { ShortcutKeyDisplayString = "Ctrl+C" };
+        menu.Items.Add(copy);
+        menu.Items.Add("Copy all of it", null, (_, _) => { if (whole.Length > 0) Clipboard.SetText(whole); });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Select all", null, (_, _) => { box.Focus(); box.SelectAll(); }) { ShortcutKeyDisplayString = "Ctrl+A" });
+        menu.Opening += (_, _) => copy.Enabled = box.SelectionLength > 0;
+        return menu;
+    }
 
     private void OpenLink(string url)
     {
