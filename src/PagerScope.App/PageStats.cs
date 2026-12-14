@@ -30,7 +30,7 @@ public sealed class PageStats
         public int Repeats { get; set; }
         public int Tests { get; set; }
         public int Unreadable { get; set; }
-        // Per frequency (Rob, 2026-12-12: which frequency is the busiest). Key = Hz rounded to 100 Hz.
+        // Per frequency (MrBungle, 2026-12-12: which frequency is the busiest). Key = Hz rounded to 100 Hz.
         public Dictionary<string, int> FreqDay { get; set; } = new();
         public Dictionary<string, int> FreqHour { get; set; } = new();
         public Dictionary<string, int> FreqShown { get; set; } = new();

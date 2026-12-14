@@ -57,7 +57,7 @@ internal static class Program
         splash.Log("PagerView " + Branding.Version + " starting...");
         Application.DoEvents();
 
-        // Airspy/SDR#-style: list each DLL as it loads (Rob, 2026-12-12).
+        // Airspy/SDR#-style: list each DLL as it loads (MrBungle, 2026-12-12).
         // The runtime's own DLLs are already in memory by now, so they are listed from the process first.
         AssemblyLoadEventHandler onLoad = (_, e) =>
         {

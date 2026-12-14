@@ -416,7 +416,7 @@ public sealed class RadioEngine : IDisposable
         }
         else
         {
-            // Since 0.10.0 (Rob, 2026-12-11): the waterfall and every channel run side by side on separate
+            // Since 0.10.0 (MrBungle, 2026-12-11): the waterfall and every channel run side by side on separate
             // CPU cores. Each channel has its own filter and decoders, so they share nothing but the input.
             // Since 0.10.2 the shared front end is one more job here, and spreads its channels over the cores too.
             if (_parallelBuffer.Length < iq.Length)

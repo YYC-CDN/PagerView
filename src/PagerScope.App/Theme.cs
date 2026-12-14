@@ -39,7 +39,7 @@ public sealed class Theme
     // Background of the Stopped / Searching light when it isn't green or yellow.
     public Color StatusBack { get; private init; }
 
-    // Day theme = Windows 95, at Rob's request (2026-12-11, "a bit more grey"): silver 3D face, grey
+    // Day theme = Windows 95, at MrBungle's request (2026-12-11, "a bit more grey"): silver 3D face, grey
     // lists and boxes, navy selection with white text, flat navy title bars, sunken frames.
     private static readonly Color ClassicFace = Color.FromArgb(192, 192, 192);
 
@@ -50,10 +50,10 @@ public sealed class Theme
         Back = ClassicFace,
         Panel = ClassicFace,
         Text = Color.Black,
-        // Darker than before: Rob found the page text too faint on the grey (2026-12-11).
+        // Darker than before: MrBungle found the page text too faint on the grey (2026-12-11).
         DimText = Color.FromArgb(40, 40, 40),
         Border = Color.FromArgb(128, 128, 128),
-        // Lists and boxes grey too, a shade lighter than the face (Rob: "still too white", "more grey").
+        // Lists and boxes grey too, a shade lighter than the face (MrBungle: "still too white", "more grey").
         InputBack = Color.FromArgb(212, 212, 212),
         GridBack = Color.FromArgb(204, 204, 204),
         GridLine = Color.FromArgb(172, 172, 172),
@@ -73,7 +73,7 @@ public sealed class Theme
         StatusBack = ClassicFace
     };
 
-    // Vista theme (Rob, 2026-12-11, from the mockup): Aero blues, white lists, glossy title bars.
+    // Vista theme (MrBungle, 2026-12-11, from the mockup): Aero blues, white lists, glossy title bars.
     public static readonly Theme Vista = new()
     {
         Name = "Vista",
@@ -361,14 +361,14 @@ public sealed class Theme
         }
         try
         {
-            // Dark title bar in BOTH themes: Windows 10 can't colour an app's title bar, and Rob doesn't
+            // Dark title bar in BOTH themes: Windows 10 can't colour an app's title bar, and MrBungle doesn't
             // want a white one in the day theme (2026-12-11). Windows 11 then paints it navy below.
             int value = 1;
             if (DwmSetWindowAttribute(form.Handle, 20, ref value, sizeof(int)) != 0)
             {
                 DwmSetWindowAttribute(form.Handle, 19, ref value, sizeof(int));
             }
-            // Windows 11: day theme gets a Windows 98 navy title bar with white text (Rob, 2026-12-11).
+            // Windows 11: day theme gets a Windows 98 navy title bar with white text (MrBungle, 2026-12-11).
             // COLORREF is 0x00BBGGRR; 0xFFFFFFFF puts the Windows default back. Windows 10 ignores these.
             // Vista: an Aero steel-blue title bar.
             int caption = theme.IsDark ? unchecked((int)0xFFFFFFFF) : theme.IsVista ? 0x008C643C : 0x00800000;

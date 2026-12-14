@@ -6,7 +6,7 @@ using PagerScope.Core;
 
 namespace PagerScope.App;
 
-// Running one or more RTL-SDR dongles (Rob, 2026-12-11: three dongles on a hub, channels 2.66 MHz apart).
+// Running one or more RTL-SDR dongles (MrBungle, 2026-12-11: three dongles on a hub, channels 2.66 MHz apart).
 // The channels are split into groups that each fit in one dongle (DonglePlan); every dongle gets its own
 // decoder engine, and all pages land in the same lists. The waterfall, the gain slider and the meters show
 // one dongle at a time: the one holding the tuned (monitored) channel, picked from the dongle box.
@@ -537,7 +537,7 @@ public sealed partial class MainForm
             foreach (Radio r in _radios)
             {
                 int n = r.Engine.Channels.Count;
-                // Serial number first, so it's clear which stick is which (Rob, 2026-12-12: "is it 0222 or 0333?").
+                // Serial number first, so it's clear which stick is which (MrBungle, 2026-12-12: "is it 0222 or 0333?").
                 string who = DongleName(r);
                 string text = $"{who}: {r.CenterHz / 1e6:0.000} MHz, {n} ch";
                 _dongleView.Items.Add(text);

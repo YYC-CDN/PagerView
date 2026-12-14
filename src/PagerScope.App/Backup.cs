@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace PagerScope.App;
 
-// Backup and restore (0.10.7, Rob 2026-12-13): one zip with everything PagerView remembers, i.e. every file in
+// Backup and restore (0.10.7, MrBungle 2026-12-13): one zip with everything PagerView remembers, i.e. every file in
 // %AppData%\PagerView (settings, favorites and ignore rules, statistics, dongle serials, email setup). Page logs
 // in Documents\PagerView are not included (they can be large and nothing is lost if they stay where they are).
 // A rules file kept outside %AppData% (Settings.FiltersPath) goes in as rules-file.ini and is put back there.

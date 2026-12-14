@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace PagerScope.App;
 
-// Radio > Dongles... > Change serial...: a step-by-step guide (Rob, 2026-12-11: "walk the user through all
+// Radio > Dongles... > Change serial...: a step-by-step guide (MrBungle, 2026-12-11: "walk the user through all
 // this ... automate it as much as possible"). It stops PagerView if it is listening, checks no other program
 // holds a dongle, writes and verifies the new serial, watches for the unplug / replug, and starts again.
 public sealed partial class MainForm
@@ -95,7 +95,7 @@ public sealed partial class MainForm
             return l;
         }
 
-        // Grows the window to fit the page's text (Rob, 2026-12-12: the "came back with the old number" text
+        // Grows the window to fit the page's text (MrBungle, 2026-12-12: the "came back with the old number" text
         // was cut off), up to most of the screen; past that the page scrolls. Stays centred.
         void Fit()
         {
@@ -345,7 +345,7 @@ public sealed partial class MainForm
             body.Controls.Add(Text($"✓ Serial {newSerial} was written and checked.\n\n" +
                                    "Windows only reads the new number when the dongle is plugged in, so: unplug it now, wait a " +
                                    "second, and plug it back into the same USB port. PagerView will spot it by itself."));
-            // "Next >", not "Skip" (Rob, 2026-12-12: Skip was confusing). The new number is already written.
+            // "Next >", not "Skip" (MrBungle, 2026-12-12: Skip was confusing). The new number is already written.
             next.Text = "Next >";
             replugStage = 0;
             backWithOldNumber = 0;

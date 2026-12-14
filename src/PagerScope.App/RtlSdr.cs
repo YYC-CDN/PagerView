@@ -98,7 +98,7 @@ public sealed class RtlSdr : IDisposable
         return list;
     }
 
-    // Changes a dongle's USB serial number in its EEPROM, like rtl_eeprom -s (Rob, 2026-12-11), so
+    // Changes a dongle's USB serial number in its EEPROM, like rtl_eeprom -s (MrBungle, 2026-12-11), so
     // several dongles can be told apart. The dongle must not be in use. Only the serial's characters are
     // rewritten, and only to a serial of the same length, so the rest of the EEPROM layout is untouched;
     // librtlsdr writes only the bytes that differ. A copy of the old EEPROM is saved to backupPath first.

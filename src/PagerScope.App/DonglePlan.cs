@@ -4,7 +4,7 @@
 namespace PagerScope.App;
 
 // Splits the channels to decode into groups that each fit in one dongle's band, and picks each
-// dongle's centre so no channel sits on the RTL-SDR's centre spike (Rob, 2026-12-11: 3 dongles).
+// dongle's centre so no channel sits on the RTL-SDR's centre spike (MrBungle, 2026-12-11: 3 dongles).
 public static class DonglePlan
 {
     public const double DcGuardHz = 30_000;

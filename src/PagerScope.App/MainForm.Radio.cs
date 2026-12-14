@@ -104,7 +104,7 @@ public sealed partial class MainForm
         _zoomText.TextAlign = ContentAlignment.MiddleCenter;
         _zoomText.Margin = new Padding(0);
         sliders.Controls.Add(_zoomText, 1, 2);
-        // The ADC bar moved to the top strip, right of the signal bar (Rob, 2026-12-11).
+        // The ADC bar moved to the top strip, right of the signal bar (MrBungle, 2026-12-11).
         // ValueChanged (not Scroll) so dragging, clicking the track, arrow keys and the wheel all zoom both ways.
         _zoomBar.ValueChanged += (_, _) =>
         {
@@ -472,7 +472,7 @@ public sealed partial class MainForm
         return radio;
     }
 
-    // View > Waterfall (moved from the Radio menu, Rob 2026-12-12).
+    // View > Waterfall (moved from the Radio menu, MrBungle 2026-12-12).
     private ToolStripMenuItem BuildWaterfallMenu()
     {
         var waterfall = new ToolStripMenuItem("Waterfall");

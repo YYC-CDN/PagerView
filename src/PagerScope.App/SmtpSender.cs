@@ -8,7 +8,7 @@ using System.Text;
 namespace PagerView.Alerts;
 
 // A small SMTP sender (EHLO, STARTTLS or port-465 TLS, AUTH PLAIN/LOGIN, MAIL, RCPT, DATA) used instead of
-// .NET's SmtpClient, which Microsoft no longer recommends and which stalled sending to Gmail on Rob's PC.
+// .NET's SmtpClient, which Microsoft no longer recommends and which stalled sending to Gmail on MrBungle's PC.
 // Every step has its own time limit, and a failure says which step stopped and what the server said.
 public static class SmtpSender
 {

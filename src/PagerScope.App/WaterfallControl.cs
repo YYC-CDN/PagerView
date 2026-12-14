@@ -82,7 +82,7 @@ public sealed class WaterfallControl : Control
 
     public IReadOnlyList<Marker> Markers { get; set; } = Array.Empty<Marker>();
 
-    // Which dongle each stretch of the band comes from (0.10.6, Rob 2026-12-12): the serial number is written
+    // Which dongle each stretch of the band comes from (0.10.6, MrBungle 2026-12-12): the serial number is written
     // faintly in the lower left of each dongle's section of the waterfall.
     public readonly record struct Section(double LowHz, double HighHz, string Text);
     public IReadOnlyList<Section> Sections { get; set; } = Array.Empty<Section>();
@@ -112,7 +112,7 @@ public sealed class WaterfallControl : Control
     // The real frequency in the middle of what is shown.
     public double ViewCenterRealHz => Real(CenterHz + ViewCenterHz);
 
-    // Combined waterfall with dongles far apart (0.10.6, Rob 2026-12-12): the stretches the dongles cover, in real
+    // Combined waterfall with dongles far apart (0.10.6, MrBungle 2026-12-12): the stretches the dongles cover, in real
     // Hz, sorted and not overlapping. They are drawn side by side with the empty gaps squeezed out, so inside this
     // control "frequency" is a virtual one that runs on across each gap. Empty = no gaps (virtual = real).
     public IReadOnlyList<(double Low, double High)> Segments { get; set; } = Array.Empty<(double, double)>();
@@ -644,7 +644,7 @@ public sealed class WaterfallControl : Control
         _draggingLine = false;
     }
 
-    // Shift held: tune freely in 100 Hz steps, for stations that are not on the 12.5 kHz grid (Rob, 2026-12-11).
+    // Shift held: tune freely in 100 Hz steps, for stations that are not on the 12.5 kHz grid (MrBungle, 2026-12-11).
     private double Snap(double hz)
     {
         double step = (ModifierKeys & Keys.Shift) != 0 ? 100 : ChannelStepHz;

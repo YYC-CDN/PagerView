@@ -3,7 +3,7 @@
 
 namespace PagerScope.App;
 
-// File > Settings... (0.10.7, Rob 2026-12-13). BuildMenu registers the options here instead of on the menus;
+// File > Settings... (0.10.7, MrBungle 2026-12-13). BuildMenu registers the options here instead of on the menus;
 // SettingsForm draws them. See SettingsForm.cs.
 public sealed partial class MainForm
 {

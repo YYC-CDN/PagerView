@@ -3,7 +3,7 @@
 
 namespace PagerScope.App;
 
-// Menu behaviour Rob asked for: clicking a tick-box option keeps the menu open so the change can be
+// Menu behaviour MrBungle asked for: clicking a tick-box option keeps the menu open so the change can be
 // seen (and several can be flipped in a row). An open menu closes when the mouse has been inside it
 // and then stays outside the menu for a moment, or on a click elsewhere / Esc as usual.
 // Options that open a window still close the menu straight away.

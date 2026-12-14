@@ -12,7 +12,7 @@ public sealed class MessageViewForm : Form
 {
     private static readonly Regex UrlPattern = new(@"(https?://|www\.)[^\s<>""|]+", RegexOptions.IgnoreCase);
 
-    // touch (0.10.6, Rob 2026-12-12): opened from touch mode, so it gets the same dark look, big text and big
+    // touch (0.10.6, MrBungle 2026-12-12): opened from touch mode, so it gets the same dark look, big text and big
     // finger-sized buttons, and the carrier name on top. carrier = the channel's saved name (or MHz).
     public MessageViewForm(PagerMessage m, string? label, Theme theme, IReadOnlyList<string>? others = null, FilterRule? rule = null, bool touch = false, string? carrier = null)
     {
@@ -114,7 +114,7 @@ public sealed class MessageViewForm : Form
             ScrollBars = RichTextBoxScrollBars.Vertical,
         };
         box.LinkClicked += (_, e) => OpenLink(e.LinkText);
-        // Free copying (Rob, 2026-12-13): drag with the mouse to highlight any part, then Ctrl+C or right-click > Copy.
+        // Free copying (MrBungle, 2026-12-13): drag with the mouse to highlight any part, then Ctrl+C or right-click > Copy.
         // The highlight stays visible when a button is clicked, and Copy text copies just the highlighted part.
         box.HideSelection = false;
         top.HideSelection = false;
@@ -130,7 +130,7 @@ public sealed class MessageViewForm : Form
         bodyPanel.Controls.Add(box);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 6, 6, 2), BackColor = back };
-        // Close sits alone on the bottom row, bottom-right (Rob: it's the most used button).
+        // Close sits alone on the bottom row, bottom-right (MrBungle: it's the most used button).
         var closeRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 0, 6, 6), BackColor = back };
         if (touch)
         {
@@ -179,7 +179,7 @@ public sealed class MessageViewForm : Form
         {
             buttons.Controls.Add(MakeButton(touch ? "Show rule" : "Show this rule...", touch ? 100 : 120, () => { ShowMatchedRule = true; Close(); }));
         }
-        // No link buttons (Rob, 2026-12-13): every link in the text is clickable, and any of it can be highlighted and copied.
+        // No link buttons (MrBungle, 2026-12-13): every link in the text is clickable, and any of it can be highlighted and copied.
 
         Controls.Add(bodyPanel);
         Controls.Add(buttons);

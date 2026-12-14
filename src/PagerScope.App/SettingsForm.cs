@@ -3,7 +3,7 @@
 
 namespace PagerScope.App;
 
-// File > Settings... (0.10.7, Rob 2026-12-13: "the menus are getting rather busy"). The set-and-forget options
+// File > Settings... (0.10.7, MrBungle 2026-12-13: "the menus are getting rather busy"). The set-and-forget options
 // moved here from the menus, on pages down the left like Windows Settings. Every change applies straight
 // away (no OK / Cancel), exactly as the menu ticks did: each row drives the same code the menu item did.
 internal abstract record SettingItem(string Text, string? Help);

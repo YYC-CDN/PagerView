@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 
 namespace PagerScope.App;
 
-// The hand-painted parts of the Vista theme (Rob, 2026-12-11: "make this awesome and realistic"):
+// The hand-painted parts of the Vista theme (MrBungle, 2026-12-11: "make this awesome and realistic"):
 // glossy toolbar bands, Aero buttons, glass meters and Explorer-style list highlights.
 // Everything here only draws while the Vista theme is active; the other themes are untouched.
 public static class VistaStyle

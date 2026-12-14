@@ -25,7 +25,7 @@ public sealed class SignalScope : Control
 
     // True when fed straight from the RTL-SDR (FM discriminator of the tuned channel). The volume advice
     // below only makes sense for sound-card input from SDR#; with the dongle the noise between pages always
-    // reaches full scale, so the old "Clipping: turn SDR# volume down" was shown all the time (Rob, 2026-12-11).
+    // reaches full scale, so the old "Clipping: turn SDR# volume down" was shown all the time (MrBungle, 2026-12-11).
     public bool FromSdr { get; set; }
 
     public Theme Theme

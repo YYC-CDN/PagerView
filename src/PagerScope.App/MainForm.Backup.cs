@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace PagerScope.App;
 
-// File > Back up settings and rules... / Restore from a backup... (0.10.7, Rob 2026-12-13). See Backup.cs.
+// File > Back up settings and rules... / Restore from a backup... (0.10.7, MrBungle 2026-12-13). See Backup.cs.
 public sealed partial class MainForm
 {
     private void BackUpSettings()

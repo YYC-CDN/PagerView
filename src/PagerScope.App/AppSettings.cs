@@ -22,7 +22,7 @@ public sealed class AppSettings
     public bool SharedFrontEnd { get; set; } = true;
     // 0.10.2: Radio > Decode everything in the window (every 12.5 kHz step each dongle covers).
     public bool ScanAll { get; set; }
-    // With more than one dongle, the waterfall shows all of them side by side (0.10.4, Rob 2026-12-12).
+    // With more than one dongle, the waterfall shows all of them side by side (0.10.4, MrBungle 2026-12-12).
     public bool CombinedWaterfall { get; set; } = true;
     /// <summary>Set once 0.9.2 has switched POCSAG on for older settings files.</summary>
     public bool PocsagDefaultApplied { get; set; } = true;
@@ -45,7 +45,7 @@ public sealed class AppSettings
     public string MessageFontName { get; set; } = "Consolas";
     public PagerView.Alerts.EmailSettings Email { get; set; } = new();
     public float MessageFontSize { get; set; } = 9.5f;
-    // View > Message font > Option 1-3 (Rob, 2026-12-12: Verdana 10 is his favourite). "Name|size", changeable with Save current font as.
+    // View > Message font > Option 1-3 (MrBungle, 2026-12-12: Verdana 10 is his favourite). "Name|size", changeable with Save current font as.
     public List<string> FontOptions { get; set; } = new() { "Verdana|10", "Cascadia Mono|10", "Segoe UI|10" };
     public DateTime? MessagesClearedAt { get; set; }
     public DateTime? FavoritesClearedAt { get; set; }

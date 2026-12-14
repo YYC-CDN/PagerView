@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace PagerScope.App;
 
-// Touch mode (0.10.5, Rob 2026-12-12): a finger-friendly layout for touchscreen laptops such as a Toughbook,
+// Touch mode (0.10.5, MrBungle 2026-12-12): a finger-friendly layout for touchscreen laptops such as a Toughbook,
 // drawn like the touch mockup: its own dark style, a big top bar, a button rail on the right, All /
 // Favorites / Hidden tabs, and roomy rows. "Touch mode" sits on the menu bar after Help; the menu bar folds
 // into the ☰ button while touch mode is on. Always OFF when PagerView starts.
@@ -81,7 +81,7 @@ public sealed partial class MainForm
         Add(new TouchButton { Text = "Newest", Icon = TouchIcon.Newest }, ShowNewestPage);
         Add(new TouchButton { Text = "Normal", Icon = TouchIcon.Exit }, () => ApplyTouch(false));
         _touchRail.Controls.Add(flow);
-        // Never scroll bars on the rail (Rob, 2026-12-13): the buttons shrink to fit the height instead.
+        // Never scroll bars on the rail (MrBungle, 2026-12-13): the buttons shrink to fit the height instead.
         void FitRail()
         {
             List<TouchButton> buttons = flow.Controls.OfType<TouchButton>().ToList();
@@ -332,7 +332,7 @@ public sealed partial class MainForm
                         col.Width = w;
                     }
                 }
-                // Touch rows are just the carrier and the message (Rob, 2026-12-12).
+                // Touch rows are just the carrier and the message (MrBungle, 2026-12-12).
                 if (on)
                 {
                     foreach (DataGridViewColumn col in grid.Columns)

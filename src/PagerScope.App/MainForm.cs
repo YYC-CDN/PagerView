@@ -441,7 +441,7 @@ public sealed partial class MainForm : Form
         }
     }
 
-    // Start is a green "go" button and Stop a muted red one (Rob, 2026-12-11).
+    // Start is a green "go" button and Stop a muted red one (MrBungle, 2026-12-11).
     private void UpdateStartButtonColour()
     {
         _theme.Apply(_startButton);
@@ -486,7 +486,7 @@ public sealed partial class MainForm : Form
         file.DropDownItems.Add("Decode a recording...", null, async (_, _) => await DecodeFileAsync());
         _recordItem.Click += (_, _) => ToggleRecording();
         file.DropDownItems.Add(_recordItem);
-        // 0.10.7: the set-and-forget options live in File > Settings... now (Rob: the menus were getting busy).
+        // 0.10.7: the set-and-forget options live in File > Settings... now (MrBungle: the menus were getting busy).
         _settingItems.Clear();
         _settingShortcuts.Clear();
         var restore = new ToolStripMenuItem("Bring back the last 12 hours of pages at start") { CheckOnClick = true, Checked = _settings.RestorePages };
@@ -508,7 +508,7 @@ public sealed partial class MainForm : Form
 
         // View: what the window shows. The long lists of options are grouped in sub-menus.
         var view = new ToolStripMenuItem("&View");
-        // View > Theme: Dark, Windows 95 or Vista (Rob, 2026-12-11).
+        // View > Theme: Dark, Windows 95 or Vista (MrBungle, 2026-12-11).
         var themeMenu = new ToolStripMenuItem("Theme");
         foreach ((string name, string text) in new[] { ("Dark", "Dark"), ("Windows95", "Windows 95 (grey)"), ("Vista", "Vista") })
         {
@@ -727,7 +727,7 @@ public sealed partial class MainForm : Form
         _menu.Items.Add(BuildRadioMenu());
         _menu.Items.Add(view);
         _menu.Items.Add(filters);
-        // Settings is its own top-level item (Rob, 2026-12-13), one click opens the window. Ctrl+, too.
+        // Settings is its own top-level item (MrBungle, 2026-12-13), one click opens the window. Ctrl+, too.
         _menu.Items.Add(new ToolStripMenuItem("&Settings", null, (_, _) => ShowSettings(null)) { ToolTipText = "All the options (Ctrl+,)" });
         _settingShortcuts[Keys.Control | Keys.Oemcomma] = () => ShowSettings(null);
         _menu.Items.Add(help);
@@ -989,7 +989,7 @@ public sealed partial class MainForm : Form
     private FlowLayoutPanel? _topStrip;
     private bool _arranging;
 
-    // Top strip (Rob, 2026-12-11): every control sits on the same centre line, and the Signal and ADC
+    // Top strip (MrBungle, 2026-12-11): every control sits on the same centre line, and the Signal and ADC
     // bars share whatever width is left over (signal gets 60%), so the row is filled edge to edge.
     private void ArrangeTopStrip()
     {
@@ -1057,7 +1057,7 @@ public sealed partial class MainForm : Form
         return new DataGridViewTextBoxColumn { HeaderText = name, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable };
     }
 
-    // Developer Logging: always on for everyone since 0.9.7 (Rob's decision); no menu option.
+    // Developer Logging: always on for everyone since 0.9.7 (MrBungle's decision); no menu option.
     private void AskUsageCount()
     {
         _settings.UsageCountAsked = true;
@@ -1232,7 +1232,7 @@ public sealed partial class MainForm : Form
         _showLabel.Checked = _settings.ShowLabel;
         _showHidden.Checked = _settings.ShowHidden;
         _showScope.Checked = _settings.ShowScope;
-        // The waterfall is always shown when PagerView opens (Rob, 2026-12-11); View > Show the waterfall hides it for this session.
+        // The waterfall is always shown when PagerView opens (MrBungle, 2026-12-11); View > Show the waterfall hides it for this session.
         _showRadio.Checked = true;
         _showFrequency.Checked = _settings.ShowFrequency;
         _showFreqName.Checked = _settings.ShowFrequencyName;
@@ -2135,7 +2135,7 @@ public sealed partial class MainForm : Form
         _theme.ApplyGrid(_favGrid);
         // 0.10.8: build all rows first and add them in one go. Adding thousands one at a time (each one
         // inserted at the top, and each one measured for column width) froze the window for seconds whenever
-        // the lists were rebuilt, e.g. after closing a settings or rules window (Rob, 2026-12-13).
+        // the lists were rebuilt, e.g. after closing a settings or rules window (MrBungle, 2026-12-13).
         var mainRows = new List<DataGridViewRow>();
         var favRows = new List<DataGridViewRow>();
         string longFreq = "", longCap = "", longFavFreq = "", longFavCap = "";

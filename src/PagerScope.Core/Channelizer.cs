@@ -3,7 +3,7 @@
 
 namespace PagerScope.Core;
 
-// Shared front end (0.10.2, Rob 2026-12-12). Instead of every channel mixing, filtering and decimating the
+// Shared front end (0.10.2, MrBungle 2026-12-12). Instead of every channel mixing, filtering and decimating the
 // dongle's full sample stream on its own, one big FFT per block slices the whole window into frequency bins
 // and each channel just picks the few hundred bins around its frequency, applies its filter there and turns
 // them back into a narrow, already decimated I/Q stream with a small inverse FFT (an overlap-save
