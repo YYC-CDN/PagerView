@@ -179,12 +179,7 @@ public sealed class MessageViewForm : Form
         {
             buttons.Controls.Add(MakeButton(touch ? "Show rule" : "Show this rule...", touch ? 100 : 120, () => { ShowMatchedRule = true; Close(); }));
         }
-        var links = UrlPattern.Matches(body).Select(x => x.Value.TrimEnd('.', ',', ')', '>')).Distinct().ToList();
-        if (links.Count > 0)
-        {
-            // No "Open link" button (Rob, 2026-12-13): every link in the text is clickable.
-            buttons.Controls.Add(MakeButton("Copy link", 90, () => Clipboard.SetText(links[0])));
-        }
+        // No link buttons (Rob, 2026-12-13): every link in the text is clickable, and any of it can be highlighted and copied.
 
         Controls.Add(bodyPanel);
         Controls.Add(buttons);
