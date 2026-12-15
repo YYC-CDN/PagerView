@@ -546,11 +546,11 @@ public sealed partial class MainForm : Form
         AddSetting("Pages", SettingToggle.From(_hideNumeric));
         AddSetting("Pages", SettingToggle.From(_hideTone));
         AddSetting("Pages", SettingToggle.From(_showHidden, "Also in the View menu."));
-        AddSetting("Pages", new SettingHeading("Easier reading"));
-        AddSetting("Pages", new SettingToggle("Tidy up email pages (hide links and footer text)",
-            "Pages that come from an email, like Google Voice texts, are shown without their <https://...> links and the YOUR ACCOUNT / HELP CENTER footer, "
-            + "so only the message is left. Also in alerts and the Favorites report. Rules still see the whole page, and double-clicking a page shows all of it with its links.",
-            () => _settings.TidyEmailPages, v => { _settings.TidyEmailPages = v; PageTidy.Enabled = v; _settings.Save(); RebuildGrid(); }));
+        AddSetting("Pages", new SettingHeading("Favorites report"));
+        AddSetting("Pages", new SettingToggle("Tidy up email pages in the Favorites report",
+            "In the Favorites report, pages that come from an email, like Google Voice texts, are shown without their <https://...> links and the YOUR ACCOUNT / HELP CENTER footer, "
+            + "so only the message is left. The lists in PagerView, the log and rules always keep the whole page.",
+            () => _settings.TidyEmailPages, v => { _settings.TidyEmailPages = v; PageTidy.Enabled = v; _settings.Save(); }));
         AddSetting("Pages", new SettingHeading("Repeated pages"));
         AddSetting("Pages", SettingToggle.From(_groupSame));
         AddSetting("Pages", SettingToggle.From(_dropDuplicates));
@@ -1990,7 +1990,6 @@ public sealed partial class MainForm : Form
     // Line breaks inside a page are shown as " | " so a page stays on one line of the list.
     private static string DisplayText(string text)
     {
-        text = PageTidy.Apply(text);
         return text.Replace("<CR><LF>", "<LF>").Replace("<LF>", " | ").Replace("<CR>", " | ");
     }
 

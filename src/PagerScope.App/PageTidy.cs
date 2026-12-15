@@ -7,9 +7,8 @@ namespace PagerScope.App;
 
 // Settings > Pages > Tidy up email pages (0.10.8, MrBungle 2026-12-14). Pages that started life as an email
 // (Google Voice texts forwarded to a pager, for example) carry every link as <https://...> and a footer of
-// YOUR ACCOUNT / HELP CENTER / HELP FORUM. For the lists, alerts and the Favorites report this strips that
-// clutter so only the message is left. Only what is shown changes: rules still match the page as received,
-// the log keeps it whole, and the page window (double-click) shows the whole page with its links.
+// YOUR ACCOUNT / HELP CENTER / HELP FORUM. In the Favorites report this strips that clutter so only the
+// message is left. The lists, the page window, the log and rules keep the whole page (MrBungle's choice).
 internal static class PageTidy
 {
     public static bool Enabled { get; set; } = true;
