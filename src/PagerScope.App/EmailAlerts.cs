@@ -124,7 +124,7 @@ public sealed class EmailAlerts : IDisposable
 
     public static (string Subject, string Body) Compose(PagerMessage m, FilterRule? rule, string freqName, bool shortForm)
     {
-        string text = m.Text.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
+        string text = PageTidy.Apply(m.Text).Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
         string label = rule?.Label.Trim() ?? "";
         if (shortForm)
         {

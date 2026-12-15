@@ -18,6 +18,8 @@ public sealed class AppSettings
     public bool SendStartCount { get; set; } = true;
     // 0.10.8: Settings > Backup > back up automatically when PagerView closes. Off by default (MrBungle 2026-12-14).
     public bool AutoBackupOnExit { get; set; }
+    // 0.10.8: Settings > Pages > Tidy up email pages (Google Voice links and footer). On by default.
+    public bool TidyEmailPages { get; set; } = true;
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }

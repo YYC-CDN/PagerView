@@ -175,7 +175,7 @@ public static class FavoritesReport
 
     // Line breaks in the page were kept as <CR>/<LF> markers.
     private static string PageText(string t) =>
-        t.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
+        PageTidy.Apply(t).Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
 
     private static string Linkify(string encoded) =>
         System.Text.RegularExpressions.Regex.Replace(encoded, @"\bhttps?://[^\s<]+", m => $"<a href=\"{m.Value}\">{m.Value}</a>");
