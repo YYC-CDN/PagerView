@@ -66,7 +66,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 /* live waterfall */
 .frame .bar{align-items:center}
 .frame .bar em{font:400 12px "Space Mono",monospace;color:#9fb3c8;font-style:normal;margin-left:10px}
-#wf{display:block;width:100%;height:340px;background:#06101e}
+#wf{display:block;width:100%;height:360px;background:#0e0e10}
 .wfcap{font:400 13px "Space Mono",monospace;color:var(--mute);margin:8px 0 0}
 /* why */
 .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 6px}
@@ -109,8 +109,8 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <h1>A pager decoder that runs <em>straight off your RTL-SDR</em></h1>
   <p>FLEX and POCSAG for Windows. No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, pick a frequency, press Start.</p>
   <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.7</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
-  <div class="frame"><div class="bar"><i></i><i></i><i></i><em id="wfstat">Decoding 3 channels</em></div><canvas id="wf" role="img" aria-label="An animated waterfall with pager bursts scrolling down on three channels"></canvas></div>
-  <p class="wfcap">An illustration of the waterfall (made-up signals). Real screenshots are further down.</p>
+  <div class="frame"><div class="bar"><i></i><i></i><i></i><em id="wfstat">Searching 4 channels</em></div><canvas id="wf" role="img" aria-label="An animated spectrum and waterfall with FLEX pager bursts on four channels, drawn like PagerView"></canvas></div>
+  <p class="wfcap">A simulation drawn the way PagerView draws its waterfall (made-up signals). Real screenshots are further down.</p>
 </div></header>
 
 <section id="why" class="why"><div class="wrap">
@@ -231,56 +231,137 @@ const NOTES = "## What's new in 0.10.7\n- **Settings window:** Settings on the m
     .then(j => { if (j && j.body) render({ tag: j.tag_name || fallback.tag, url: j.html_url || fallback.url, body: j.body }); })
     .catch(() => {});
 
-  // ---- Live waterfall (made-up signals) ----
+  // ---- Live waterfall, drawn the way PagerView draws it (made-up signals) ----
+  // Same colours as WaterfallControl.cs: dark instrument background, light-blue spectrum line with a
+  // 10 dB grid, grey frequency strip, black > navy > cyan > yellow > red > white waterfall,
+  // dotted green channel markers and a solid green tuning line with its MHz label.
   const c = document.getElementById('wf'), g = c.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W = 0, H = 0, img, chans = [];
-  const pal = v => { // 0..1 -> dark blue .. cyan .. yellow .. white
-    const s = [[6,16,30],[16,52,110],[24,120,200],[90,210,240],[250,240,140],[255,255,255]];
-    const p = Math.min(.999, Math.max(0, v)) * (s.length - 1), i = Math.floor(p), f = p - i;
-    return s[i].map((a, k) => a + (s[i + 1][k] - a) * f);
-  };
+  const LOW = 929.0, HIGH = 930.4, SPEC = 92, AXIS = 16, TOP = SPEC + AXIS;
+  const FLOOR = -100, RANGE = 60, BW = 0.025; // dB floor/range, channel bandwidth (MHz)
+  let W = 0, H = 0, dpr = 1, fall, fg, chans = [], last = [], t0 = 0;
+  const stops = [[0,[0,0,0]],[.2,[0,0,120]],[.45,[0,170,220]],[.65,[240,230,0]],[.85,[240,40,0]],[1,[255,255,255]]];
+  const pal = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255; let k = 0; while (k < stops.length - 2 && v > stops[k + 1][0]) k++;
+    const [a, A] = stops[k], [b, B] = stops[k + 1], u = (v - a) / (b - a);
+    for (let j = 0; j < 3; j++) pal[i * 3 + j] = A[j] + (B[j] - A[j]) * u;
+  }
+  const xOf = f => (f - LOW) / (HIGH - LOW) * W;
+  const fOf = x => LOW + x / W * (HIGH - LOW);
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
   const size = () => {
     const r = c.getBoundingClientRect();
-    W = Math.max(200, Math.round(r.width)); H = Math.round(r.height);
+    dpr = 1; W = Math.max(240, Math.round(r.width)); H = Math.round(r.height);
     c.width = W; c.height = H;
-    g.fillStyle = '#06101e'; g.fillRect(0, 0, W, H);
-    chans = [0.18, 0.47, 0.81].map(x => ({ x, burst: 0, len: 0 }));
-    for (let y = H - 1; y >= 30; y--) row(y);
+    fall = document.createElement('canvas'); fall.width = W; fall.height = H - TOP; fg = fall.getContext('2d');
+    fg.fillStyle = '#000'; fg.fillRect(0, 0, W, H - TOP);
+    chans = [
+      { f: 929.6125, name: '929.6125', baud: 1600, rate: .010 },
+      { f: 929.6625, name: '929.6625', baud: 3200, rate: .006 },
+      { f: 929.9375, name: '929.9375', baud: 1600, rate: .018, tuned: true },
+      { f: 930.2125, name: '930.2125', baud: 3200, rate: .008 },
+    ].map(ch => ({ ...ch, left: 0, sync: 0, amp: 0 }));
+    for (let y = 0; y < H - TOP; y++) step(false);
   };
-  const row = y => {
-    const line = g.createImageData(W, 1), d = line.data;
-    for (const ch of chans) { if (ch.burst <= 0 && Math.random() < 0.012) { ch.burst = 6 + Math.random() * 28; ch.amp = .55 + Math.random() * .4; } }
+  // One line of spectrum (dB per pixel column).
+  const spectrum = () => {
+    const s = new Float32Array(W);
     for (let x = 0; x < W; x++) {
-      let v = 0.16 + Math.random() * 0.12 + Math.sin(x / W * 7) * 0.02;
+      const f = fOf(x), edge = Math.min(x, W - x) / W;
+      // noise floor with the dongle's filter roll-off at the edges and a little ripple
+      let db = -95 + gauss() * 2.4 + Math.sin(x / 37) * .6 - (edge < .04 ? (0.04 - edge) * 260 : 0);
+      if (Math.abs(f - (LOW + HIGH) / 2) < 0.0016) db = Math.max(db, -74 + gauss()); // DC spike
+      if (Math.abs(f - 929.3181) < 0.0011) db = Math.max(db, -80 + gauss());        // birdie
+      if (Math.abs(f - 930.0512) < 0.0009) db = Math.max(db, -84 + gauss());
       for (const ch of chans) {
-        const dx = Math.abs(x - ch.x * W);
-        if (ch.burst > 0 && dx < W * 0.012) v = Math.max(v, ch.amp * (1 - dx / (W * 0.012)) + Math.random() * .1);
-        else if (dx < 1.5) v = Math.max(v, 0.3);
+        if (ch.left <= 0) continue;
+        // 2-level FSK, +/-4.8 kHz: two bright tones with energy smeared between them
+        const d = (f - ch.f) * 1000, dev = 4.8, sym = ch.baud / 1000 * 0.9;
+        if (Math.abs(d) > 14) continue;
+        const tone = Math.max(Math.exp(-((d - dev) ** 2) / (2 * sym)), Math.exp(-((d + dev) ** 2) / (2 * sym)));
+        const body = Math.exp(-(d * d) / (2 * 22));
+        const p = ch.amp + ch.fade + 10 * Math.log10(1e-4 + tone * .9 + body * .35) + gauss() * 1.8;
+        db = Math.max(db, p);
       }
-      const [r, gg, b] = pal(v); const k = x * 4; d[k] = r; d[k + 1] = gg; d[k + 2] = b; d[k + 3] = 255;
+      s[x] = db;
     }
-    for (const ch of chans) if (ch.burst > 0) ch.burst--;
-    g.putImageData(line, 0, y);
+    return s;
   };
-  const axis = () => {
-    g.fillStyle = '#0b1a2e'; g.fillRect(0, 0, W, 30);
-    g.font = '11px "Space Mono", monospace'; g.textBaseline = 'middle';
-    for (let i = 0; i <= 8; i++) {
-      const x = i / 8 * W; g.fillStyle = '#3d5675'; g.fillRect(x, 22, 1, 8);
-      g.fillStyle = '#9fb3c8'; if (i < 8) g.fillText((929 + i * 0.25).toFixed(2), x + 4, 12);
+  const step = (draw = true) => {
+    for (const ch of chans) {
+      if (ch.left <= 0 && Math.random() < ch.rate) { ch.left = 18 + Math.random() * 70; ch.amp = -58 + Math.random() * 18; ch.sync = 40; }
     }
-    for (const ch of chans) { g.fillStyle = ch.burst > 0 ? '#e2571c' : '#e2571c88'; g.fillRect(ch.x * W - 1, 22, 2, 8); }
+    for (const ch of chans) ch.fade = (ch.fade || 0) * .85 + gauss() * 1.2; // slow fading, like a real signal
+    last = spectrum();
+    const line = fg.createImageData(W, 1), d = line.data;
+    for (let x = 0; x < W; x++) {
+      const v = Math.max(0, Math.min(255, Math.round((last[x] - FLOOR) / RANGE * 255)));
+      d[x * 4] = pal[v * 3]; d[x * 4 + 1] = pal[v * 3 + 1]; d[x * 4 + 2] = pal[v * 3 + 2]; d[x * 4 + 3] = 255;
+    }
+    fg.drawImage(fall, 0, 0, W, fall.height - 1, 0, 1, W, fall.height - 1);
+    fg.putImageData(line, 0, 0);
+    for (const ch of chans) { if (ch.left > 0) ch.left--; else if (ch.sync > 0) ch.sync--; }
+    if (draw) paint();
   };
-  const tick = () => {
-    g.drawImage(c, 0, 30, W, H - 31, 0, 31, W, H - 31);
-    row(30); axis();
-    const live = chans.filter(ch => ch.burst > 0).length;
-    document.getElementById('wfstat').textContent = live ? `Decoding 3 channels \u2022 ${live} with a page right now` : 'Decoding 3 channels';
+  const paint = () => {
+    g.fillStyle = '#0e0e10'; g.fillRect(0, 0, W, H);
+    // dB grid
+    g.font = '9px "Segoe UI", Arial, sans-serif'; g.textBaseline = 'alphabetic';
+    for (let db = -100; db <= FLOOR + RANGE; db += 10) {
+      const y = SPEC - 2 - (db - FLOOR) / RANGE * (SPEC - 4);
+      g.fillStyle = '#26262a'; g.fillRect(0, Math.round(y), W, 1);
+      g.fillStyle = '#969696'; g.fillText(String(db), 3, y - 2);
+    }
+    // spectrum line
+    g.strokeStyle = 'rgb(120,200,255)'; g.lineWidth = 1; g.beginPath();
+    for (let x = 0; x < W; x++) {
+      const t = Math.max(0, Math.min(1, (last[x] - FLOOR) / RANGE)), y = SPEC - 2 - t * (SPEC - 4);
+      x ? g.lineTo(x + .5, y) : g.moveTo(.5, y);
+    }
+    g.stroke();
+    // frequency strip
+    g.fillStyle = '#1c1c1e'; g.fillRect(0, SPEC, W, AXIS);
+    g.font = '10px "Segoe UI", Arial, sans-serif'; g.textBaseline = 'top';
+    const stepMHz = W < 520 ? 0.25 : 0.1;
+    for (let f = Math.ceil(LOW / stepMHz) * stepMHz; f < HIGH; f += stepMHz) {
+      const x = Math.round(xOf(f)); g.fillStyle = '#8c8c8c'; g.fillRect(x, SPEC, 1, 4);
+      g.fillText(f.toFixed(2), x + 2, SPEC + 2);
+    }
+    g.drawImage(fall, 0, TOP);
+    // channel markers and the tuning line
+    const bw = Math.max(2, BW / (HIGH - LOW) * W);
+    let synced = 0;
+    chans.forEach((ch, i) => {
+      const x = Math.round(xOf(ch.f)) + .5, on = ch.sync > 0; if (on) synced++;
+      const col = on ? '60,220,90' : (ch.tuned ? '255,70,70' : '240,170,40');
+      if (ch.tuned) {
+        g.fillStyle = `rgba(${col},.18)`; g.fillRect(x - bw / 2, 0, bw, H);
+        g.strokeStyle = `rgb(${col})`; g.lineWidth = 2; g.setLineDash([]);
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+        g.font = 'bold 12px "Segoe UI", Arial, sans-serif';
+        const label = ch.name + ' MHz', lw = g.measureText(label).width;
+        let lx = x + 5; if (lx + lw > W) lx = x - 5 - lw;
+        g.fillStyle = 'rgba(0,0,0,.67)'; g.fillRect(lx - 2, TOP + 2, lw + 4, 16);
+        g.fillStyle = `rgb(${col})`; g.fillText(label, lx, TOP + 4);
+      } else {
+        g.fillStyle = `rgba(${col},.14)`; g.fillRect(x - bw / 2, 0, bw, SPEC);
+        g.strokeStyle = `rgb(${col})`; g.lineWidth = 1; g.setLineDash([1, 2]);
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+        g.font = 'bold 10px "Segoe UI", Arial, sans-serif'; g.fillStyle = `rgb(${col})`;
+        g.fillText(ch.name, x + 3, 3 + (i % 2) * 12); // stagger so close channels don't overlap
+      }
+    });
+    // dongle serial, faint, lower left (as in the app)
+    g.font = 'bold 13px "Segoe UI", Arial, sans-serif'; g.textBaseline = 'alphabetic';
+    g.fillStyle = 'rgba(0,0,0,.43)'; g.fillText('SN 00000222', 9, H - 7);
+    g.fillStyle = 'rgba(255,255,255,.59)'; g.fillText('SN 00000222', 8, H - 8);
+    g.strokeStyle = '#3c3c42'; g.lineWidth = 1; g.strokeRect(.5, .5, W - 1, H - 1);
+    document.getElementById('wfstat').textContent = synced ? `Decoding ${synced} of ${chans.length} channels` : `Searching ${chans.length} channels`;
   };
-  size(); axis();
-  addEventListener('resize', () => { size(); axis(); });
-  if (!still) setInterval(tick, 60);
+  size(); paint();
+  addEventListener('resize', () => { size(); paint(); });
+  if (!still) setInterval(step, 50);
 }
 </script>
 </body>
