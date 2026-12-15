@@ -183,7 +183,7 @@ public sealed partial class MainForm
                 sdr.Open(index, (uint)_settings.SdrSampleRate);
                 sdr.SetPpm(setting.Ppm);
                 sdr.SetGain(setting.GainTenths, _settings.DigitalAgc);
-                if (setting.BiasTee && !sdr.SetBiasTee(true))
+                if (!sdr.SetBiasTee(setting.BiasTee) && setting.BiasTee)
                 {
                     problems.Add($"{label} did not accept the Bias-T setting.");
                 }
@@ -988,6 +988,7 @@ public sealed partial class MainForm
     private void ShowDongles()
     {
         var list = DongleList();
+        Action<string>? biasNote = null;
         using var form = new Form
         {
             Text = "Dongles",
@@ -1007,7 +1008,7 @@ public sealed partial class MainForm
             UseMnemonic = false,
             Text = "The dongle picked in the Input menu is always used. Tick more to cover channels that are more than " +
                    $"{DonglePlan.GroupSpan(_settings.SdrSampleRate) / 1e6:0.0} MHz apart: PagerView splits your channels across them " +
-                   "and only starts the ones it needs. Each dongle keeps its own gain, PPM and Bias-T."
+                   "and only starts the ones it needs. Each dongle keeps its own gain, PPM and Bias-T (Bias-T switches the moment you tick it)."
         };
         var grid = new DataGridView
         {
@@ -1034,6 +1035,28 @@ public sealed partial class MainForm
                 grid.Rows[row].Cells[0].ReadOnly = true;
             }
         }
+        // Bias-T switches the moment the box is ticked, like SDR# (MrBungle 2026-12-14): a running dongle gets it
+        // straight away; one that isn't running is opened for a moment just to set it.
+        grid.CurrentCellDirtyStateChanged += (_, _) =>
+        {
+            if (grid.IsCurrentCellDirty && grid.CurrentCell?.ColumnIndex == 3)
+            {
+                grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        };
+        grid.CellValueChanged += (_, e) =>
+        {
+            if (e.ColumnIndex != 3 || e.RowIndex < 0 || e.RowIndex >= settings.Count)
+            {
+                return;
+            }
+            bool on = grid.Rows[e.RowIndex].Cells[3].Value is true;
+            settings[e.RowIndex].BiasTee = on;
+            _settings.Save();
+            string result = SetBiasTeeNow(list[e.RowIndex].Index, list[e.RowIndex].Label, settings[e.RowIndex], on);
+            _statusText.Text = result;
+            biasNote?.Invoke(result);
+        };
         // Only real duplicates count (a dongle whose serial couldn't be read is not a duplicate).
         var dupes = list.Where(d => d.Key.StartsWith("pos:", StringComparison.Ordinal) && !d.Key.EndsWith(":", StringComparison.Ordinal)).ToList();
         var note = new Label
@@ -1048,6 +1071,7 @@ public sealed partial class MainForm
                                     "Select one and press Change serial... to give it its own."
                 : $"{list.Count} dongle(s) found." + (_running ? " PagerView restarts the radio by itself when you press OK." : "")
         };
+        biasNote = text => { note.ForeColor = _theme.DimText; note.Text = text; };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 40, Padding = new Padding(6) };
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 80 };
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 80 };
@@ -1105,6 +1129,41 @@ public sealed partial class MainForm
             // Apply the change straight away: restart the radio side with the new set of dongles.
             _statusText.Text += " Restarting the radio to use the change...";
             RestartSdrSoon();
+        }
+    }
+
+    // Radio > Dongles: the Bias-T tick takes effect at once.
+    private string SetBiasTeeNow(int index, string label, DongleSetting setting, bool on)
+    {
+        string what = on ? "on" : "off";
+        Radio? running = _radios.FirstOrDefault(r => r.Index == index);
+        if (running != null)
+        {
+            running.Setting.BiasTee = on;
+            if (running == _viewRadio)
+            {
+                _loadingView = true;
+                try
+                {
+                    _biasTee.Checked = on;
+                    _settings.BiasTee = on;
+                }
+                finally
+                {
+                    _loadingView = false;
+                }
+            }
+            return running.Sdr.SetBiasTee(on) ? $"Bias-T {what}: {label}." : $"{label} did not accept the Bias-T setting.";
+        }
+        try
+        {
+            using var sdr = new RtlSdr();
+            sdr.Open(index, (uint)_settings.SdrSampleRate);
+            return sdr.SetBiasTee(on) ? $"Bias-T {what}: {label}." : $"{label} did not accept the Bias-T setting.";
+        }
+        catch (Exception ex)
+        {
+            return $"Couldn't switch Bias-T on {label} now ({ex.Message}). It's saved and takes effect when the dongle starts.";
         }
     }
 
