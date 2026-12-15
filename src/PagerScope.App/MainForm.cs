@@ -168,6 +168,8 @@ public sealed partial class MainForm : Form
             }
         };
         FormClosing += (_, _) => OnClosing();
+        _screenshotKey = new ScreenshotKey(() => BeginInvoke(new Action(TakeScreenshot)));
+        FormClosed += (_, _) => _screenshotKey.Dispose();
         _timer.Start();
     }
 
@@ -503,7 +505,12 @@ public sealed partial class MainForm : Form
             () => _settings.AutoBackupOnExit, v => { _settings.AutoBackupOnExit = v; _settings.Save(); }));
         AddSetting("Backup", new SettingButtons("", null, new (Func<string>, Action)[] { (() => "Open backup folder", OpenBackupFolder) }));
         file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
+        // F12 works from any PagerView window, dialogs included (ScreenshotKey); the menu only shows it.
+        file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot())
+        {
+            ShortcutKeys = _screenshotKey is { Active: true } ? Keys.None : Keys.F12,
+            ShortcutKeyDisplayString = "F12",
+        });
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
 
@@ -1831,6 +1838,8 @@ public sealed partial class MainForm : Form
     }
 
     // Saves a picture of the PagerView window to the desktop, like SDRTrunk's screenshot button.
+    private ScreenshotKey? _screenshotKey;
+
     private void TakeScreenshot()
     {
         try
@@ -1838,6 +1847,13 @@ public sealed partial class MainForm : Form
             // Let the menu close before taking the picture.
             Application.DoEvents();
             Rectangle r = WindowState == FormWindowState.Maximized ? Screen.FromControl(this).WorkingArea : Bounds;
+            // A dialog or message box in front is part of the picture, even where it hangs outside the main window.
+            IntPtr front = ScreenshotKey.GetForegroundWindow();
+            if (front != Handle && ScreenshotKey.IsOurs(front) && ScreenshotKey.GetWindowRect(front, out ScreenshotKey.Rect fr))
+            {
+                r = Rectangle.Union(r, Rectangle.FromLTRB(fr.Left, fr.Top, fr.Right, fr.Bottom));
+                r.Intersect(SystemInformation.VirtualScreen);
+            }
             using var bmp = new Bitmap(r.Width, r.Height);
             using (Graphics g = Graphics.FromImage(bmp))
             {
