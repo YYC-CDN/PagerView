@@ -353,6 +353,9 @@ public sealed partial class MainForm
     private FlowLayoutPanel? _freqStrip;
 
     // Radio menu: the settings that used to crowd the left-hand box.
+    private EventHandler? _autoGainMenuSync;
+    private EventHandler? _biasTeeMenuSync;
+
     private ToolStripMenuItem BuildRadioMenu()
     {
         var radio = new ToolStripMenuItem("&Radio");
@@ -465,6 +468,29 @@ public sealed partial class MainForm
         };
         AddSetting("Radio", SettingToggle.From(digitalAgc));
         AddSetting("Radio", SettingToggle.From(_biasTee, "Powers an LNA or active antenna through the coax. Leave off with a plain antenna."));
+        // The dongle options are on the Radio menu as well as in Settings (MrBungle 2026-12-14: quicker to flip Bias-T).
+        var autoGainItem = new ToolStripMenuItem(_autoGain.Text, null, (_, _) => _autoGain.Checked = !_autoGain.Checked)
+        {
+            ToolTipText = "The dongle's own gain control. Untick to set the gain with the Gain slider.",
+        };
+        var biasTeeItem = new ToolStripMenuItem(_biasTee.Text, null, (_, _) => _biasTee.Checked = !_biasTee.Checked)
+        {
+            ToolTipText = "Powers an LNA or active antenna through the coax. Leave off with a plain antenna.",
+        };
+        autoGainItem.Checked = _autoGain.Checked;
+        biasTeeItem.Checked = _biasTee.Checked;
+        // The menu can be built again (theme, touch mode): drop the old item's hook first.
+        _autoGain.CheckedChanged -= _autoGainMenuSync;
+        _biasTee.CheckedChanged -= _biasTeeMenuSync;
+        _autoGainMenuSync = (_, _) => autoGainItem.Checked = _autoGain.Checked;
+        _biasTeeMenuSync = (_, _) => biasTeeItem.Checked = _biasTee.Checked;
+        _autoGain.CheckedChanged += _autoGainMenuSync;
+        _biasTee.CheckedChanged += _biasTeeMenuSync;
+        radio.DropDownItems.Add(autoGainItem);
+        radio.DropDownItems.Add(digitalAgc);
+        radio.DropDownItems.Add(biasTeeItem);
+        radio.DropDownItems.Add(new ToolStripMenuItem("Frequency correction (PPM)...", null, (_, _) => SetPpm()));
+        radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Dongles...", null, (_, _) => ShowDongles()) { ToolTipText = "Use more than one RTL-SDR dongle to cover channels more than 2 MHz apart." });
         radio.DropDownItems.Add(new ToolStripMenuItem("Change a dongle's serial number...", null, (_, _) => RunSerialWizard()) { ToolTipText = "Step by step: give a dongle its own serial number so several dongles can be told apart." });
         AddSetting("Radio", new SettingButtons("Frequency correction", "Corrects a dongle whose frequency is a little off (parts per million).",
