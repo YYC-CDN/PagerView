@@ -59,6 +59,30 @@ internal static class Backup
         return count;
     }
 
+    // Automatic backups made when PagerView closes (0.10.8). Only the newest AutoKeep are kept; manual and
+    // before-restore backups are never deleted.
+    public const int AutoKeep = 10;
+
+    public static void CreateAuto(string filtersPath)
+    {
+        Directory.CreateDirectory(BackupFolder);
+        Create(Path.Combine(BackupFolder, DefaultName("auto")), filtersPath);
+        string[] old = Directory.GetFiles(BackupFolder, "PagerView-auto-*.zip")
+            .OrderByDescending(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+            .Skip(AutoKeep)
+            .ToArray();
+        foreach (string f in old)
+        {
+            try
+            {
+                File.Delete(f);
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
     // Throws with a readable message if the zip is not a PagerView backup.
     public static void Check(string zipPath)
     {

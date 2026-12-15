@@ -14,6 +14,10 @@ public sealed class AppSettings
     public bool GroupSamePage { get; set; } = true;
     public bool UsageCountAsked { get; set; }
     public bool UsageCountAllowed { get; set; }
+    // 0.10.8: the anonymous "app started" count can be switched off in Settings > General > Privacy. On by default.
+    public bool SendStartCount { get; set; } = true;
+    // 0.10.8: Settings > Backup > back up automatically when PagerView closes. Off by default (MrBungle 2026-12-14).
+    public bool AutoBackupOnExit { get; set; }
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }

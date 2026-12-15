@@ -161,8 +161,9 @@ See `build/BUILD.txt` for how the release folder is published.
 PagerView sends an anonymous "app started" count so the developer can see how many people use it.
 Each start sends one request to GoatCounter containing only `PagerView <version> started`.
 No names, machine details, frequencies, settings, filters, pages, IP addresses or anything else are ever sent.
+You can switch it off in Settings > General > Privacy.
 
-PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off under Help > Check for updates when PagerView starts. Nothing else in PagerView uses the internet.
+PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off in Settings > General > Updates. Nothing else in PagerView uses the internet.
 
 ---
 

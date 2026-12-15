@@ -498,6 +498,10 @@ public sealed partial class MainForm : Form
         AddSetting("Backup", new SettingButtons("", "One zip with your settings, saved frequencies, favorites and ignore rules, dongles, statistics and email setup. "
             + "Restoring saves your current setup first (\"before-restore\" in Documents\\PagerView\\Backups), so it can be undone.",
             new (Func<string>, Action)[] { (() => "Back up now...", BackUpSettings), (() => "Restore from a backup...", RestoreSettings) }));
+        AddSetting("Backup", new SettingToggle("Back up automatically when PagerView closes",
+            $"Each time PagerView closes, a backup is saved to Documents\\PagerView\\Backups. Each one is small (a few KB), and only the newest {Backup.AutoKeep} automatic backups are kept; your own backups are never deleted.",
+            () => _settings.AutoBackupOnExit, v => { _settings.AutoBackupOnExit = v; _settings.Save(); }));
+        AddSetting("Backup", new SettingButtons("", null, new (Func<string>, Action)[] { (() => "Open backup folder", OpenBackupFolder) }));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("Screenshot to desktop", null, (_, _) => TakeScreenshot(), Keys.F12));
         file.DropDownItems.Add(new ToolStripSeparator());
@@ -714,6 +718,10 @@ public sealed partial class MainForm : Form
         AddSetting("General", new SettingHeading("Updates"));
         AddSetting("General", SettingToggle.From(autoUpdate));
         AddSetting("General", new SettingButtons("", null, new (Func<string>, Action)[] { (() => "Check for updates now...", () => CheckForUpdates(true)) }));
+        AddSetting("General", new SettingHeading("Privacy"));
+        AddSetting("General", new SettingToggle("Send an anonymous \"app started\" count",
+            "When PagerView opens it sends one hit to GoatCounter with the version number, so the developer can see how many people use it. No pages, frequencies, capcodes or personal details are sent. Takes effect the next time PagerView opens.",
+            () => _settings.SendStartCount, v => { _settings.SendStartCount = v; _settings.Save(); }));
         help.DropDown.ShowItemToolTips = true;
         help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("About PagerView", null, (_, _) =>
@@ -1057,12 +1065,13 @@ public sealed partial class MainForm : Form
         return new DataGridViewTextBoxColumn { HeaderText = name, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable };
     }
 
-    // Developer Logging: always on for everyone since 0.9.7 (MrBungle's decision); no menu option.
+    // Anonymous "app started" count (GoatCounter). On by default; since 0.10.8 it can be switched off in
+    // Settings > General > Privacy (MrBungle 2026-12-14).
     private void AskUsageCount()
     {
         _settings.UsageCountAsked = true;
-        _settings.UsageCountAllowed = true;
-        if (PagerView.Usage.UsageCounter.Configured)
+        _settings.UsageCountAllowed = _settings.SendStartCount;
+        if (_settings.SendStartCount && PagerView.Usage.UsageCounter.Configured)
         {
             PagerView.Usage.UsageCounter.SendStart(Branding.Version);
         }
@@ -2404,6 +2413,19 @@ public sealed partial class MainForm : Form
         }
     }
 
+    private void OpenBackupFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(Backup.BackupFolder);
+            Process.Start(new ProcessStartInfo { FileName = Backup.BackupFolder, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not open " + Backup.BackupFolder + "\n" + ex.Message, Text);
+        }
+    }
+
     private void OpenLogFolder()
     {
         try
@@ -2448,6 +2470,17 @@ public sealed partial class MainForm : Form
         if (_filtersDirty)
         {
             SaveFilters();
+        }
+        if (_settings.AutoBackupOnExit)
+        {
+            try
+            {
+                Backup.CreateAuto(_settings.FiltersPath);
+            }
+            catch (Exception)
+            {
+                // Never stop PagerView from closing because of a backup.
+            }
         }
         _recorder.Dispose();
         _audio.Dispose();
