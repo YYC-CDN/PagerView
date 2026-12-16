@@ -29,6 +29,10 @@ public sealed partial class MainForm
     // Status bar load meter (0.10.0): PagerView's share of the CPU, and how close the busiest dongle is to
     // falling behind (pages are only lost when its processing can't keep up with real time).
     private readonly ToolStripStatusLabel _loadText = new() { AutoToolTip = false, Margin = new Padding(8, 3, 2, 2) };
+    // CPU readout in the top strip next to ADC (0.10.8, MrBungle 2026-12-15): red text when it's a lot.
+    private readonly Label _cpuLabel = new() { AutoSize = true, Text = "CPU --", Padding = new Padding(4, 4, 4, 4), Margin = new Padding(8, 4, 3, 3),
+        Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), MinimumSize = new Size(76, 0), TextAlign = ContentAlignment.MiddleCenter };
+    private readonly ToolTip _cpuTip = new();
     private DateTime _loadAt = DateTime.MinValue;
     private TimeSpan _loadCpu;
     private Radio? _viewRadio;
@@ -300,6 +304,7 @@ public sealed partial class MainForm
         var radios = _radios.ToList();
         _radios.Clear();
         _loadText.Text = "";
+        _cpuLabel.Text = "CPU --";
         _loadAt = DateTime.MinValue;
         _viewRadio = null;
         foreach (Radio r in radios)
@@ -1309,6 +1314,10 @@ public sealed partial class MainForm
             double load = busiest.Engine.Load * 100;
             _loadText.Text = $"CPU {percent:0}%";
             _loadText.ForeColor = load > 90 ? Color.OrangeRed : load > 70 ? Color.DarkOrange : _theme.Text;
+            // Red when the busiest dongle needs over 90% of real time or the whole PC is over 80% busy.
+            bool hot = load > 90 || percent > 80, warm = load > 70 || percent > 60;
+            _cpuLabel.Text = $"CPU {percent:0}%";
+            _cpuLabel.ForeColor = hot ? Color.FromArgb(235, 40, 40) : warm ? Color.DarkOrange : _theme.Text;
             int channels = _settings.Channels.Count;
             _loadText.ToolTipText =
                 $"PagerView is using {percent:0}% of this computer's processor ({Environment.ProcessorCount} cores).\n" +
@@ -1317,10 +1326,13 @@ public sealed partial class MainForm
                 (load > 90 ? "That's close to the limit: pages may be lost. Remove a channel or two." :
                  load > 70 ? "Getting busy, but still keeping up." :
                  $"Plenty of room for more channels (you have {channels}).");
+            _cpuTip.SetToolTip(_cpuLabel, _loadText.ToolTipText);
         }
         else if (_radios.Count == 0)
         {
             _loadText.Text = "";
+            _cpuLabel.Text = "CPU --";
+            _cpuLabel.ForeColor = _theme.DimText;
         }
         _loadAt = now;
         _loadCpu = cpu;

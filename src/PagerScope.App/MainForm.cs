@@ -182,10 +182,12 @@ public sealed partial class MainForm : Form
         top.Controls.Add(_level);
         top.Controls.Add(_syncLabel);
         top.Controls.Add(_adc);
+        top.Controls.Add(_cpuLabel);
         _topStrip = top;
         VistaStyle.RegisterBand(top, toolbar: true);
         VistaStyle.AttachGlassLabel(_syncLabel);
         top.Layout += (_, _) => ArrangeTopStrip();
+        _cpuTip.SetToolTip(_cpuLabel, "How much of this computer's processor PagerView is using. Turns orange, then red, when decoding gets close to the limit.");
         new ToolTip().SetToolTip(_adc, "How loud the raw signal is going into the dongle. Aim for about 20-50%.\nRed \"ADC overload\" means the gain is too high: lower it.");
 
         SetUpGrid(_grid);
