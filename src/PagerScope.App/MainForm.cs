@@ -650,6 +650,7 @@ public sealed partial class MainForm : Form
         var filters = new ToolStripMenuItem("F&avorites");
         filters.DropDownItems.Add(new ToolStripMenuItem("Edit favorites and ignore rules...", null, (_, _) => EditFilters(null)) { Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
         filters.DropDownItems.Add(new ToolStripMenuItem("Favorites report...", null, (_, _) => MakeFavoritesReport()) { ShortcutKeys = Keys.Control | Keys.R });
+        filters.DropDownItems.Add(new ToolStripMenuItem("Capcode directory...", null, (_, _) => EditCapcodes()) { ToolTipText = "Names for capcodes, shown in the Label column." });
         filters.DropDownItems.Add(new ToolStripSeparator());
         var useIgnore = new ToolStripMenuItem("Use ignore rules") { CheckOnClick = true, Checked = _settings.UseIgnoreRules };
         useIgnore.CheckedChanged += (_, _) => _settings.UseIgnoreRules = useIgnore.Checked;
@@ -1202,6 +1203,13 @@ public sealed partial class MainForm : Form
         });
         menu.Opening += (_, _) => showRule.Enabled = SelectedMessage(grid) is PagerMessage m && _all.FirstOrDefault(x => ReferenceEquals(x.Message, m))?.Favorite != null;
         menu.Items.Add(showRule);
+        menu.Items.Add("Name this capcode...", null, (_, _) =>
+        {
+            if (SelectedMessage(grid) is PagerMessage m)
+            {
+                NameCapcode(m);
+            }
+        });
         menu.Items.Add("Add this capcode to favorites...", null, (_, _) =>
         {
             if (SelectedMessage(grid) is PagerMessage m)
@@ -2011,7 +2019,7 @@ public sealed partial class MainForm : Form
         {
             text = $"[hidden: {e.Hidden}]  {text}";
         }
-        cells = new object[] { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), FreqCell(m.FrequencyHz), e.CapcodeCell, TypeName(m.Type), e.Favorite?.Label ?? "", text };
+        cells = new object[] { m.Time.ToString("yyyy-MM-dd HH:mm:ss"), FreqCell(m.FrequencyHz), e.CapcodeCell, TypeName(m.Type), LabelFor(e), text };
         var row = new DataGridViewRow();
         row.CreateCells(grid, cells);
         row.Height = grid.RowTemplate.Height;
