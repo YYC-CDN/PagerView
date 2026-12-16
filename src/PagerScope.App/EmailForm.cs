@@ -114,7 +114,7 @@ public sealed class EmailForm : Form
             try
             {
                 var m = new PagerMessage { Capcode = 1234567, Type = PageType.Alpha, Text = "This is a PagerView test alert." };
-                (string subject, string body) = EmailAlerts.Compose(m, new FilterRule { Label = "Test" }, "", Result.ShortForTexts);
+                (string subject, string body) = EmailAlerts.Compose(m, new FilterRule { Label = "Test" }, "", Result.ShortForTexts, Result.TidyText);
                 await EmailAlerts.SendNowAsync(Result, subject, body);
                 _status.Text = "The mail server accepted the test for " + Result.To.Trim() + ". It can take a minute to arrive. " +
                                "If an email-to-text address never shows up, the carrier dropped it: try your own email address too.";

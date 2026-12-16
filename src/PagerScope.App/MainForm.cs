@@ -701,6 +701,10 @@ public sealed partial class MainForm : Form
         AddSetting("Alerts", new SettingHeading("Email"));
         AddSetting("Alerts", new SettingButtons("", "Sends an email when a page matches a rule with Email ticked in the rules window.",
             new (Func<string>, Action)[] { (() => "Email alerts...", EditEmailAlerts) }));
+        AddSetting("Alerts", new SettingToggle("Tidy up email pages in alerts",
+            "Before an alert is emailed or texted, pages that came from an email, like Google Voice texts, lose their <https://...> links and the "
+            + "YOUR ACCOUNT / HELP CENTER footer, so the text on your phone is just the message.",
+            () => _settings.Email.TidyText, v => { _settings.Email.TidyText = v; _settings.Save(); }));
         filters.DropDownItems.Add(new ToolStripSeparator());
         filters.DropDownItems.Add("Import PDW filters.ini...", null, (_, _) => ImportFilters(null));
         filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());

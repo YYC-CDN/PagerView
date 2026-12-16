@@ -8,7 +8,8 @@ namespace PagerScope.App;
 // Settings > Pages > Tidy up email pages (0.10.8, MrBungle 2026-12-14). Pages that started life as an email
 // (Google Voice texts forwarded to a pager, for example) carry every link as <https://...> and a footer of
 // YOUR ACCOUNT / HELP CENTER / HELP FORUM. In the Favorites report this strips that clutter so only the
-// message is left. The lists, the page window, the log and rules keep the whole page (MrBungle's choice).
+// message is left; email/text alerts use it too (own switch). The lists, the page window, the log and rules
+// keep the whole page (MrBungle's choice).
 internal static class PageTidy
 {
     public static bool Enabled { get; set; } = true;
@@ -25,9 +26,12 @@ internal static class PageTidy
     private static readonly Regex Spaces = new(@"[ \t]{2,}", RegexOptions.Compiled);
 
     // Takes and returns the page text with PagerView's <LF>/<CR> markers in it.
-    public static string Apply(string text)
+    public static string Apply(string text) => Enabled ? Clean(text) : text;
+
+    // The same clean-up whatever the report setting says (email alerts have their own switch).
+    public static string Clean(string text)
     {
-        if (!Enabled || string.IsNullOrEmpty(text) || text.IndexOf('<') < 0 && text.IndexOf("Subj", StringComparison.OrdinalIgnoreCase) < 0)
+        if (string.IsNullOrEmpty(text) || text.IndexOf('<') < 0 && text.IndexOf("Subj", StringComparison.OrdinalIgnoreCase) < 0)
         {
             return text;
         }

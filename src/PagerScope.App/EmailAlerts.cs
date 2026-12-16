@@ -26,6 +26,8 @@ public sealed class EmailSettings
 
     // Text-message addresses show the subject and body squeezed into one SMS: keep it short.
     public bool ShortForTexts { get; set; }
+    // 0.10.8: strip <https://...> links and the Google Voice footer from email pages before sending (MrBungle 2026-12-15).
+    public bool TidyText { get; set; } = true;
     // Since 0.9.7: every different page gets its own alert. Only an exact repeat (same capcode and text)
     // within RepeatSeconds is skipped, and at most MaxPerMinute alerts go out per minute (flood guard).
     public int RepeatSeconds { get; set; } = 120;
@@ -118,13 +120,13 @@ public sealed class EmailAlerts : IDisposable
                 _lastSent.Remove(old);
             }
         }
-        (string subject, string body) = Compose(m, rule, freqName, s.ShortForTexts);
+        (string subject, string body) = Compose(m, rule, freqName, s.ShortForTexts, s.TidyText);
         _queue.Writer.TryWrite((subject, body));
     }
 
-    public static (string Subject, string Body) Compose(PagerMessage m, FilterRule? rule, string freqName, bool shortForm)
+    public static (string Subject, string Body) Compose(PagerMessage m, FilterRule? rule, string freqName, bool shortForm, bool tidy = true)
     {
-        string text = m.Text.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
+        string text = (tidy ? PagerScope.App.PageTidy.Clean(m.Text) : m.Text).Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
         string label = rule?.Label.Trim() ?? "";
         if (shortForm)
         {
