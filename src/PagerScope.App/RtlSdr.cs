@@ -238,6 +238,11 @@ public sealed class RtlSdr : IDisposable
         }
     }
 
+    // Last time real samples arrived (not silence, not a stuck flat line). Watched by the main window's
+    // receiver recovery (0.10.8, MrBungle 2026-12-15): a dongle that browns out on a hub can stay listed by
+    // Windows but stop streaming, or stream a flat line.
+    public DateTime LastLiveUtc { get; private set; } = DateTime.UtcNow;
+
     public void Start()
     {
         if (_dev == IntPtr.Zero || _running)
@@ -245,6 +250,7 @@ public sealed class RtlSdr : IDisposable
             return;
         }
         rtlsdr_reset_buffer(_dev);
+        LastLiveUtc = DateTime.UtcNow;
         _running = true;
         _thread = new Thread(ReadLoop) { IsBackground = true, Name = "RTL-SDR reader", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
@@ -266,6 +272,18 @@ public sealed class RtlSdr : IDisposable
             }
             if (read > 0)
             {
+                // Any spread in the 8-bit samples means the tuner is alive (noise alone gives several counts).
+                int lo = 255, hi = 0;
+                for (int i = 0; i < read; i += 97)
+                {
+                    int b = buffer[i];
+                    if (b < lo) { lo = b; }
+                    if (b > hi) { hi = b; }
+                }
+                if (hi - lo > 3)
+                {
+                    LastLiveUtc = DateTime.UtcNow;
+                }
                 DataAvailable?.Invoke(buffer, read);
             }
         }

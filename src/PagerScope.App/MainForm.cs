@@ -1698,6 +1698,7 @@ public sealed partial class MainForm : Form
     private void OnTimer()
     {
         UpdateTitle();
+        CheckDongleStalls();
         _stats?.Roll(DateTime.Now);
         bool added = false;
         // Only follow new pages in a list you are looking at the newest end of: if you scrolled

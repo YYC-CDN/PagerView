@@ -20,6 +20,8 @@ public sealed class AppSettings
     public bool AutoBackupOnExit { get; set; }
     // 0.10.8: Settings > Pages > Tidy up email pages (Google Voice links and footer). On by default.
     public bool TidyEmailPages { get; set; } = true;
+    // 0.10.8: restart the radio when a dongle stops sending samples (PDW 5.5.3-style receiver recovery). On by default.
+    public bool RecoverDongles { get; set; } = true;
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }

@@ -144,6 +144,11 @@ public sealed partial class MainForm
     private bool StartSdr()
     {
         RefreshSdrDevices();
+        if (_sdrNames.Count == 0 && _recovering)
+        {
+            _statusText.Text = "No RTL-SDR dongle found. Trying again shortly...";
+            return false;
+        }
         if (_sdrNames.Count == 0)
         {
             MessageBox.Show(this,
@@ -153,7 +158,7 @@ public sealed partial class MainForm
             return false;
         }
         var use = DonglesToUse();
-        if (use.Count > 1 && use.Count(u => u.Setting.Key.StartsWith("pos:", StringComparison.Ordinal) && !u.Setting.Key.EndsWith(":", StringComparison.Ordinal)) > 1)
+        if (!_recovering && use.Count > 1 && use.Count(u => u.Setting.Key.StartsWith("pos:", StringComparison.Ordinal) && !u.Setting.Key.EndsWith(":", StringComparison.Ordinal)) > 1)
         {
             DialogResult fix = MessageBox.Show(this,
                 "Two or more of your dongles have the same serial number, so after a replug PagerView may mix up which is which " +
@@ -193,7 +198,14 @@ public sealed partial class MainForm
                 sdr.Dispose();
                 if (k == 0)
                 {
-                    MessageBox.Show(this, ex.Message, Text);
+                    if (_recovering)
+                    {
+                        _statusText.Text = $"{label} won't open yet ({ex.Message}). Trying again shortly...";
+                    }
+                    else
+                    {
+                        MessageBox.Show(this, ex.Message, Text);
+                    }
                     StopSdr();
                     return false;
                 }
@@ -221,7 +233,18 @@ public sealed partial class MainForm
             {
                 if (reason.Length > 0 && IsHandleCreated && !IsDisposed)
                 {
-                    BeginInvoke(() => OnAudioStopped(reason));
+                    // A USB read error (unplugged, hub power dip): try to get the dongles back instead of stopping.
+                    BeginInvoke(() =>
+                    {
+                        if (_settings.RecoverDongles && _running && UsingSdr)
+                        {
+                            RecoverDongles($"{label}: {reason}");
+                        }
+                        else
+                        {
+                            OnAudioStopped(reason);
+                        }
+                    });
                 }
             };
             _radios.Add(radio);
@@ -258,6 +281,7 @@ public sealed partial class MainForm
         {
             r.Sdr.Start();
         }
+        _sdrStartedUtc = DateTime.UtcNow;
         string what = _settings.DecodePocsag ? "FLEX/POCSAG" : "FLEX";
         _statusText.Text = _radios.Count == 1
             ? $"Listening on {_radios[0].Label}, {_settings.Channels.Count} {what} channel(s)"
@@ -311,6 +335,104 @@ public sealed partial class MainForm
                 ToggleRunning();
             }
         });
+    }
+
+    // ---- Receiver recovery (0.10.8, MrBungle 2026-12-15) --------------------------------------------
+    // A dongle that stops sending real samples for StallSeconds (stuck USB, power dip on a hub, a flat line)
+    // gets the radio side restarted, like replugging it. Retries keep going while decoding is on, slower
+    // after a few failures. Settings > Radio > Restart a dongle that stops sending data.
+
+    private const double StallSeconds = 8;
+    private bool _recovering;
+    private DateTime _lastRecoveryUtc = DateTime.MinValue;
+    private DateTime _sdrStartedUtc = DateTime.MinValue;
+    private int _recoveryFailures;
+    private int _recoveryCount;
+
+    // Called from the UI timer.
+    private void CheckDongleStalls()
+    {
+        if (!_settings.RecoverDongles || !_running || !UsingSdr || _restartPending)
+        {
+            return;
+        }
+        DateTime now = DateTime.UtcNow;
+        double wait = _recoveryFailures < 3 ? 15 : 60;
+        if ((now - _lastRecoveryUtc).TotalSeconds < wait)
+        {
+            return;
+        }
+        if (_radios.Count == 0)
+        {
+            // An earlier recovery couldn't open the dongles: keep trying.
+            if (_recoveryFailures > 0)
+            {
+                RecoverDongles("waiting for the dongle to come back");
+            }
+            return;
+        }
+        if ((now - _sdrStartedUtc).TotalSeconds < StallSeconds + 2)
+        {
+            return;
+        }
+        Radio? stuck = _radios.FirstOrDefault(r => (now - r.Sdr.LastLiveUtc).TotalSeconds > StallSeconds);
+        if (stuck != null)
+        {
+            RecoverDongles($"{stuck.Label} stopped sending data");
+        }
+        else if (_recoveryFailures > 0)
+        {
+            _recoveryFailures = 0;
+        }
+    }
+
+    private void RecoverDongles(string why)
+    {
+        if (_recovering)
+        {
+            return;
+        }
+        _recovering = true;
+        _lastRecoveryUtc = DateTime.UtcNow;
+        try
+        {
+            LogRecovery("Restarting the radio: " + why);
+            StopSdr();
+            if (StartSdr())
+            {
+                _recoveryCount++;
+                _sdrStartedUtc = DateTime.UtcNow;
+                _statusText.Text = $"Recovered at {DateTime.Now:HH:mm:ss} ({why}). " + _statusText.Text;
+                _recoveryFailures = 0;
+            }
+            else
+            {
+                _recoveryFailures++;
+                LogRecovery($"Restart failed (try {_recoveryFailures}); trying again in {(_recoveryFailures < 3 ? 15 : 60)} s.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _recoveryFailures++;
+            LogRecovery("Restart failed: " + ex.Message);
+        }
+        finally
+        {
+            _recovering = false;
+        }
+    }
+
+    // Documents\PagerView\dongle-log.txt: when and why a dongle was restarted.
+    private void LogRecovery(string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(_log.Folder);
+            File.AppendAllText(Path.Combine(_log.Folder, "dongle-log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}\r\n");
+        }
+        catch (Exception)
+        {
+        }
     }
 
     // ---- Planning: which dongle decodes which channels ---------------------------------------------

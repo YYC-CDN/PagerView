@@ -447,6 +447,10 @@ public sealed partial class MainForm
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
         radio.DropDownItems.Add(new ToolStripSeparator());
         AddSetting("Radio", new SettingHeading("Dongle"));
+        AddSetting("Radio", new SettingToggle("Restart a dongle that stops sending data",
+            "If a dongle goes quiet for 8 seconds (stuck USB, a power dip on a hub), PagerView restarts the radio by itself, like unplugging it and "
+            + "plugging it back in, and keeps trying if it doesn't come back. Each restart is noted in Documents\\PagerView\\dongle-log.txt.",
+            () => _settings.RecoverDongles, v => { _settings.RecoverDongles = v; _settings.Save(); }));
         AddSetting("Radio", SettingToggle.From(_autoGain, "The dongle's own gain control. Untick to set the gain with the Gain slider."));
         var digitalAgc = new ToolStripMenuItem("Extra digital gain (RTL AGC)")
         {
