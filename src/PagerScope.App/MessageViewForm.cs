@@ -99,7 +99,13 @@ public sealed class MessageViewForm : Form
         Resize += (_, _) => FitTop();
         Load += (_, _) => FitTop();
 
-        string body = m.Text.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim('\n');
+        // Tidy email pages here too (MrBungle, 2026-12-15): Google Voice links and footer hidden, same as the Favorites
+        // report, so the message isn't buried. "Show whole page" brings the original text back.
+        static string Lines(string t) => t.Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim('\n');
+        string whole = Lines(m.Text);
+        string tidy = Lines(PageTidy.Apply(m.Text));
+        bool canTidy = tidy != whole;
+        string body = tidy;
         var box = new RichTextBox
         {
             Dock = DockStyle.Fill,
@@ -172,6 +178,18 @@ public sealed class MessageViewForm : Form
             tb.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
         }
         closeRow.Controls.Add(close);
+        if (canTidy)
+        {
+            Control toggle = null!;
+            toggle = MakeButton("Show whole page", 120, () =>
+            {
+                body = body == tidy ? whole : tidy;
+                box.Text = body;
+                box.ContextMenuStrip = CopyMenu(box, body);
+                toggle.Text = body == tidy ? "Show whole page" : "Show tidy page";
+            });
+            buttons.Controls.Add(toggle);
+        }
         buttons.Controls.Add(MakeButton("Copy text", 90, () => Clipboard.SetText(lastSelected.SelectionLength > 0 ? lastSelected.SelectedText : body)));
         buttons.Controls.Add(MakeButton("Copy capcode", 100, () => Clipboard.SetText(m.CapcodeText)));
         buttons.Controls.Add(MakeButton(touch ? "Add to favorites" : "Add capcode to favorites...", touch ? 120 : 170, () => { AddCapcodeToFavorites = true; Close(); }));

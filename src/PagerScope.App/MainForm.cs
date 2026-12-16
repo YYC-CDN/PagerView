@@ -551,9 +551,9 @@ public sealed partial class MainForm : Form
         AddSetting("Pages", SettingToggle.From(_hideTone));
         AddSetting("Pages", SettingToggle.From(_showHidden, "Also in the View menu."));
         AddSetting("Pages", new SettingHeading("Favorites report"));
-        AddSetting("Pages", new SettingToggle("Tidy up email pages in the Favorites report",
-            "In the Favorites report, pages that come from an email, like Google Voice texts, are shown without their <https://...> links and the YOUR ACCOUNT / HELP CENTER footer, "
-            + "so only the message is left. The lists in PagerView, the log and rules always keep the whole page.",
+        AddSetting("Pages", new SettingToggle("Tidy up email pages in the page window and Favorites report",
+            "When you open a page (double-click) and in the Favorites report, pages that come from an email, like Google Voice texts, are shown without their <https://...> links and the YOUR ACCOUNT / HELP CENTER footer, "
+            + "so only the message is left. The page window has a Show whole page button. The lists, rules and every log always keep the whole, unedited page.",
             () => _settings.TidyEmailPages, v => { _settings.TidyEmailPages = v; PageTidy.Enabled = v; _settings.Save(); }));
         AddSetting("Pages", new SettingHeading("Repeated pages"));
         AddSetting("Pages", SettingToggle.From(_groupSame));
