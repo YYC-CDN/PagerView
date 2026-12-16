@@ -23,6 +23,12 @@ public sealed partial class MainForm
         public readonly ConcurrentQueue<float[]> Rows = new();
         public float[]? LastRow;
         public int Number;
+        // "Pegged" check (0.10.8): a dongle stuck sending garbage paints its whole span red/white.
+        public double MedianAvg = double.NaN;
+        public double QuietMedian = double.NaN;
+        public int PeggedRows;
+        public int Rows0;
+        public bool PeggedRestartTried;
     }
 
     private readonly List<Radio> _radios = new();
@@ -425,6 +431,81 @@ public sealed partial class MainForm
         {
             _recovering = false;
         }
+    }
+
+    // A dongle that keeps streaming but sends garbage (seen on a V3C behind a hub): the whole span sits at the
+    // top of the scale. Rows come about 20 a second. After ~10 s of it: one automatic restart; if it is still
+    // pegged after that, tell the user to unplug and replug that dongle.
+    private DateTime _lastPeggedNoticeUtc = DateTime.MinValue;
+    private readonly Dictionary<string, double> _quietMedians = new();
+
+    private void TrackPegged(Radio r, float[] row)
+    {
+        if (!_settings.RecoverDongles || row.Length < 64)
+        {
+            return;
+        }
+        int step = Math.Max(1, row.Length / 256);
+        var sample = new List<float>(row.Length / step + 1);
+        float top = _waterfall.FloorDb + _waterfall.RangeDb - 3;
+        int high = 0;
+        for (int i = 0; i < row.Length; i += step)
+        {
+            sample.Add(row[i]);
+            if (row[i] >= top)
+            {
+                high++;
+            }
+        }
+        sample.Sort();
+        double median = sample[sample.Count / 2];
+        r.MedianAvg = double.IsNaN(r.MedianAvg) ? median : r.MedianAvg * 0.9 + median * 0.1;
+        r.Rows0++;
+        if (r.Rows0 < 60)
+        {
+            return; // let the first few seconds settle
+        }
+        // The usual noise level: follows it down at once, up only slowly (a gain change takes a few minutes).
+        // Kept per dongle across restarts, so a dongle that comes back still pegged is still recognised.
+        if (double.IsNaN(r.QuietMedian) && _quietMedians.TryGetValue(r.Label, out double known))
+        {
+            r.QuietMedian = known;
+        }
+        r.QuietMedian = double.IsNaN(r.QuietMedian) || r.MedianAvg < r.QuietMedian ? r.MedianAvg : r.QuietMedian + 0.005;
+        _quietMedians[r.Label] = r.QuietMedian;
+        bool pegged = high > sample.Count * 0.8 && r.MedianAvg > r.QuietMedian + 12;
+        r.PeggedRows = pegged ? r.PeggedRows + 1 : 0;
+        if (r.PeggedRows < 200)
+        {
+            return;
+        }
+        r.PeggedRows = 0;
+        if (!r.PeggedRestartTried)
+        {
+            string label = r.Label;
+            BeginInvoke(() =>
+            {
+                RecoverDongles($"{label} looks stuck (the whole span pegged at the top)");
+                foreach (Radio x in _radios.Where(x => x.Label == label))
+                {
+                    x.PeggedRestartTried = true;
+                }
+            });
+            return;
+        }
+        if ((DateTime.UtcNow - _lastPeggedNoticeUtc).TotalMinutes < 10)
+        {
+            return;
+        }
+        _lastPeggedNoticeUtc = DateTime.UtcNow;
+        string name = r.Label;
+        LogRecovery($"{name} still pegged after a restart: asked to unplug and replug it.");
+        _statusText.Text = $"{name} looks stuck. Unplug it and plug it back in.";
+        BeginInvoke(() => MessageBox.Show(this,
+            $"{name} looks stuck: its whole part of the waterfall is pegged at the top, and restarting it didn't help.\n\n"
+            + "Unplug that dongle, wait a few seconds and plug it back in. PagerView picks it up again by itself.\n\n"
+            + "If it keeps happening, try it on its own USB port (not through a hub or adapter), or lower its gain.",
+            "Dongle looks stuck", MessageBoxButtons.OK, MessageBoxIcon.Warning));
     }
 
     // Documents\PagerView\dongle-log.txt: when and why a dongle was restarted.
@@ -1056,6 +1137,7 @@ public sealed partial class MainForm
             while (r.Rows.TryDequeue(out float[]? row))
             {
                 r.LastRow = row;
+                TrackPegged(r, row);
                 if (r == view)
                 {
                     float[] shown = combined ? ComposeCombinedRow() ?? row : row;
