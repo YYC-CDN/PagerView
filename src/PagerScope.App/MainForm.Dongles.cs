@@ -543,6 +543,13 @@ public sealed partial class MainForm
             RestartSdrSoon();
             return;
         }
+        // And the other way: with Decode everything switched off (or channels removed), stop the dongles that
+        // are no longer needed, so the waterfall shrinks back like it grew (MrBungle 2026-12-15).
+        if (allowRestart && !_settings.ScanAll && _radios.Count > Math.Max(1, Math.Min(groups.Count, DongleCountForPlan())))
+        {
+            RestartSdrSoon();
+            return;
+        }
 
         // Match groups to dongles, keeping each dongle on the channels it already has where possible.
         var free = _radios.ToList();
