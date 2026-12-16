@@ -387,18 +387,19 @@ public sealed class FilterEditorForm : Form
     private static bool IsEmptyRow(DataGridViewRow row) =>
         string.IsNullOrWhiteSpace(row.Cells[2].Value as string) && string.IsNullOrEmpty(row.Cells[3].Value as string);
 
-    // Puts an empty rule (Favorite, by capcode) at the top and puts the cursor in its Capcode cell.
+    // Puts an empty rule (Favorite, by text) at the top and puts the cursor in its Text cell.
     // Reuses the top line if it is already empty, so clicking twice doesn't stack up blank lines.
     private void AddEmptyRowAtTop(bool edit)
     {
         _grid.EndEdit();
         if (_grid.Rows.Count == 0 || _grid.Rows[0].Tag != null || !IsEmptyRow(_grid.Rows[0]))
         {
-            _grid.Rows.Insert(0, Favorite, ByCapcode, "", "", false, "", "", "", Theme.LabelColourNames[0], false, MinOrder() - 1);
+            // New rules typed by hand start as Text rules, cursor in Text (capcode rules come from right-click on a page).
+            _grid.Rows.Insert(0, Favorite, ByText, "", "", false, "", "", "", Theme.LabelColourNames[0], false, MinOrder() - 1);
         }
         _grid.FirstDisplayedScrollingRowIndex = 0;
         _grid.ClearSelection();
-        _grid.CurrentCell = _grid.Rows[0].Cells[2];
+        _grid.CurrentCell = _grid.Rows[0].Cells[3];
         _grid.Rows[0].Selected = true;
         if (edit)
         {
