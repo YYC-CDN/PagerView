@@ -46,7 +46,8 @@ public sealed class MessageViewForm : Form
                 : "text \"" + rule.Text.Trim() + "\"" + (rule.MatchExact ? " (exact)" : "");
             header += $"\nMatched rule: {(rule.MonitorOnly ? "Monitor only" : "Favorite")}, {what}"
                 + (rule.Label.Trim().Length > 0 ? $", label \"{rule.Label.Trim()}\"" : "")
-                + (rule.Hits > 0 ? $", {rule.Hits} hits" : "");
+                + (rule.Hits > 0 ? $", {rule.Hits} hits" : "")
+                + (rule.WordHitsText.Length > 0 ? $" ({rule.WordHitsText})" : "");
         }
         if (others != null && others.Count > 0)
         {

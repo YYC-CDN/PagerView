@@ -30,6 +30,36 @@ public sealed class FilterRule
     public int Hits { get; set; }
     public DateTime? LastHit { get; set; }
 
+    // Hits per "|" alternative (0.10.8, MrBungle 2026-12-15): "Wifey | babe" counts Wifey and babe separately, so the
+    // combined Hits number doesn't hide which word does the work. Kept in a side file (see FilterSet.WordHitsPath)
+    // so filters.ini stays exactly PDW's format. Key = the alternative, trimmed, lower case.
+    public Dictionary<string, int> WordHits { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // The rule's "|" alternatives, trimmed, empty ones dropped. One entry for a rule without "|".
+    public IReadOnlyList<string> Alternatives =>
+        Text.Split('|').Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
+
+    // "Wifey 66 · babe 2" for a "|" rule, else "".
+    public string WordHitsText =>
+        Text.Contains('|') ? string.Join(" · ", Alternatives.Select(a => a + " " + (WordHits.TryGetValue(a, out int n) ? n : 0))) : "";
+
+    // Counts a hit on every alternative that matches this page.
+    internal void CountWordHits(string pageText)
+    {
+        if (!Text.Contains('|'))
+        {
+            return;
+        }
+        string page = ForMatching(pageText);
+        foreach (string a in Alternatives)
+        {
+            if (AlternativeMatches(a, page))
+            {
+                WordHits[a] = WordHits.TryGetValue(a, out int n) && n < int.MaxValue ? n + 1 : Math.Max(1, n);
+            }
+        }
+    }
+
     public int ColourIndex
     {
         get => Extra.Length > 2 && int.TryParse(Extra[2], out int c) ? c : 0;
@@ -266,6 +296,7 @@ public sealed class FilterSet
             if (countHit)
             {
                 Hit(r, m.Time);
+                r.CountWordHits(m.Text);
             }
             return r.Reject ? new FilterResult(r, null) : new FilterResult(null, r);
         }
@@ -320,7 +351,77 @@ public sealed class FilterSet
             }
             set.Rules.Add(rule);
         }
+        LoadWordHits(set, path);
         return set;
+    }
+
+    // filters.ini -> filters-wordhits.txt in the same folder. Lines: rule text<TAB>alternative<TAB>hits.
+    public static string WordHitsPath(string path) =>
+        Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + "-wordhits.txt");
+
+    private static void LoadWordHits(FilterSet set, string path)
+    {
+        try
+        {
+            string file = WordHitsPath(path);
+            if (!File.Exists(file))
+            {
+                return;
+            }
+            foreach (string line in File.ReadAllLines(file, Encoding.UTF8))
+            {
+                string[] f = line.Split('\t');
+                if (f.Length != 3 || !int.TryParse(f[2], out int n))
+                {
+                    continue;
+                }
+                foreach (FilterRule r in set.Rules)
+                {
+                    if (r.Text == f[0] && r.Alternatives.Contains(f[1], StringComparer.OrdinalIgnoreCase))
+                    {
+                        r.WordHits[f[1]] = n;
+                    }
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private void SaveWordHits(string path)
+    {
+        var sb = new StringBuilder();
+        foreach (FilterRule r in Rules)
+        {
+            if (!r.Text.Contains('|'))
+            {
+                continue;
+            }
+            foreach (string a in r.Alternatives)
+            {
+                if (r.WordHits.TryGetValue(a, out int n) && n > 0)
+                {
+                    sb.Append(r.Text.Replace('\t', ' ')).Append('\t').Append(a).Append('\t').Append(n).Append("\r\n");
+                }
+            }
+        }
+        string file = WordHitsPath(path);
+        try
+        {
+            if (sb.Length == 0)
+            {
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+                return;
+            }
+            File.WriteAllText(file, sb.ToString(), Encoding.UTF8);
+        }
+        catch (IOException)
+        {
+        }
     }
 
     public void Save(string path)
@@ -353,6 +454,7 @@ public sealed class FilterSet
         string temp = path + ".tmp";
         File.WriteAllText(temp, sb.ToString(), Encoding.Latin1);
         File.Move(temp, path, true);
+        SaveWordHits(path);
     }
 
     private static string Quote(string s)

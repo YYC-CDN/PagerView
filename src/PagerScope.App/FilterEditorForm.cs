@@ -423,6 +423,11 @@ public sealed class FilterEditorForm : Form
             Theme.LabelColourNames[Math.Clamp(r.ColourIndex, 0, Theme.LabelColourNames.Length - 1)],
             r.Notify);
         _grid.Rows[i].Tag = r;
+        if (r.WordHitsText.Length > 0)
+        {
+            _grid.Rows[i].Cells[ColHits].ToolTipText = r.WordHitsText;
+            _grid.Rows[i].Cells[3].ToolTipText = "Hits per word: " + r.WordHitsText;
+        }
         return i;
     }
 
