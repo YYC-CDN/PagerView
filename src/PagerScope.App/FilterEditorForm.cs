@@ -69,7 +69,7 @@ public sealed class FilterEditorForm : Form
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Capcode", Width = 100 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Text", Width = 260 });
         _grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "Exact", Width = 50, ToolTipText = "Match exact message: the whole page must be this text (PDW's setting)" });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Label", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Label", Width = 260 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Hits", Width = 60, ReadOnly = true });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Last hit", Width = 130, ReadOnly = true });
         var colour = new DataGridViewComboBoxColumn { HeaderText = "Colour", Width = 105, FlatStyle = FlatStyle.Flat, ToolTipText = "Colour of this rule's pages in the lists (PDW's label colour). View > Use rule colours turns colours on or off." };
@@ -179,6 +179,9 @@ public sealed class FilterEditorForm : Form
         };
         save.Click += (_, _) => Apply();
         Shown += (_, _) => MarkDuplicates();
+        // Every column can be resized (MrBungle 2026-12-15: a Fill Label column squeezed Hits / Last hit / Colour and
+        // made them impossible to drag wider). Fit the small columns to their contents once, give Label the rest.
+        Shown += (_, _) => FitColumns();
         AcceptButton = save;
         CancelButton = cancel;
 
@@ -200,6 +203,24 @@ public sealed class FilterEditorForm : Form
         Resize += (_, _) => FitHelp();
         Load += (_, _) => FitHelp();
         Controls.Add(helpPanel);
+    }
+
+    private void FitColumns()
+    {
+        foreach (int c in new[] { 2, ColExact, ColHits, ColHits + 1, ColColour, ColEmail })
+        {
+            _grid.AutoResizeColumn(c, DataGridViewAutoSizeColumnMode.AllCells);
+            _grid.Columns[c].Width += c == ColColour ? 26 : 10;
+        }
+        int used = _grid.RowHeadersWidth + SystemInformation.VerticalScrollBarWidth + 4;
+        foreach (DataGridViewColumn col in _grid.Columns)
+        {
+            if (col.Visible && col.Index != ColLabel)
+            {
+                used += col.Width;
+            }
+        }
+        _grid.Columns[ColLabel].Width = Math.Max(160, _grid.ClientSize.Width - used);
     }
 
     private void ApplyFind()
