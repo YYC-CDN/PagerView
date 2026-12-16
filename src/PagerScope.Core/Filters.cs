@@ -105,15 +105,34 @@ public sealed class FilterRule
     private bool TextRuleMatches(string pageText)
     {
         string page = ForMatching(pageText);
+        // '|' = OR (0.10.8, MrBungle 2026-12-15): "mom | dad" matches either. Each side is a full rule text of its
+        // own, so & and ^ work inside it ("grandpa & hospital | grandma & hospital"). PDW reads '|' as plain text.
+        if (Text.Contains('|'))
+        {
+            foreach (string alt in Text.Split('|'))
+            {
+                string a = alt.Trim();
+                if (a.Length > 0 && AlternativeMatches(a, page))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return AlternativeMatches(Text, page);
+    }
+
+    private bool AlternativeMatches(string text, string page)
+    {
         if (MatchExact)
         {
-            return string.Equals(CollapseSpaces(Text).Trim(), page.Trim(), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(CollapseSpaces(text).Trim(), page.Trim(), StringComparison.OrdinalIgnoreCase);
         }
-        if (Text.StartsWith('^') && Text.Length > 1)
+        if (text.StartsWith('^') && text.Length > 1)
         {
-            return page.TrimStart().StartsWith(CollapseSpaces(Text.Substring(1)), StringComparison.OrdinalIgnoreCase);
+            return page.TrimStart().StartsWith(CollapseSpaces(text.Substring(1)), StringComparison.OrdinalIgnoreCase);
         }
-        return TextMatches(Text, page);
+        return TextMatches(text, page);
     }
 
     // Line breaks are kept in the page text as <LF>/<CR>; PDW-style rules expect plain spaces there.

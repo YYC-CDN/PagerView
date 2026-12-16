@@ -45,7 +45,7 @@ public sealed class FilterEditorForm : Form
             UseMnemonic = false,
             Padding = new Padding(8, 6, 8, 6),
             Text = "Capcode rules: '?' matches any digit (12????? = every capcode starting with 12). " +
-                   "Text rules: not case sensitive; join words with & to require all of them; '?' matches any one character; " +
+                   "Text rules: not case sensitive; join words with & to require all of them, or with | for either one (mom | dad); '?' matches any one character; " +
                    "start with ^ for 'page starts with'; tick Exact for 'whole page is exactly this'. A capcode rule with text needs both.\n" +
                    "Works like PDW: the FIRST rule from the top that matches decides (use Move up / Move down). Ignore drops the page, " +
                    "Favorite puts it in the lower pane, Monitor only keeps it in the upper list with its label. New rules go to the top. " +
