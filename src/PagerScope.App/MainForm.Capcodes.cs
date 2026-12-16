@@ -77,6 +77,7 @@ public sealed partial class MainForm
             AllowUserToAddRows = true,
             AllowUserToDeleteRows = true,
             RowHeadersVisible = false,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         };

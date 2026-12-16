@@ -361,6 +361,8 @@ public sealed partial class MainForm : Form
         grid.AllowUserToAddRows = false;
         grid.AllowUserToDeleteRows = false;
         grid.AllowUserToResizeRows = false;
+        // The header row can't be dragged taller (MrBungle 2026-12-15: it could be pulled huge by accident).
+        grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         grid.RowHeadersVisible = false;
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;

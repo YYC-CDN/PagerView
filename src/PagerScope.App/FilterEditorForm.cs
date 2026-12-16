@@ -55,6 +55,7 @@ public sealed class FilterEditorForm : Form
         _grid.Dock = DockStyle.Fill;
         // No add-row at the bottom: new rules start on an empty line at the TOP (Add new rule / Ctrl+N).
         _grid.AllowUserToAddRows = false;
+        _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         _grid.AllowUserToDeleteRows = true;
         _grid.RowHeadersWidth = 24;
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
