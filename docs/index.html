@@ -4,12 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PagerView: FLEX and POCSAG pager decoder for RTL-SDR</title>
-<meta name="description" content="PagerView decodes FLEX and POCSAG pager traffic straight from an RTL-SDR dongle on Windows. Free, portable and open source.">
+<meta name="description" content="PagerView is a free Windows pager decoder for RTL-SDR. It decodes FLEX and POCSAG pages straight from the dongle, with no SDR#, audio cable or PDW chain, and has PDW-style favorites and ignore rules. Portable and open source.">
 <link rel="icon" href="img/icon.png">
 <link rel="canonical" href="https://robrtaylor.com/">
-<meta property="og:title" content="PagerView">
+<meta property="og:title" content="PagerView: FLEX and POCSAG pager decoder for RTL-SDR">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://robrtaylor.com/">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:description" content="A FLEX and POCSAG pager decoder that runs straight off your RTL-SDR.">
-<meta property="og:image" content="img/theme-dark.jpg">
+<meta property="og:image" content="https://robrtaylor.com/img/theme-dark.jpg">
+<meta property="og:image:alt" content="PagerView's main window in the dark theme, with a waterfall and a list of decoded pages">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "PagerView",
+  "description": "A FLEX and POCSAG pager decoder for Windows that runs straight off an RTL-SDR dongle, with PDW-style favorites and ignore rules, multi-dongle support and a waterfall.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows 10, Windows 11 (64-bit)",
+  "url": "https://robrtaylor.com/",
+  "downloadUrl": "https://github.com/YYC-CDN/PagerView/releases/latest",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "image": "https://robrtaylor.com/img/theme-dark.jpg",
+  "author": {"@type": "Person", "name": "MrBungle"},
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -179,6 +199,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
     <details><summary>How do I find pager channels near me?</summary><p>In the US most FLEX paging sits between 929 and 932 MHz. Turn on Decode everything and PagerView listens to every 12.5 kHz slot your dongles cover; Statistics then shows which frequencies are busy. Frequency lists on sites like RadioReference help too.</p></details>
     <details><summary>Is it legal to listen?</summary><p>That depends on where you live. Some countries and states restrict listening to pager messages, or sharing what you hear. Check the rules where you are. PagerView is meant for hobby use.</p></details>
     <details><summary>Does it send anything from my PC?</summary><p>It checks GitHub for new versions and sends an anonymous "app started" count. Pages never leave your PC unless you set up email alerts yourself.</p></details>
+    <details><summary>Is it a PDW replacement?</summary><p>For many people, yes. The usual Windows setup is SDR#, a virtual audio cable and PDW. PagerView does the whole job in one program, reading the RTL-SDR directly, and its favorites and ignore rules work the PDW way (it can import your filters.ini). It isn't made by or connected with the PDW authors.</p></details>
     <details><summary>Does it do POCSAG too?</summary><p>Yes: POCSAG 512, 1200 and 2400 alongside FLEX 1600, 3200 and 6400.</p></details>
   </div>
 </div></section>
@@ -199,13 +220,13 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 
 <footer><div class="wrap"><span>&copy; 2026 MrBungle &middot; GNU GPL v3</span><span><a href="https://github.com/YYC-CDN/PagerView/releases">Releases</a> &middot; <a href="https://github.com/YYC-CDN/PagerView/issues">Report a problem</a> &middot; Built with coding help from Claude</span></div></footer>
 
-<dialog id="big"><img id="bigimg" alt=""><p id="bigcap"></p></dialog>
+<dialog id="big"><img id="bigimg" alt="PagerView screenshot"><p id="bigcap"></p></dialog>
 <script>
 const NOTES = "## What's new in 0.10.7\n- **Settings window:** Settings on the menu bar (or Ctrl+comma). The set-and-forget options moved out of the menus onto pages: General, Radio, Pages, Display, Alerts and Backup. Changes apply straight away. The menus now hold the things you do (Channels, Dongles, Statistics, Favorites and the Favorites report). Show hidden pages, the waterfall (F9), Signal monitor and Use ignore rules are still on the menus too. Touch mode has a Settings button on the right.\n- **Backup and restore** (Settings > Backup): one zip with your settings, saved frequencies, favorites and ignore rules, dongles, statistics and email setup, saved in Documents\\PagerView\\Backups. Restoring backs up your current setup first, then restarts PagerView. A saved email password only restores on the same Windows login.\n- **Combined waterfall:** when your dongles don't touch each other, the empty black gaps between them are squeezed out. A small `//` mark on the frequency scale shows where a gap was cut. Clicking to tune still lands on the right frequency.\n- Each dongle's part of the waterfall shows its serial number (for example `SN 00000111`) in its lower-left corner.\n- **Touch mode:** the whole-page window (double-tap a page) has the touch look: carrier on top, big text, finger-sized buttons. The buttons down the right always fit the window (no scroll bars), and \"Normal view\" is now \"Normal\" so it no longer gets cut off.\n- **Fix:** the menus stayed huge after leaving touch mode.\n\nDownload **PagerView-0.10.7-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
 {
   const shots = [['theme-dark','Dark'],['theme-windows95','Windows 95'],['theme-vista','Vista'],['touch-all','Touch mode'],['touch-favorites','Touch mode: Favorites'],['touch-hidden','Touch mode: Hidden']];
   const t = document.getElementById('thumbs'), d = document.getElementById('big');
-  t.innerHTML = shots.map(([f, n]) => `<button type="button" data-f="${f}" data-n="${n}"><img loading="lazy" src="img/${f}.jpg" alt=""><span>${n}</span></button>`).join('');
+  t.innerHTML = shots.map(([f, n]) => `<button type="button" data-f="${f}" data-n="${n}"><img loading="lazy" src="img/${f}.jpg" alt="PagerView RTL-SDR pager decoder: ${n}"><span>${n}</span></button>`).join('');
   t.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     document.getElementById('bigimg').src = `img/${b.dataset.f}.jpg`;
