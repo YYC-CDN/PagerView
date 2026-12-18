@@ -25,6 +25,32 @@ internal static class PageTidy
 
     private static readonly Regex Spaces = new(@"[ \t]{2,}", RegexOptions.Compiled);
 
+    // Same-page / repeat checks (MrBungle, 2026-12-17): two different Google Voice texts share a long header and
+    // footer, so the 85% similarity check called them the same page and hid the second one as a repeat. Compare only
+    // the message itself: links, footer and the "Text from Name (phone)" header are left out.
+    private static readonly Regex VoiceHeader = new(@"^Text from [^<]*?\(\d{3}\)\s*\d{3}-\d{4}\s*(?:<CR><LF>|<LF>|<CR>)*",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static bool SamePage(string a, string b)
+    {
+        if (a == b)
+        {
+            return true;
+        }
+        return PagerScope.Core.SamePage.Similar(ForCompare(a), ForCompare(b));
+    }
+
+    private static string ForCompare(string text)
+    {
+        string c = Clean(text);
+        if (ReferenceEquals(c, text) || c == text)
+        {
+            return text;
+        }
+        string body = VoiceHeader.Replace(c, "");
+        return body.Trim().Length > 0 ? body : c;
+    }
+
     // Takes and returns the page text with PagerView's <LF>/<CR> markers in it.
     public static string Apply(string text) => Enabled ? Clean(text) : text;
 

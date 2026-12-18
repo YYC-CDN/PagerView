@@ -64,7 +64,7 @@ public static class FavoritesReport
             Item? same = null;
             for (int k = kept.Count - 1; k >= 0 && it.Time - kept[k].Time <= window; k--)
             {
-                if (kept[k].Group == it.Group && SamePage.Similar(kept[k].Text, it.Text))
+                if (kept[k].Group == it.Group && PageTidy.SamePage(kept[k].Text, it.Text))
                 {
                     same = kept[k];
                     break;

@@ -1932,7 +1932,7 @@ public sealed partial class MainForm : Form
                 break;
             }
             if (g.Hidden == null && g.InFavPane == e.InFavPane && g.Message.Capcode != m.Capcode
-                && !g.Others.Contains(m.CapcodeText) && SamePage.Similar(g.Message.Text, text))
+                && !g.Others.Contains(m.CapcodeText) && PageTidy.SamePage(g.Message.Text, text))
             {
                 return g;
             }
@@ -1963,7 +1963,7 @@ public sealed partial class MainForm : Form
         bool repeat = false;
         for (int i = _recent.Count - 1; i >= 0; i--)
         {
-            if (_recent[i].Capcode == m.Capcode && (_recent[i].Text == m.Text || SamePage.Similar(_recent[i].Text, m.Text)))
+            if (_recent[i].Capcode == m.Capcode && PageTidy.SamePage(_recent[i].Text, m.Text))
             {
                 repeat = true;
                 break;
