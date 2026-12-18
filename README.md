@@ -54,7 +54,8 @@ The combined waterfall across the top of each picture covers about 6 MHz from th
 - **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
 - **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders (View > Waterfall). F9 hides the whole waterfall when you only want the pages. On a touchscreen, pinch to zoom and drag a finger to pan.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
-- Gain slider and auto gain, signal and ADC level bars side by side, Bias-T, PPM correction, and saved frequencies with names.
+- Gain slider and auto gain, signal and ADC level bars side by side, Bias-T (switches live, like SDR#), PPM correction, and saved frequencies with names.
+- **Receiver recovery.** If a dongle stops sending data (a stuck USB port, a power dip on a hub) or gets stuck sending garbage, PagerView restarts it by itself and logs it to `dongle-log.txt`; if a replug is needed, it tells you.
 
 ### Messages
 - **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize). Each list keeps your place while you scroll back through it.
@@ -96,11 +97,13 @@ For touchscreen laptops such as a rugged Toughbook. Tap **Touch mode** on the me
   - **Colours** from PDW carry over (View > Use rule colours), and you can set one per rule.
 - **Rules editor**: hit counts and last-hit times, click any column header to sort (handy for clearing out rules that never hit), Find (Ctrl+F), and duplicate rules marked in yellow with a one-click "Remove duplicates".
 - Right-click any page to add its capcode or text as a favorite or ignore rule.
+- **Capcode directory** (Favorites menu): name your capcodes, with notes. Names show in the Label column; import and export CSV.
 - **Favorites > Use ignore rules** pauses all ignore rules at once, so you can see everything.
 
 ### Alerts and reports
 - **Favorite sound**: a sound of your choice (or a beep) when a favorite comes in.
 - **Email alerts**: tick Email on any favorite rule and PagerView emails the page through your own mail account (Gmail, Outlook and others; Favorites > Email alerts...). Your password is stored encrypted for your Windows account only, and every send is logged.
+- **Tidy email pages**: Google Voice and other email-to-pager pages are shown and sent without their links and footer, so only the message is left (logs keep the raw page).
 - **Favorites report** (Ctrl+R): one easy-to-read page of every favorite for today, yesterday, the last 7 or 30 days, or any dates you choose, re-checked against your current rules.
 
 ### Portable, and keeps itself up to date

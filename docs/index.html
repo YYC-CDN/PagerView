@@ -125,7 +125,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 <script data-goatcounter="https://damageinc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
-<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>Latest <b>0.10.7</b></span></div></div>
+<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>Latest <b>0.10.8</b></span></div></div>
 <div class="top"><div class="wrap">
   <img src="img/icon.png" alt=""><span class="name">PagerView</span>
   <nav><a href="#why">Why</a><a href="#specs">Specs</a><a href="#screens">Screenshots</a><a href="#news">What's new</a><a href="#faq">FAQ</a><a href="#setup">Setup</a><a href="https://github.com/YYC-CDN/PagerView">GitHub</a></nav>
@@ -136,7 +136,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <p class="label">Pager decoder for Windows</p>
   <h1>A pager decoder that runs <em>straight off your RTL-SDR</em></h1>
   <p>FLEX and POCSAG for Windows. No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, pick a frequency, press Start.</p>
-  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.7</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
+  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.8</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
   <div class="frame"><div class="bar" aria-hidden="true"><img src="img/icon.png" alt=""><span class="t">PagerView - <span id="wfstat">Searching 4 channels</span></span><span class="wb"><span><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="x"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></span></div><div class="menu" aria-hidden="true"><span>File</span><span>View</span><span>Radio</span><span>Favorites</span><span>Settings</span><span>Help</span><span>Touch mode</span></div><canvas id="wf" role="img" aria-label="An animated spectrum and waterfall with FLEX pager bursts on four channels, drawn like PagerView"></canvas></div>
   <p class="wfcap">A simulation drawn the way PagerView draws its waterfall (made-up signals). Real screenshots are further down.</p>
 </div></header>
@@ -208,7 +208,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <div><p class="label">Setup</p><h2>Five steps, about five minutes</h2><p>No installer and no .NET download. Settings and rules live in your profile, so updates keep them.</p></div>
   <div>
     <ol class="steps">
-      <li><span>Download <b>PagerView-0.10.7-win-x64.zip</b> from the latest release.</span></li>
+      <li><span>Download <b>PagerView-0.10.8-win-x64.zip</b> from the latest release.</span></li>
       <li><span>Right-click the zip and choose <b>Extract All</b>.</span></li>
       <li><span>Plug in the RTL-SDR. First time on this PC? Install the WinUSB driver once with Zadig.</span></li>
       <li><span>Run <b>PagerView.exe</b>.</span></li>
@@ -222,7 +222,21 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 
 <dialog id="big"><img id="bigimg" alt="PagerView screenshot"><p id="bigcap"></p></dialog>
 <script>
-const NOTES = "## What's new in 0.10.7\n- **Settings window:** Settings on the menu bar (or Ctrl+comma). The set-and-forget options moved out of the menus onto pages: General, Radio, Pages, Display, Alerts and Backup. Changes apply straight away. The menus now hold the things you do (Channels, Dongles, Statistics, Favorites and the Favorites report). Show hidden pages, the waterfall (F9), Signal monitor and Use ignore rules are still on the menus too. Touch mode has a Settings button on the right.\n- **Backup and restore** (Settings > Backup): one zip with your settings, saved frequencies, favorites and ignore rules, dongles, statistics and email setup, saved in Documents\\PagerView\\Backups. Restoring backs up your current setup first, then restarts PagerView. A saved email password only restores on the same Windows login.\n- **Combined waterfall:** when your dongles don't touch each other, the empty black gaps between them are squeezed out. A small `//` mark on the frequency scale shows where a gap was cut. Clicking to tune still lands on the right frequency.\n- Each dongle's part of the waterfall shows its serial number (for example `SN 00000111`) in its lower-left corner.\n- **Touch mode:** the whole-page window (double-tap a page) has the touch look: carrier on top, big text, finger-sized buttons. The buttons down the right always fit the window (no scroll bars), and \"Normal view\" is now \"Normal\" so it no longer gets cut off.\n- **Fix:** the menus stayed huge after leaving touch mode.\n\nDownload **PagerView-0.10.7-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
+const NOTES = "## What's new in 0.10.8
+- **Receiver recovery:** if a dongle stops sending samples for 8 seconds (stuck USB, a power dip on a hub, ADC at 0%), PagerView restarts the radio by itself and keeps retrying until it's back. Each restart is logged to Documents\PagerView\dongle-log.txt. It also spots a dongle stuck sending garbage (its part of the waterfall pegged at the top): it restarts it once, then asks you to unplug and replug it. Switch: Settings > Radio (on by default).
+- **Capcode directory** (Favorites > Capcode directory...): give capcodes a name and notes. The name shows in the Label column when no rule label applies. Right-click a page > Name this capcode... CSV import and export. Backups include it.
+- **CPU readout** in the top strip next to the ADC bar: orange when busy, red when it's a lot.
+- **Tidy email pages:** Google Voice and other email pages lose their `<https://...>` links and the YOUR ACCOUNT / HELP CENTER / HELP FORUM footer in the page window (with a Show whole page button), the Favorites report and email/text alerts, e.g. \"Text from Name (555) 555-1234 See you tonight!\". The lists and every log always keep the whole, unedited page. Switches in Settings > Pages and Settings > Alerts.
+- **Bias-T switches live:** ticking Bias-T in Radio > Dongles turns it on or off on that dongle straight away, like SDR#.
+- **Radio menu:** Auto gain, Extra digital gain, Bias-T and Frequency correction (PPM) are back on the Radio menu for quick toggling (still in Settings too).
+- **Decode everything off** now stops the extra dongles it started, and the waterfall shrinks back.
+- **Automatic backup** when PagerView closes (Settings > Backup, off by default; keeps the newest 10) and an Open backup folder button.
+- **Privacy:** the anonymous \"app started\" count can be switched off (Settings > General).
+- **F12** takes a screenshot from any PagerView window, even with a dialog open.
+- **Rules window:** new hand-typed rules start as Text rules; every column can be resized again.
+- List header rows can no longer be dragged taller by accident. Link buttons removed from the page window (links in the text are clickable).
+
+Download **PagerView-0.10.8-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
 {
   const shots = [['theme-dark','Dark'],['theme-windows95','Windows 95'],['theme-vista','Vista'],['touch-all','Touch mode'],['touch-favorites','Touch mode: Favorites'],['touch-hidden','Touch mode: Hidden']];
   const t = document.getElementById('thumbs'), d = document.getElementById('big');
@@ -237,7 +251,7 @@ const NOTES = "## What's new in 0.10.7\n- **Settings window:** Settings on the m
   d.addEventListener('click', () => d.close());
 
   // ---- What's new: read the latest GitHub release, fall back to the notes baked in here ----
-  const fallback = { tag: 'Version0.10.7', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
+  const fallback = { tag: 'Version0.10.8', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
   const esc = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
   const render = r => {
