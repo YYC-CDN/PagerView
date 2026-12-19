@@ -64,6 +64,7 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
 - Gain slider and auto gain, signal and ADC level bars side by side, Bias-T (switches live, like SDR#), PPM correction, and saved frequencies with names.
 - **Receiver recovery.** If a dongle stops sending data (a stuck USB port, a power dip on a hub) or gets stuck sending garbage, PagerView restarts it by itself and logs it to `dongle-log.txt`; if a replug is needed, it tells you.
+- **Never freezes on a bad USB hub.** Dongles are found and opened in the background, and the Start button shows what it's waiting on ("Finding dongles... 3s", "Opening dongle 1 of 2"), so a slow or faulty hub can't lock up the window.
 
 ### Messages
 - **Two panes**: all traffic on top, your favorites underneath (drag the divider to resize). Each list keeps your place while you scroll back through it.

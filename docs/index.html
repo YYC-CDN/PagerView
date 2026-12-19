@@ -125,7 +125,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 <script data-goatcounter="https://damageinc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
-<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>Latest <b>0.10.8</b></span></div></div>
+<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>Latest <b>0.10.9</b></span></div></div>
 <div class="top"><div class="wrap">
   <img src="img/icon.png" alt=""><span class="name">PagerView</span>
   <nav><a href="#why">Why</a><a href="#specs">Specs</a><a href="#screens">Screenshots</a><a href="#news">What's new</a><a href="#faq">FAQ</a><a href="#setup">Setup</a><a href="https://github.com/YYC-CDN/PagerView">GitHub</a></nav>
@@ -136,7 +136,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <p class="label">Pager decoder for Windows</p>
   <h1>A pager decoder that runs <em>straight off your RTL-SDR</em></h1>
   <p>FLEX and POCSAG for Windows. No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, pick a frequency, press Start.</p>
-  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.8</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
+  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.9</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
   <div class="frame"><div class="bar" aria-hidden="true"><img src="img/icon.png" alt=""><span class="t">PagerView - <span id="wfstat">Searching 4 channels</span></span><span class="wb"><span><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="x"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></span></div><div class="menu" aria-hidden="true"><span>File</span><span>View</span><span>Radio</span><span>Favorites</span><span>Settings</span><span>Help</span><span>Touch mode</span></div><canvas id="wf" role="img" aria-label="An animated spectrum and waterfall with FLEX pager bursts on four channels, drawn like PagerView"></canvas></div>
   <p class="wfcap">A simulation drawn the way PagerView draws its waterfall (made-up signals). Real screenshots are further down.</p>
 </div></header>
@@ -208,7 +208,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <div><p class="label">Setup</p><h2>Five steps, about five minutes</h2><p>No installer and no .NET download. Settings and rules live in your profile, so updates keep them.</p></div>
   <div>
     <ol class="steps">
-      <li><span>Download <b>PagerView-0.10.8-win-x64.zip</b> from the latest release.</span></li>
+      <li><span>Download <b>PagerView-0.10.9-win-x64.zip</b> from the latest release.</span></li>
       <li><span>Right-click the zip and choose <b>Extract All</b>.</span></li>
       <li><span>Plug in the RTL-SDR. First time on this PC? Install the WinUSB driver once with Zadig.</span></li>
       <li><span>Run <b>PagerView.exe</b>.</span></li>
@@ -222,7 +222,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 
 <dialog id="big"><img id="bigimg" alt="PagerView screenshot"><p id="bigcap"></p></dialog>
 <script>
-const NOTES = "## What's new in 0.10.8\n- **Receiver recovery:** if a dongle stops sending samples for 8 seconds (stuck USB, a power dip on a hub, ADC at 0%), PagerView restarts the radio by itself and keeps retrying until it's back. Each restart is logged to Documents\\PagerView\\dongle-log.txt. It also spots a dongle stuck sending garbage (its part of the waterfall pegged at the top): it restarts it once, then asks you to unplug and replug it. Switch: Settings > Radio (on by default).\n- **Capcode directory** (Favorites > Capcode directory...): give capcodes a name and notes. The name shows in the Label column when no rule label applies. Right-click a page > Name this capcode... CSV import and export. Backups include it.\n- **CPU readout** in the top strip next to the ADC bar: orange when busy, red when it's a lot.\n- **Tidy email pages:** Google Voice and other email pages lose their `<https://...>` links and the YOUR ACCOUNT / HELP CENTER / HELP FORUM footer in the page window (with a Show whole page button), the Favorites report and email/text alerts, e.g. \"Text from Name (555) 555-1234 See you tonight!\". The lists and every log always keep the whole, unedited page. Switches in Settings > Pages and Settings > Alerts.\n- **Bias-T switches live:** ticking Bias-T in Radio > Dongles turns it on or off on that dongle straight away, like SDR#.\n- **Radio menu:** Auto gain, Extra digital gain, Bias-T and Frequency correction (PPM) are back on the Radio menu for quick toggling (still in Settings too).\n- **Decode everything off** now stops the extra dongles it started, and the waterfall shrinks back.\n- **Automatic backup** when PagerView closes (Settings > Backup, off by default; keeps the newest 10) and an Open backup folder button.\n- **Privacy:** the anonymous \"app started\" count can be switched off (Settings > General).\n- **F12** takes a screenshot from any PagerView window, even with a dialog open.\n- **Rules window:** new hand-typed rules start as Text rules; every column can be resized again.\n- List header rows can no longer be dragged taller by accident. Link buttons removed from the page window (links in the text are clickable).\n\nDownload **PagerView-0.10.8-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
+const NOTES = "## What's new in 0.10.9\n- **Never freezes on slow USB.** Finding and opening dongles now happens in the background, so the window opens straight away and stays usable even with a faulty USB device or an underpowered hub (one test PC took 27 seconds to start with the window locked; with the hub fixed, PagerView decodes about 5 seconds after launch).\n- **Start shows what it's waiting on:** \"Finding dongles... 3s\", \"Opening dongle 1 of 2...\", \"Tuning...\", in amber, and it can't be clicked until the dongles are running, so an impatient click can't turn into a Stop. If a step is slow, the status bar explains why. If a dongle doesn't answer for 45 seconds, PagerView stops waiting and tells you what to try.\n- **Fix: pages lost after long runs.** After about 20,000 different pages, every new page was dropped with an error and errors.txt kept growing. PagerView can run for days again.\n- **errors.txt rolls over** to errors-old.txt at 1 MB.\n- **Plain-language messages** when a dongle can't be found or opened, with what usually causes it and what to try.\n- **Tidier status bar:** no dongle frequencies, no second CPU readout (it's in the top strip), one \"N hidden\" count (hover it for the breakdown), and a short \"Fell behind\" note.\n- **Start-up log:** Documents\\PagerView\\startup-log.txt times each start-up step. Send it in if starting is ever slow.\n- Stop closes the dongles in the background too.\n\nDownload **PagerView-0.10.9-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
 {
   const shots = [['messages-only','Waterfall off: just the messages'],['theme-dark','Dark, with the combined waterfall'],['theme-windows95','Windows 95'],['theme-vista','Vista'],['page-window','Page window: email pages tidied up'],['page-window-rule','Page window: which favorite matched'],['touch-waterfall','Touch mode'],['touch-hidden','Touch mode: Hidden tab'],['settings','Settings']];
   const t = document.getElementById('thumbs'), d = document.getElementById('big');
@@ -237,7 +237,7 @@ const NOTES = "## What's new in 0.10.8\n- **Receiver recovery:** if a dongle sto
   d.addEventListener('click', () => d.close());
 
   // ---- What's new: read the latest GitHub release, fall back to the notes baked in here ----
-  const fallback = { tag: 'Version0.10.8', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
+  const fallback = { tag: 'Version0.10.9', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
   const esc = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
   const render = r => {
