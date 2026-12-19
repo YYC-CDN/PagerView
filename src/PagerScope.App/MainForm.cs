@@ -135,8 +135,21 @@ public sealed partial class MainForm : Form
             }
             if (_settings.AutoStart && !_running)
             {
+                ShowStarting();
                 var go = new System.Windows.Forms.Timer { Interval = 500 };
-                go.Tick += (_, _) => { go.Stop(); go.Dispose(); if (!_running) { ToggleRunning(); } };
+                go.Tick += (_, _) =>
+                {
+                    go.Stop();
+                    go.Dispose();
+                    if (!_running)
+                    {
+                        ToggleRunning();
+                    }
+                    if (_starting)
+                    {
+                        EndStarting();
+                    }
+                };
                 go.Start();
             }
             if (_settings.CheckUpdatesAtStart)
@@ -147,7 +160,7 @@ public sealed partial class MainForm : Form
             }
         };
 
-        _startButton.Click += (_, _) => ToggleRunning();
+        _startButton.Click += (_, _) => UserToggle();
         _hideTone.CheckedChanged += (_, _) => RebuildGrid();
         _hideNumeric.CheckedChanged += (_, _) => RebuildGrid();
         _hideErrors.CheckedChanged += (_, _) => RebuildGrid();
@@ -527,7 +540,7 @@ public sealed partial class MainForm : Form
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
 
         _startItem.ShortcutKeys = Keys.F5;
-        _startItem.Click += (_, _) => ToggleRunning();
+        _startItem.Click += (_, _) => UserToggle();
 
         // View: what the window shows. The long lists of options are grouped in sub-menus.
         var view = new ToolStripMenuItem("&View");
@@ -1347,6 +1360,56 @@ public sealed partial class MainForm : Form
         BuildInputMenu();
     }
 
+    // While the dongles are opening (several seconds on some PCs, and right after PagerView opens when it
+    // starts by itself) the button says "Starting..." in amber and can't be clicked, so a click meant as
+    // "Start" doesn't land afterwards as "Stop" (0.10.9, MrBungle 2026-12-19).
+    private bool _starting;
+
+    private void UserToggle()
+    {
+        if (!_starting)
+        {
+            ToggleRunning();
+        }
+    }
+
+    private void ShowStarting()
+    {
+        _starting = true;
+        _startButton.Text = "Starting...";
+        _startButton.Enabled = false;
+        _startItem.Enabled = false;
+        Color amber = Color.FromArgb(190, 135, 20);
+        _startButton.BackColor = amber;
+        _startButton.FlatAppearance.BorderColor = ControlPaint.Dark(amber, 0.1f);
+        VistaStyle.SetTint(_startButton, amber);
+        RefreshTouch();
+        _startButton.Update();
+        _tStart.Update();
+    }
+
+    // Clicks made while the window was busy opening the dongles are still queued; they are handled before
+    // this timer fires, while the button is still disabled, so they do nothing.
+    private void EndStarting()
+    {
+        var t = new System.Windows.Forms.Timer { Interval = 150 };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            t.Dispose();
+            _starting = false;
+            _startButton.Enabled = true;
+            _startItem.Enabled = true;
+            if (!_running)
+            {
+                _startButton.Text = "Start";
+            }
+            UpdateStartButtonColour();
+            RefreshTouch();
+        };
+        t.Start();
+    }
+
     private void ToggleRunning()
     {
         if (_running)
@@ -1360,8 +1423,20 @@ public sealed partial class MainForm : Form
             {
                 _hub = null;
             }
-            if (!StartSdr())
+            ShowStarting();
+            bool started;
+            try
             {
+                started = StartSdr();
+            }
+            finally
+            {
+                EndStarting();
+            }
+            if (!started)
+            {
+                _startButton.Text = "Start";
+                UpdateStartButtonColour();
                 return;
             }
             _running = true;

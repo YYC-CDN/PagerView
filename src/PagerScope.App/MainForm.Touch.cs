@@ -44,7 +44,7 @@ public sealed partial class MainForm
         _menu.ShowItemToolTips = true;
 
         // ---- top bar ----
-        _tStart.Click += (_, _) => ToggleRunning();
+        _tStart.Click += (_, _) => UserToggle();
         _tDown.Click += (_, _) => StepTuned(-12_500);
         _tUp.Click += (_, _) => StepTuned(12_500);
         _tFreq.Click += (_, _) => TypeFrequency();
@@ -247,8 +247,8 @@ public sealed partial class MainForm
             return;
         }
         bool run = _startButton.Text == "Stop";
-        _tStart.Text = run ? "Stop" : "Start";
-        _tStart.Fill = run ? TouchStyle.Red : TouchStyle.Green;
+        _tStart.Text = _starting ? "Starting..." : run ? "Stop" : "Start";
+        _tStart.Fill = _starting ? Color.FromArgb(190, 135, 20) : run ? TouchStyle.Red : TouchStyle.Green;
         _tStart.Edge = _tStart.Fill;
         _tStart.Enabled = _startButton.Enabled;
         double hz = _freqDisplay.Hz;
