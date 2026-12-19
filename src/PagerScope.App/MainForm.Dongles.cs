@@ -227,8 +227,16 @@ public sealed partial class MainForm
         }
     }
 
+    private Task _sdrClosing = Task.CompletedTask;
+
     private async Task<bool> StartSdrCore()
     {
+        if (!_sdrClosing.IsCompleted)
+        {
+            SetStartStage("Closing dongles", "Closing", "Waiting for the dongles to close...",
+                "Still waiting for the dongles to close. USB is answering slowly.");
+            await Task.WhenAny(_sdrClosing, Task.Delay(TimeSpan.FromSeconds(20)));
+        }
         StartupLog.Mark("Start pressed: listing dongles");
         SetStartStage("Finding dongles", "Finding dongles", "Looking for RTL-SDR dongles...",
             "Still looking for RTL-SDR dongles. USB is answering slowly: a faulty USB device, or a hub without enough power, can do this.");
@@ -487,9 +495,30 @@ public sealed partial class MainForm
         _cpuLabel.Text = "CPU --";
         _loadAt = DateTime.MinValue;
         _viewRadio = null;
+        // Closing a dongle waits on USB, which can take a long time on a bad hub, so it happens in the
+        // background; the next Start waits for it to finish (0.10.9).
         foreach (Radio r in radios)
         {
-            r.Sdr.Dispose();
+            r.Sdr.DataAvailable -= r.Engine.Enqueue;
+        }
+        var sdrs = radios.Select(r => r.Sdr).ToList();
+        if (sdrs.Count > 0)
+        {
+            Task previous = _sdrClosing;
+            _sdrClosing = Task.Run(async () =>
+            {
+                await previous.ConfigureAwait(false);
+                foreach (RtlSdr sdr in sdrs)
+                {
+                    try
+                    {
+                        sdr.Dispose();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            });
         }
         foreach (Radio r in radios)
         {
@@ -1584,7 +1613,7 @@ public sealed partial class MainForm
         }
         catch (Exception ex)
         {
-            return $"Couldn't switch Bias-T on {label} now ({ex.Message}). It's saved and takes effect when the dongle starts.";
+            return $"Couldn't switch Bias-T on {label} now ({FirstLine(ex.Message)}). It's saved and takes effect when the dongle starts.";
         }
     }
 
