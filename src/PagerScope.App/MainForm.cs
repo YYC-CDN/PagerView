@@ -140,14 +140,17 @@ public sealed partial class MainForm : Form
                 {
                     go.Stop();
                     go.Dispose();
+                    if (!_running && UsingSdr)
+                    {
+                        // The SDR start ends the "Starting..." look itself when the dongles are running.
+                        ToggleRunning();
+                        return;
+                    }
                     if (!_running)
                     {
                         ToggleRunning();
                     }
-                    if (_starting)
-                    {
-                        EndStarting();
-                    }
+                    EndStarting();
                 };
                 go.Start();
             }
@@ -1457,11 +1460,16 @@ public sealed partial class MainForm : Form
     private void EndStarting()
     {
         _stageTimer?.Stop();
+        int session = _startSession;
         var t = new System.Windows.Forms.Timer { Interval = 150 };
         t.Tick += (_, _) =>
         {
             t.Stop();
             t.Dispose();
+            if (session != _startSession)
+            {
+                return; // a newer start is under way
+            }
             _starting = false;
             if (_startButton.Width != StartButtonWidth)
             {
@@ -1489,6 +1497,10 @@ public sealed partial class MainForm : Form
         }
         if (UsingSdr)
         {
+            if (_sdrStartBusy)
+            {
+                return;
+            }
             lock (_hubLock)
             {
                 _hub = null;

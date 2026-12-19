@@ -205,7 +205,29 @@ public sealed partial class MainForm
     // Starts the dongles without ever holding up the window (0.10.9, MrBungle 2026-12-19): listing and opening
     // dongles can take many seconds on some PCs and hubs (one took 7 s just to list two), so that USB work runs
     // in the background and the window keeps responding. Everything else stays on the window's thread.
+    // Only one start at a time: a second one would try to open dongles the first already has, and the
+    // driver can hang on that.
+    private bool _sdrStartBusy;
+
     private async Task<bool> StartSdr()
+    {
+        if (_sdrStartBusy)
+        {
+            StartupLog.Mark("Start ignored: already starting");
+            return false;
+        }
+        _sdrStartBusy = true;
+        try
+        {
+            return await StartSdrCore();
+        }
+        finally
+        {
+            _sdrStartBusy = false;
+        }
+    }
+
+    private async Task<bool> StartSdrCore()
     {
         StartupLog.Mark("Start pressed: listing dongles");
         SetStartStage("Finding dongles", "Finding dongles", "Looking for RTL-SDR dongles...",
@@ -265,7 +287,7 @@ public sealed partial class MainForm
                 $"Still opening {label}. USB is answering slowly: a faulty USB device, or a hub without enough power, can do this.");
         }
         Stage(0);
-        List<(RtlSdr Sdr, Exception? Error, bool BiasFailed)> opened = await Task.Run(() =>
+        Task<List<(RtlSdr Sdr, Exception? Error, bool BiasFailed)>> openTask = Task.Run(() =>
         {
             var list = new List<(RtlSdr, Exception?, bool)>();
             for (int k = 0; k < targets.Count; k++)
@@ -301,6 +323,35 @@ public sealed partial class MainForm
             }
             return list;
         });
+        // A dongle that never answers can hold the driver forever. Give up after 45 s and say so; whatever
+        // was opened is closed if the driver ever lets go.
+        if (await Task.WhenAny(openTask, Task.Delay(TimeSpan.FromSeconds(45))) != openTask)
+        {
+            StartupLog.Mark("Gave up: a dongle didn't answer within 45 s");
+            _ = openTask.ContinueWith(t =>
+            {
+                if (t.Status == TaskStatus.RanToCompletion)
+                {
+                    foreach (var o in t.Result)
+                    {
+                        o.Sdr.Dispose();
+                    }
+                }
+            }, TaskScheduler.Default);
+            const string stuck = "A dongle didn't answer for 45 seconds, so PagerView stopped waiting.\n\n" +
+                "Unplug the dongles, plug them back in, and press Start again. If you use a USB hub, try plugging " +
+                "the dongles straight into the PC, or use a hub with its own power supply.";
+            if (_recovering)
+            {
+                _statusText.Text = "A dongle didn't answer. Trying again shortly...";
+            }
+            else if (!_closing && !IsDisposed)
+            {
+                MessageBox.Show(this, stuck, "Dongle not answering", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            return false;
+        }
+        var opened = openTask.Result;
         if (_closing || IsDisposed || (_recovering && !_running))
         {
             foreach (var o in opened)
