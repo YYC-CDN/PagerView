@@ -658,6 +658,32 @@ public sealed partial class MainForm
         }
     }
 
+    private bool _lookingForDongles;
+
+    // Lists the dongles in the background and updates the Input menu when done.
+    private async Task RefreshSdrDevicesAsync(bool recent = false)
+    {
+        _lookingForDongles = true;
+        try
+        {
+            var list = await DongleListAsync(recent);
+            _sdrNames.Clear();
+            _sdrNames.AddRange(list.Select(d => d.Label));
+        }
+        catch (Exception ex)
+        {
+            _statusText.Text = "Could not list RTL-SDR dongles: " + ex.Message;
+        }
+        finally
+        {
+            _lookingForDongles = false;
+        }
+        if (!IsDisposed)
+        {
+            BuildInputMenu();
+        }
+    }
+
     private void RefreshSdrDevices(bool recent = false)
     {
         _sdrNames.Clear();

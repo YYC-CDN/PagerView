@@ -61,7 +61,7 @@ public sealed partial class MainForm
 
     // Serial numbers read while a dongle was free. A dongle that is open (ours while running, or SDR#'s)
     // can't report its USB strings, so the last good reading is used for it.
-    private static readonly Dictionary<int, (string Label, string Serial)> DeviceCache = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, (string Label, string Serial)> DeviceCache = new();
 
     // Listing the dongles is slow on some PCs: every rtlsdr.dll call starts USB from scratch (about 1.3 s
     // each on one PC, so 7 s for two dongles), and Start used to list them three times (0.10.9, MrBungle
@@ -81,7 +81,40 @@ public sealed partial class MainForm
         return new List<(int, string, string)>(fresh);
     }
 
+    // The listing done in the background, shared by everyone who asks while it runs.
+    private Task<List<(int Index, string Label, string Key)>>? _listing;
+
+    private async Task<List<(int Index, string Label, string Key)>> DongleListAsync(bool recent)
+    {
+        if (recent && _dongleListCache != null && DateTime.UtcNow - _dongleListUtc < TimeSpan.FromSeconds(15))
+        {
+            return new List<(int, string, string)>(_dongleListCache);
+        }
+        _listing ??= Task.Run(DongleListNow);
+        try
+        {
+            var fresh = await _listing;
+            _dongleListCache = fresh;
+            _dongleListUtc = DateTime.UtcNow;
+            return new List<(int, string, string)>(fresh);
+        }
+        finally
+        {
+            _listing = null;
+        }
+    }
+
+    private static readonly object UsbGate = new();
+
     private List<(int Index, string Label, string Key)> DongleListNow()
+    {
+        lock (UsbGate)
+        {
+            return DongleListLocked();
+        }
+    }
+
+    private static List<(int Index, string Label, string Key)> DongleListLocked()
     {
         var devices = new List<(int Index, string Label, string Serial)>();
         try
@@ -169,10 +202,18 @@ public sealed partial class MainForm
 
     // ---- Start and stop ---------------------------------------------------------------------------
 
-    private bool StartSdr()
+    // Starts the dongles without ever holding up the window (0.10.9, MrBungle 2026-12-19): listing and opening
+    // dongles can take many seconds on some PCs and hubs (one took 7 s just to list two), so that USB work runs
+    // in the background and the window keeps responding. Everything else stays on the window's thread.
+    private async Task<bool> StartSdr()
     {
         StartupLog.Mark("Start pressed: listing dongles");
-        RefreshSdrDevices(recent: !_recovering);
+        await RefreshSdrDevicesAsync(recent: !_recovering);
+        // Stop pressed while a recovery was waiting on USB: don't start anything.
+        if (_closing || IsDisposed || (_recovering && !_running))
+        {
+            return false;
+        }
         StartupLog.Mark($"Found {_sdrNames.Count} dongle(s)");
         if (_sdrNames.Count == 0 && _recovering)
         {
@@ -209,25 +250,50 @@ public sealed partial class MainForm
         // With "Decode everything" on, every ticked dongle is used, each watching its own stretch of band.
         int wanted = _settings.ScanAll ? use.Count : Math.Max(1, Math.Min(groups.Count, use.Count));
         var problems = new List<string>();
-        for (int k = 0; k < wanted; k++)
+        var targets = use.Take(wanted).ToList();
+        uint rate = (uint)_settings.SdrSampleRate;
+        bool digitalAgc = _settings.DigitalAgc;
+        List<(RtlSdr Sdr, Exception? Error, bool BiasFailed)> opened = await Task.Run(() =>
         {
-            var (index, label, setting) = use[k];
-            var sdr = new RtlSdr();
-            try
+            var list = new List<(RtlSdr, Exception?, bool)>();
+            foreach (var (index, label, setting) in targets)
             {
-                StartupLog.Mark($"Opening {label}");
-                sdr.Open(index, (uint)_settings.SdrSampleRate);
-                sdr.Label = label;
-                StartupLog.Mark($"Opened {label}");
-                sdr.SetPpm(setting.Ppm);
-                sdr.SetGain(setting.GainTenths, _settings.DigitalAgc);
-                if (!sdr.SetBiasTee(setting.BiasTee) && setting.BiasTee)
+                var sdr = new RtlSdr { Label = label };
+                try
                 {
-                    problems.Add($"{label} did not accept the Bias-T setting.");
+                    StartupLog.Mark($"Opening {label}");
+                    sdr.Open(index, rate);
+                    StartupLog.Mark($"Opened {label}");
+                    sdr.SetPpm(setting.Ppm);
+                    sdr.SetGain(setting.GainTenths, digitalAgc);
+                    bool biasFailed = !sdr.SetBiasTee(setting.BiasTee) && setting.BiasTee;
+                    StartupLog.Mark($"Gain/PPM/Bias-T set on {label}");
+                    list.Add((sdr, null, biasFailed));
                 }
-                StartupLog.Mark($"Gain/PPM/Bias-T set on {label}");
+                catch (Exception ex)
+                {
+                    list.Add((sdr, ex, false));
+                }
             }
-            catch (Exception ex)
+            return list;
+        });
+        if (_closing || IsDisposed || (_recovering && !_running))
+        {
+            foreach (var o in opened)
+            {
+                o.Sdr.Dispose();
+            }
+            return false;
+        }
+        for (int k = 0; k < opened.Count; k++)
+        {
+            var (index, label, setting) = targets[k];
+            var (sdr, error, biasFailed) = opened[k];
+            if (biasFailed)
+            {
+                problems.Add($"{label} did not accept the Bias-T setting.");
+            }
+            if (error is Exception ex)
             {
                 sdr.Dispose();
                 if (k == 0)
@@ -239,6 +305,10 @@ public sealed partial class MainForm
                     else
                     {
                         MessageBox.Show(this, ex.Message, Text);
+                    }
+                    for (int j = k + 1; j < opened.Count; j++)
+                    {
+                        opened[j].Sdr.Dispose();
                     }
                     StopSdr();
                     return false;
@@ -359,15 +429,25 @@ public sealed partial class MainForm
             return;
         }
         _restartPending = true;
-        BeginInvoke(() =>
+        BeginInvoke(async () =>
         {
             _restartPending = false;
-            if (!_running || !UsingSdr)
+            if (!_running || !UsingSdr || _starting)
             {
                 return;
             }
             StopSdr();
-            if (!StartSdr())
+            ShowStarting();
+            bool ok;
+            try
+            {
+                ok = await StartSdr();
+            }
+            finally
+            {
+                EndStarting();
+            }
+            if (!ok && _running)
             {
                 ToggleRunning();
             }
@@ -389,7 +469,7 @@ public sealed partial class MainForm
     // Called from the UI timer.
     private void CheckDongleStalls()
     {
-        if (!_settings.RecoverDongles || !_running || !UsingSdr || _restartPending)
+        if (!_settings.RecoverDongles || !_running || !UsingSdr || _restartPending || _starting)
         {
             return;
         }
@@ -423,7 +503,7 @@ public sealed partial class MainForm
         }
     }
 
-    private void RecoverDongles(string why)
+    private async void RecoverDongles(string why)
     {
         if (_recovering)
         {
@@ -435,7 +515,7 @@ public sealed partial class MainForm
         {
             LogRecovery("Restarting the radio: " + why);
             StopSdr();
-            if (StartSdr())
+            if (await StartSdr())
             {
                 _recoveryCount++;
                 _sdrStartedUtc = DateTime.UtcNow;
@@ -1225,9 +1305,31 @@ public sealed partial class MainForm
 
     // ---- Radio > Dongles... ------------------------------------------------------------------------------
 
-    private void ShowDongles()
+    private bool _openingDongles;
+
+    private async void ShowDongles()
     {
-        var list = DongleList();
+        if (_openingDongles)
+        {
+            return;
+        }
+        _openingDongles = true;
+        List<(int Index, string Label, string Key)> list;
+        try
+        {
+            string before = _statusText.Text;
+            _statusText.Text = "Looking for dongles...";
+            list = await DongleListAsync(recent: true);
+            _statusText.Text = before;
+        }
+        finally
+        {
+            _openingDongles = false;
+        }
+        if (IsDisposed)
+        {
+            return;
+        }
         Action<string>? biasNote = null;
         using var form = new Form
         {

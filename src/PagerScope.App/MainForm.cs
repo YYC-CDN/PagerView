@@ -101,8 +101,6 @@ public sealed partial class MainForm : Form
 
         LoadSettingsIntoControls();
         StartupLog.Mark("Settings loaded");
-        RefreshSdrDevices();
-        StartupLog.Mark("Dongles listed");
         BuildLayout();
         StartupLog.Mark("Window built");
         RefreshDevices();
@@ -112,6 +110,7 @@ public sealed partial class MainForm : Form
         Shown += (_, _) =>
         {
             StartupLog.Mark("Shown: start");
+            _ = RefreshSdrDevicesAsync();
             RestoreSplit();
             LoadFilters();
             StartupLog.Mark("Rules loaded");
@@ -794,7 +793,9 @@ public sealed partial class MainForm : Form
         _inputMenu.DropDownItems.Add(new ToolStripMenuItem("Radio (RTL-SDR dongle)") { Enabled = false, Font = new Font(Font, FontStyle.Bold) });
         if (_sdrNames.Count == 0)
         {
-            _inputMenu.DropDownItems.Add(new ToolStripMenuItem("   (no RTL-SDR found: plug it in, close SDR#, then Refresh)") { Enabled = false });
+            _inputMenu.DropDownItems.Add(new ToolStripMenuItem(_lookingForDongles
+                ? "   (looking for RTL-SDR dongles...)"
+                : "   (no RTL-SDR found: plug it in, close SDR#, then Refresh)") { Enabled = false });
         }
         for (int i = 0; i < _sdrNames.Count; i++)
         {
@@ -859,11 +860,11 @@ public sealed partial class MainForm : Form
         }
         _inputMenu.DropDownItems.Add(_rateMenu);
         _inputMenu.DropDownItems.Add(new ToolStripSeparator());
-        _inputMenu.DropDownItems.Add(new ToolStripMenuItem("Refresh the device list", null, (_, _) =>
+        _inputMenu.DropDownItems.Add(new ToolStripMenuItem("Refresh the device list", null, async (_, _) =>
         {
-            RefreshSdrDevices();
             RefreshDevices();
-        }) { Enabled = !_running });
+            await RefreshSdrDevicesAsync();
+        }) { Enabled = !_running && !_lookingForDongles });
         _theme.ApplyItems(_inputMenu.DropDownItems);
     }
 
@@ -1386,7 +1387,22 @@ public sealed partial class MainForm : Form
         RefreshTouch();
         _startButton.Update();
         _tStart.Update();
+        // A dongle that never answers (a wedged USB port or hub) can't be hurried, but say what's going on.
+        int session = ++_startSession;
+        var slow = new System.Windows.Forms.Timer { Interval = 15000 };
+        slow.Tick += (_, _) =>
+        {
+            slow.Stop();
+            slow.Dispose();
+            if (_starting && session == _startSession && !IsDisposed)
+            {
+                _statusText.Text = "Still waiting for the dongles to answer... If this goes on, unplug them and plug them back in.";
+            }
+        };
+        slow.Start();
     }
+
+    private int _startSession;
 
     // Clicks made while the window was busy opening the dongles are still queued; they are handled before
     // this timer fires, while the button is still disabled, so they do nothing.
@@ -1410,7 +1426,7 @@ public sealed partial class MainForm : Form
         t.Start();
     }
 
-    private void ToggleRunning()
+    private async void ToggleRunning()
     {
         if (_running)
         {
@@ -1427,7 +1443,7 @@ public sealed partial class MainForm : Form
             bool started;
             try
             {
-                started = StartSdr();
+                started = await StartSdr();
             }
             finally
             {
@@ -2588,8 +2604,11 @@ public sealed partial class MainForm : Form
         _statsForm.Show(this);
     }
 
+    private bool _closing;
+
     private void OnClosing()
     {
+        _closing = true;
         SaveSettingsFromControls();
         _stats?.Save();
         if (_filtersDirty)
