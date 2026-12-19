@@ -32,12 +32,15 @@ public sealed class Housekeeping
         var key = (m.Capcode, text);
         if (!_seen.TryGetValue(key, out List<DateTime>? times))
         {
-            times = new List<DateTime>();
-            _seen[key] = times;
-            if (_seen.Count > 20000)
+            // Prune BEFORE adding the new, still empty list (0.10.9, MrBungle 2026-12-19): pruning after it read
+            // times[^1] of an empty list, so once 20000 capcode+text pairs were seen every new page threw, the
+            // page was lost and errors.txt grew by megabytes.
+            if (_seen.Count >= 20000)
             {
                 Prune(m.Time);
             }
+            times = new List<DateTime>();
+            _seen[key] = times;
         }
         times.Add(m.Time);
         if (times.Count > 6)
@@ -59,9 +62,17 @@ public sealed class Housekeeping
 
     private void Prune(DateTime now)
     {
-        foreach (var k in _seen.Where(p => now - p.Value[^1] > TimeSpan.FromHours(6)).Select(p => p.Key).ToList())
+        foreach (var k in _seen.Where(p => p.Value.Count == 0 || now - p.Value[^1] > TimeSpan.FromHours(6)).Select(p => p.Key).ToList())
         {
             _seen.Remove(k);
+        }
+        // Still too many (a very busy 6 hours): keep the most recent half.
+        if (_seen.Count >= 20000)
+        {
+            foreach (var k in _seen.OrderBy(p => p.Value[^1]).Take(_seen.Count / 2).Select(p => p.Key).ToList())
+            {
+                _seen.Remove(k);
+            }
         }
     }
 

@@ -134,7 +134,14 @@ internal static class Program
         {
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PagerView");
             Directory.CreateDirectory(folder);
-            File.AppendAllText(Path.Combine(folder, "errors.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex}\r\n\r\n");
+            string file = Path.Combine(folder, "errors.txt");
+            // Keep it small (0.10.9): past 1 MB the old file becomes errors-old.txt and a new one starts.
+            var info = new FileInfo(file);
+            if (info.Exists && info.Length > 1_000_000)
+            {
+                File.Move(file, Path.Combine(folder, "errors-old.txt"), true);
+            }
+            File.AppendAllText(file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex}\r\n\r\n");
         }
         catch (Exception)
         {
