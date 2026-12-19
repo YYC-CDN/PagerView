@@ -193,8 +193,12 @@ public sealed class RtlSdr : IDisposable
         {
             _dev = IntPtr.Zero;
             throw new InvalidOperationException(
-                $"Could not open the RTL-SDR (error {r}). Close SDR# or any other program using it. " +
-                "If it never worked here, install the WinUSB driver for it with Zadig (as for SDR#).");
+                $"PagerView couldn't open this dongle (error {r}).\n\n" +
+                "Most of the time that means another program already has it, like SDR# or a second copy of PagerView. " +
+                "Close that program and press Start again.\n\n" +
+                "If it was working a minute ago, unplug it, plug it back in, and try again.\n\n" +
+                "If this dongle has never worked on this PC, Windows needs the WinUSB driver for it. " +
+                "Run Zadig, pick the dongle and install WinUSB. It's the same one-time step SDR# needs.");
         }
         Check(rtlsdr_set_sample_rate(_dev, sampleRate), "set the sample rate");
         int n = rtlsdr_get_tuner_gains(_dev, null);
@@ -323,7 +327,8 @@ public sealed class RtlSdr : IDisposable
     {
         if (result < 0)
         {
-            throw new InvalidOperationException($"The RTL-SDR could not {what} (error {result}).");
+            throw new InvalidOperationException($"The dongle opened, but it wouldn't {what} (error {result}).\n\n" +
+                "Unplug it, plug it back in, and press Start again. If it keeps happening, try another USB port.");
         }
     }
 

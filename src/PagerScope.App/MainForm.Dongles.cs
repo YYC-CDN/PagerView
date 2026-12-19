@@ -225,9 +225,10 @@ public sealed partial class MainForm
         if (_sdrNames.Count == 0)
         {
             MessageBox.Show(this,
-                "No RTL-SDR dongle was found.\n\nPlug it in and close SDR# (only one program can use a dongle at a time). " +
-                "If SDR# can use it, PagerView can too: it uses the same USB driver.",
-                Text);
+                "PagerView can't find an RTL-SDR dongle.\n\nCheck that it's plugged in. If SDR# or another program is open, " +
+                "close it, because only one program can use a dongle at a time.\n\n" +
+                "If SDR# can use your dongle, PagerView can too. They use the same USB driver.",
+                "No dongle found", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
         var use = DonglesToUse();
@@ -323,11 +324,11 @@ public sealed partial class MainForm
                 {
                     if (_recovering)
                     {
-                        _statusText.Text = $"{label} won't open yet ({ex.Message}). Trying again shortly...";
+                        _statusText.Text = $"{label} won't open yet ({FirstLine(ex.Message)}). Trying again shortly...";
                     }
                     else
                     {
-                        MessageBox.Show(this, ex.Message, Text);
+                        MessageBox.Show(this, ex.Message, $"Can't open {label}", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     for (int j = k + 1; j < opened.Count; j++)
                     {
@@ -336,7 +337,7 @@ public sealed partial class MainForm
                     StopSdr();
                     return false;
                 }
-                problems.Add($"{label}: {ex.Message}");
+                problems.Add($"{label}: {FirstLine(ex.Message)}");
                 continue;
             }
             var engine = new RadioEngine(_settings.SdrSampleRate) { BandwidthHz = _settings.BandwidthHz, DecodePocsag = _settings.DecodePocsag,
@@ -424,6 +425,8 @@ public sealed partial class MainForm
         UpdateMarkers();
         return true;
     }
+
+    private static string FirstLine(string text) => text.Split('\n')[0].Trim().TrimEnd('.');
 
     private void StopSdr()
     {
