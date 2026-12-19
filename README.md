@@ -10,7 +10,7 @@
 </p>
 
 **A FLEX and POCSAG pager decoder for Windows that runs straight off an RTL-SDR.**
-No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, type a frequency, press Start.
+No SDR#, no virtual audio cable, no PDW chain, no install. Plug in the dongle, type a frequency, press Start.
 
 PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) user who wanted a single,
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
