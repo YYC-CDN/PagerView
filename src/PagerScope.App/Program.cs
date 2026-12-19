@@ -52,6 +52,7 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
 
         // Show the splash straight away, then build the main window behind it.
+        StartupLog.Begin();
         var splash = new SplashForm();
         splash.Show();
         splash.Log("PagerView " + Branding.Version + " starting...");
@@ -73,11 +74,13 @@ internal static class Program
 
         var main = new MainForm();
         splash.Log("Building the main window...");
+        StartupLog.WatchWindow(main);
         main.Shown += (_, _) =>
         {
             AppDomain.CurrentDomain.AssemblyLoad -= onLoad;
             // Keep the splash up for 2 more seconds on top of the ready window, then hand over.
             splash.SetStatus("Ready.");
+            StartupLog.Mark("Main window shown");
             var hold = new System.Windows.Forms.Timer { Interval = 2000 };
             hold.Tick += (_, _) =>
             {

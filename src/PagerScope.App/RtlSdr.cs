@@ -177,6 +177,9 @@ public sealed class RtlSdr : IDisposable
 
     public bool IsOpen => _dev != IntPtr.Zero;
 
+    // Name for the start-up log.
+    public string Label { get; set; } = "dongle";
+
     // Available gains in tenths of a dB.
     public int[] Gains { get; private set; } = Array.Empty<int>();
 
@@ -261,6 +264,7 @@ public sealed class RtlSdr : IDisposable
         // 256 KiB = about 55 ms at 2.4 Msps.
         const int Length = 256 * 1024;
         string reason = "";
+        bool gotData = false, gotLive = false;
         while (_running)
         {
             var buffer = new byte[Length];
@@ -269,6 +273,11 @@ public sealed class RtlSdr : IDisposable
             {
                 reason = $"USB read failed (error {r}). Was the dongle unplugged?";
                 break;
+            }
+            if (read > 0 && !gotData)
+            {
+                gotData = true;
+                StartupLog.Mark($"First samples from {Label}");
             }
             if (read > 0)
             {
@@ -283,6 +292,11 @@ public sealed class RtlSdr : IDisposable
                 if (hi - lo > 3)
                 {
                     LastLiveUtc = DateTime.UtcNow;
+                    if (!gotLive)
+                    {
+                        gotLive = true;
+                        StartupLog.Mark($"Live signal from {Label}");
+                    }
                 }
                 DataAvailable?.Invoke(buffer, read);
             }

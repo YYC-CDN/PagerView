@@ -71,6 +71,10 @@ internal sealed class SplashForm : Form
 
     public void Log(string text)
     {
+        if (!InvokeRequired)
+        {
+            StartupLog.Mark("Splash: " + text);
+        }
         if (IsDisposed)
         {
             return;

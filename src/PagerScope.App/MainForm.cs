@@ -100,18 +100,26 @@ public sealed partial class MainForm : Form
         Font = new Font("Segoe UI", 9f);
 
         LoadSettingsIntoControls();
+        StartupLog.Mark("Settings loaded");
         RefreshSdrDevices();
+        StartupLog.Mark("Dongles listed");
         BuildLayout();
+        StartupLog.Mark("Window built");
         RefreshDevices();
         ApplyTheme();
         ApplyColumns();
+        StartupLog.Mark("Theme applied");
         Shown += (_, _) =>
         {
+            StartupLog.Mark("Shown: start");
             RestoreSplit();
             LoadFilters();
+            StartupLog.Mark("Rules loaded");
             RestoreRecentPages();
+            StartupLog.Mark("Recent pages restored");
             AskUsageCount();
             Updater.CleanUpAfterUpdate();
+            StartupLog.Mark("Shown: done");
             if (Program.JustUpdated)
             {
                 _statusText.Text = $"Updated to PagerView {Branding.Version}";

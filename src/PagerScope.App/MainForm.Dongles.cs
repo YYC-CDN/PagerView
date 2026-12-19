@@ -153,7 +153,9 @@ public sealed partial class MainForm
 
     private bool StartSdr()
     {
+        StartupLog.Mark("Start pressed: listing dongles");
         RefreshSdrDevices();
+        StartupLog.Mark($"Found {_sdrNames.Count} dongle(s)");
         if (_sdrNames.Count == 0 && _recovering)
         {
             _statusText.Text = "No RTL-SDR dongle found. Trying again shortly...";
@@ -195,13 +197,17 @@ public sealed partial class MainForm
             var sdr = new RtlSdr();
             try
             {
+                StartupLog.Mark($"Opening {label}");
                 sdr.Open(index, (uint)_settings.SdrSampleRate);
+                sdr.Label = label;
+                StartupLog.Mark($"Opened {label}");
                 sdr.SetPpm(setting.Ppm);
                 sdr.SetGain(setting.GainTenths, _settings.DigitalAgc);
                 if (!sdr.SetBiasTee(setting.BiasTee) && setting.BiasTee)
                 {
                     problems.Add($"{label} did not accept the Bias-T setting.");
                 }
+                StartupLog.Mark($"Gain/PPM/Bias-T set on {label}");
             }
             catch (Exception ex)
             {
@@ -277,6 +283,7 @@ public sealed partial class MainForm
             _settings.MonitorHz = _settings.Channels[0];
         }
         SyncRadios(allowRestart: false, forceTune: true);
+        StartupLog.Mark("Dongles tuned");
 
         if (_settings.Channels.Count > 0 && _radios.Count > 0)
         {
@@ -291,6 +298,7 @@ public sealed partial class MainForm
         {
             r.Sdr.Start();
         }
+        StartupLog.Mark("Dongles streaming started");
         _sdrStartedUtc = DateTime.UtcNow;
         string what = _settings.DecodePocsag ? "FLEX/POCSAG" : "FLEX";
         _statusText.Text = _radios.Count == 1
