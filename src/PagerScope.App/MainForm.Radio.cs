@@ -658,12 +658,12 @@ public sealed partial class MainForm
         }
     }
 
-    private void RefreshSdrDevices()
+    private void RefreshSdrDevices(bool recent = false)
     {
         _sdrNames.Clear();
         try
         {
-            _sdrNames.AddRange(DongleList().Select(d => d.Label));
+            _sdrNames.AddRange(DongleList(recent).Select(d => d.Label));
         }
         catch (Exception ex)
         {

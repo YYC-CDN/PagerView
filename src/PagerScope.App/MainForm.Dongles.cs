@@ -63,7 +63,25 @@ public sealed partial class MainForm
     // can't report its USB strings, so the last good reading is used for it.
     private static readonly Dictionary<int, (string Label, string Serial)> DeviceCache = new();
 
-    private List<(int Index, string Label, string Key)> DongleList()
+    // Listing the dongles is slow on some PCs: every rtlsdr.dll call starts USB from scratch (about 1.3 s
+    // each on one PC, so 7 s for two dongles), and Start used to list them three times (0.10.9, MrBungle
+    // 2026-12-19). A listing less than 15 s old is reused when recent is true.
+    private List<(int Index, string Label, string Key)>? _dongleListCache;
+    private DateTime _dongleListUtc;
+
+    private List<(int Index, string Label, string Key)> DongleList(bool recent = false)
+    {
+        if (recent && _dongleListCache != null && DateTime.UtcNow - _dongleListUtc < TimeSpan.FromSeconds(15))
+        {
+            return new List<(int, string, string)>(_dongleListCache);
+        }
+        var fresh = DongleListNow();
+        _dongleListCache = fresh;
+        _dongleListUtc = DateTime.UtcNow;
+        return new List<(int, string, string)>(fresh);
+    }
+
+    private List<(int Index, string Label, string Key)> DongleListNow()
     {
         var devices = new List<(int Index, string Label, string Serial)>();
         try
@@ -114,7 +132,7 @@ public sealed partial class MainForm
     // in Radio > Dongles...
     private List<(int Index, string Label, DongleSetting Setting)> DonglesToUse()
     {
-        var list = DongleList();
+        var list = DongleList(recent: true);
         var result = new List<(int, string, DongleSetting)>();
         if (list.Count == 0)
         {
@@ -154,7 +172,7 @@ public sealed partial class MainForm
     private bool StartSdr()
     {
         StartupLog.Mark("Start pressed: listing dongles");
-        RefreshSdrDevices();
+        RefreshSdrDevices(recent: !_recovering);
         StartupLog.Mark($"Found {_sdrNames.Count} dongle(s)");
         if (_sdrNames.Count == 0 && _recovering)
         {
