@@ -1374,32 +1374,80 @@ public sealed partial class MainForm : Form
         }
     }
 
+    // The button shows what it is waiting on and for how long, e.g. "Opening 1 of 2 · 4s", and the status bar
+    // says why; if one step takes more than 4 seconds, the status bar explains that USB is being slow
+    // (0.10.9, MrBungle 2026-12-19).
+    private string _stageButton = "Starting", _stageTouch = "Starting", _stageStatus = "", _stageSlow = "";
+    private readonly System.Diagnostics.Stopwatch _stageClock = new();
+    private System.Windows.Forms.Timer? _stageTimer;
+    private const int StartButtonWidth = 80;
+
     private void ShowStarting()
     {
         _starting = true;
-        _startButton.Text = "Starting...";
         _startButton.Enabled = false;
         _startItem.Enabled = false;
         Color amber = Color.FromArgb(190, 135, 20);
         _startButton.BackColor = amber;
         _startButton.FlatAppearance.BorderColor = ControlPaint.Dark(amber, 0.1f);
         VistaStyle.SetTint(_startButton, amber);
-        RefreshTouch();
-        _startButton.Update();
-        _tStart.Update();
-        // A dongle that never answers (a wedged USB port or hub) can't be hurried, but say what's going on.
-        int session = ++_startSession;
-        var slow = new System.Windows.Forms.Timer { Interval = 15000 };
-        slow.Tick += (_, _) =>
+        SetStartStage("Starting", "Starting", "Starting...", "Starting...");
+        if (_stageTimer == null)
         {
-            slow.Stop();
-            slow.Dispose();
-            if (_starting && session == _startSession && !IsDisposed)
+            _stageTimer = new System.Windows.Forms.Timer { Interval = 500 };
+            _stageTimer.Tick += (_, _) => ShowStage();
+        }
+        _stageTimer.Start();
+        ++_startSession;
+    }
+
+    private void SetStartStage(string button, string touch, string status, string slow)
+    {
+        if (!_starting)
+        {
+            return;
+        }
+        _stageButton = button;
+        _stageTouch = touch;
+        _stageStatus = status;
+        _stageSlow = slow;
+        _stageClock.Restart();
+        ShowStage();
+    }
+
+    private void ShowStage()
+    {
+        if (!_starting || IsDisposed)
+        {
+            return;
+        }
+        int secs = (int)_stageClock.Elapsed.TotalSeconds;
+        string text = secs >= 1 ? $"{_stageButton}... {secs}s" : _stageButton + "...";
+        if (_startButton.Text != text)
+        {
+            _startButton.Text = text;
+            int need = TextRenderer.MeasureText(text, _startButton.Font).Width + 18;
+            int width = Math.Max(StartButtonWidth, need);
+            if (_startButton.Width != width)
             {
-                _statusText.Text = "Still waiting for the dongles to answer... If this goes on, unplug them and plug them back in.";
+                _startButton.Width = width;
+                ArrangeTopStrip();
             }
-        };
-        slow.Start();
+        }
+        string status = secs >= 4 ? _stageSlow : _stageStatus;
+        if (secs >= 20)
+        {
+            status += " If this goes on, unplug the dongles and plug them back in.";
+        }
+        if (_statusText.Text != status)
+        {
+            _statusText.Text = status;
+        }
+        if (_touch)
+        {
+            _tStart.Text = secs >= 1 ? $"{_stageTouch} {secs}s" : _stageTouch;
+        }
+        _startButton.Update();
     }
 
     private int _startSession;
@@ -1408,12 +1456,18 @@ public sealed partial class MainForm : Form
     // this timer fires, while the button is still disabled, so they do nothing.
     private void EndStarting()
     {
+        _stageTimer?.Stop();
         var t = new System.Windows.Forms.Timer { Interval = 150 };
         t.Tick += (_, _) =>
         {
             t.Stop();
             t.Dispose();
             _starting = false;
+            if (_startButton.Width != StartButtonWidth)
+            {
+                _startButton.Width = StartButtonWidth;
+                ArrangeTopStrip();
+            }
             _startButton.Enabled = true;
             _startItem.Enabled = true;
             if (!_running)

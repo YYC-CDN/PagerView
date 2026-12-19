@@ -80,18 +80,20 @@ public sealed class RtlSdr : IDisposable
         }
         for (uint i = 0; i < count; i++)
         {
-            string name = Marshal.PtrToStringAnsi(rtlsdr_get_device_name(i)) ?? "RTL-SDR";
+            // Every rtlsdr.dll call starts USB from scratch, which is slow when a faulty device sits on the
+            // bus, so the chip name is only asked for when the USB strings don't give a product name.
             var m = new byte[256];
             var p = new byte[256];
             var s = new byte[256];
-            string label = name;
             string serial = "";
             bool ok = rtlsdr_get_device_usb_strings(i, m, p, s) == 0;
+            string product = ok ? CString(p) : "";
+            string name = product.Length > 0 ? product : Marshal.PtrToStringAnsi(rtlsdr_get_device_name(i)) ?? "RTL-SDR";
+            string label = name;
             if (ok)
             {
-                string product = CString(p);
                 serial = CString(s);
-                label = (product.Length > 0 ? product : name) + (serial.Length > 0 ? " SN " + serial : "");
+                label = name + (serial.Length > 0 ? " SN " + serial : "");
             }
             list.Add(((int)i, $"{label} (#{i + 1})", serial, ok));
         }

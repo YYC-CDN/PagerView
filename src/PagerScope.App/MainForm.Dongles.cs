@@ -208,6 +208,8 @@ public sealed partial class MainForm
     private async Task<bool> StartSdr()
     {
         StartupLog.Mark("Start pressed: listing dongles");
+        SetStartStage("Finding dongles", "Finding dongles", "Looking for RTL-SDR dongles...",
+            "Still looking for RTL-SDR dongles. USB is answering slowly: a faulty USB device, or a hub without enough power, can do this.");
         await RefreshSdrDevicesAsync(recent: !_recovering);
         // Stop pressed while a recovery was waiting on USB: don't start anything.
         if (_closing || IsDisposed || (_recovering && !_running))
@@ -253,11 +255,32 @@ public sealed partial class MainForm
         var targets = use.Take(wanted).ToList();
         uint rate = (uint)_settings.SdrSampleRate;
         bool digitalAgc = _settings.DigitalAgc;
+        void Stage(int k)
+        {
+            string label = targets[k].Label;
+            string of = targets.Count > 1 ? $" {k + 1} of {targets.Count}" : "";
+            SetStartStage($"Opening dongle{of}", targets.Count > 1 ? $"Opening {k + 1}/{targets.Count}" : "Opening",
+                $"Opening {label}...",
+                $"Still opening {label}. USB is answering slowly: a faulty USB device, or a hub without enough power, can do this.");
+        }
+        Stage(0);
         List<(RtlSdr Sdr, Exception? Error, bool BiasFailed)> opened = await Task.Run(() =>
         {
             var list = new List<(RtlSdr, Exception?, bool)>();
-            foreach (var (index, label, setting) in targets)
+            for (int k = 0; k < targets.Count; k++)
             {
+                var (index, label, setting) = targets[k];
+                if (k > 0)
+                {
+                    int step = k;
+                    try
+                    {
+                        BeginInvoke(() => Stage(step));
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
                 var sdr = new RtlSdr { Label = label };
                 try
                 {
@@ -370,6 +393,7 @@ public sealed partial class MainForm
         {
             _settings.MonitorHz = _settings.Channels[0];
         }
+        SetStartStage("Tuning", "Tuning", "Tuning the dongles...", "Tuning the dongles...");
         SyncRadios(allowRestart: false, forceTune: true);
         StartupLog.Mark("Dongles tuned");
 

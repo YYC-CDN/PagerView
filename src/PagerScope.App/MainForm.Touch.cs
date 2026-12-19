@@ -247,7 +247,10 @@ public sealed partial class MainForm
             return;
         }
         bool run = _startButton.Text == "Stop";
-        _tStart.Text = _starting ? "Starting..." : run ? "Stop" : "Start";
+        if (!_starting)
+        {
+            _tStart.Text = run ? "Stop" : "Start";
+        }
         _tStart.Fill = _starting ? Color.FromArgb(190, 135, 20) : run ? TouchStyle.Red : TouchStyle.Green;
         _tStart.Edge = _tStart.Fill;
         _tStart.Enabled = _startButton.Enabled;
