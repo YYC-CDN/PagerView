@@ -16,28 +16,36 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
-![PagerView 0.10.5 decoding with three dongles (Dark theme, message text blurred)](docs/gallery/theme-dark.png)
+![PagerView decoding with the waterfall turned off, so the screen is all messages (names, numbers and capcodes blurred)](docs/img/messages-only.jpg)
 
 ## Screenshots
 
-PagerView 0.10.5 with three dongles. Message text is blurred. Click any picture to see it full size.
+PagerView with two dongles. Names, phone numbers and capcodes are blurred. Click any picture to see it full size.
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="docs/gallery/theme-dark.png"><img src="docs/gallery/theme-dark.png" alt="Dark theme"></a><br><b>Dark</b> theme</td>
-    <td width="50%" align="center"><a href="docs/gallery/theme-windows95.png"><img src="docs/gallery/theme-windows95.png" alt="Windows 95 theme"></a><br><b>Windows 95</b> theme</td>
+    <td width="50%" align="center"><a href="docs/img/messages-only.jpg"><img src="docs/img/messages-only.jpg" alt="Waterfall off, messages only"></a><br><b>Waterfall off</b>: just the messages</td>
+    <td width="50%" align="center"><a href="docs/img/theme-dark.jpg"><img src="docs/img/theme-dark.jpg" alt="Dark theme"></a><br><b>Dark</b> theme with the combined waterfall</td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="docs/gallery/theme-vista.png"><img src="docs/gallery/theme-vista.png" alt="Vista theme"></a><br><b>Vista</b> theme</td>
-    <td width="50%" align="center"><a href="docs/gallery/touch-all.png"><img src="docs/gallery/touch-all.png" alt="Touch mode"></a><br><b>Touch mode</b>: carrier and message only</td>
+    <td width="50%" align="center"><a href="docs/img/theme-windows95.jpg"><img src="docs/img/theme-windows95.jpg" alt="Windows 95 theme"></a><br><b>Windows 95</b> theme</td>
+    <td width="50%" align="center"><a href="docs/img/theme-vista.jpg"><img src="docs/img/theme-vista.jpg" alt="Vista theme"></a><br><b>Vista</b> theme</td>
   </tr>
   <tr>
-    <td width="50%" align="center"><a href="docs/gallery/touch-hidden.png"><img src="docs/gallery/touch-hidden.png" alt="Touch mode, Hidden tab"></a><br><b>Touch mode</b>, Hidden tab (shows why each page was hidden)</td>
-    <td width="50%" align="center"><a href="docs/gallery/touch-favorites.png"><img src="docs/gallery/touch-favorites.png" alt="Touch mode, Favorites tab"></a><br><b>Touch mode</b>, Favorites tab</td>
+    <td width="50%" align="center"><a href="docs/img/page-window.jpg"><img src="docs/img/page-window.jpg" alt="Page window with a tidied email page"></a><br><b>Page window</b>: email pages tidied up</td>
+    <td width="50%" align="center"><a href="docs/img/page-window-rule.jpg"><img src="docs/img/page-window-rule.jpg" alt="Page window showing the matched favorite rule"></a><br><b>Page window</b>: shows which favorite rule matched</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/img/touch-waterfall.jpg"><img src="docs/img/touch-waterfall.jpg" alt="Touch mode"></a><br><b>Touch mode</b>: carrier and message only</td>
+    <td width="50%" align="center"><a href="docs/img/touch-hidden.jpg"><img src="docs/img/touch-hidden.jpg" alt="Touch mode, Hidden tab"></a><br><b>Touch mode</b>, Hidden tab (shows why each page was hidden)</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/img/settings.jpg"><img src="docs/img/settings.jpg" alt="Settings window"></a><br><b>Settings</b> window (changes apply straight away)</td>
+    <td width="50%"></td>
   </tr>
 </table>
 
-The combined waterfall across the top of each picture covers about 6 MHz from three RTL-SDRs side by side.
+Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 
 ---
 
@@ -48,7 +56,7 @@ The combined waterfall across the top of each picture covers about 6 MHz from th
 - **Decodes several channels at once from one dongle.** Any channels within about 2 MHz of each other are decoded in parallel, each on its own processor core, so one SDR covers them all. A CPU meter in the status bar shows how much room is left for more. Each channel's marker turns green when it locks. Pick them under Radio > Channels to decode (Ctrl+K).
 - **Decode everything in the window.** One tick (Radio menu) and PagerView also listens on every 12.5 kHz channel each dongle covers, about 130 per dongle, and shows pages from any that come alive. Find paging channels you didn't know about; Statistics shows which are busiest. A shared front end slices the whole band in one step, so this costs about as much CPU as a handful of channels used to.
 - **More than one dongle for wider coverage.** Channels spread over more than 2 MHz? Plug in more RTL-SDRs and tick them under Radio > Dongles... PagerView splits your channels across them automatically, starts only the dongles it needs, and puts every page in the same list. Each dongle keeps its own gain, PPM and Bias-T, and the box beside Channels... names each dongle by its serial number.
-- **Combined waterfall.** With several dongles, the waterfall and spectrum show everything they cover side by side in one wide picture (about 6 MHz with three dongles). Zoom in anywhere and click to tune. Turn it off under View > Waterfall to see one dongle at a time.
+- **Combined waterfall.** With several dongles, the waterfall and spectrum show everything they cover side by side in one wide picture (about 2 MHz per dongle). Zoom in anywhere and click to tune. Turn it off under View > Waterfall to see one dongle at a time.
 - **Echo filter.** A strong channel spills into the channels next to it. PagerView checks where each signal really sits inside its channel and drops the copies, so pages show under the right frequency.
 - **Tune anywhere.** Clicks snap to the 12.5 kHz FLEX grid; hold **Shift** to tune freely in 100 Hz steps, or **double-click** a signal to centre on it, for stations that sit between grid channels.
 - **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
