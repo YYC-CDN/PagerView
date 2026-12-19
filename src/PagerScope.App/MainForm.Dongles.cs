@@ -984,12 +984,9 @@ public sealed partial class MainForm
         {
             _freqDisplay.Hz = tuned;
         }
-        string centres = _radios.Count > 1
-            ? $"{_radios.Count} dongles at " + string.Join(", ", _radios.Select(r => (r.CenterHz / 1e6).ToString("0.000"))) + " MHz."
-            : $"Dongle centre {_settings.CenterHz / 1e6:0.000} MHz.";
         _radioInfo.Text = _settings.Channels.Count == 0
             ? "Click the waterfall on a FLEX signal to tune and decode it"
-            : $"{_settings.Channels.Count} channel{(_settings.Channels.Count == 1 ? "" : "s")} decoding. {centres}";
+            : $"{_settings.Channels.Count} channel{(_settings.Channels.Count == 1 ? "" : "s")} decoding.";
     }
 
     // ---- Combined waterfall (0.10.4) ---------------------------------------------------------------------
@@ -1195,7 +1192,8 @@ public sealed partial class MainForm
         int dropped = _radios.Sum(r => r.Engine.Dropped);
         if (dropped > 0)
         {
-            _statusText.Text = $"Warning: the computer fell behind and {dropped} blocks of radio data were skipped. Fewer channels or dongles will help.";
+            _statusText.Text = $"Fell behind: {dropped} radio blocks skipped";
+            _statusText.ToolTipText = "The computer couldn't keep up for a moment and skipped some radio data. Fewer channels or dongles will help.";
         }
     }
 

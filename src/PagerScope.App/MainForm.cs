@@ -232,7 +232,7 @@ public sealed partial class MainForm : Form
         _status.Items.Add(_statusText);
         _status.Items.Add(_radioInfo);
         _status.Items.Add(_countText);
-        _status.Items.Add(_loadText);
+        // CPU lives in the top strip since 0.10.8; the status bar copy is gone (0.10.9, MrBungle 2026-12-19).
         _status.ShowItemToolTips = true;
 
         _scope.Visible = _showScope.Checked;
@@ -1857,7 +1857,10 @@ public sealed partial class MainForm : Form
         {
             logNote += "   " + alert;
         }
-        _countText.Text = $"{_shownCount} shown, {_favoriteCount} favorites, {(_settings.UseIgnoreRules ? $"{_ignoredCount} ignored" : "IGNORE RULES OFF")}, {_unreadableCount} unreadable hidden, {_testCount} test/keep-alive hidden, {_duplicateCount} repeats dropped{logNote}";
+        // Shorter status bar (0.10.9, MrBungle 2026-12-19): the hidden kinds are one number, the breakdown is in the tooltip.
+        int hiddenTotal = _unreadableCount + _testCount + _duplicateCount;
+        _countText.Text = $"{_shownCount} shown, {_favoriteCount} favorites, {(_settings.UseIgnoreRules ? $"{_ignoredCount} ignored" : "IGNORE RULES OFF")}, {hiddenTotal} hidden{logNote}";
+        _countText.ToolTipText = $"{_unreadableCount} unreadable, {_testCount} test/keep-alive, {_duplicateCount} repeats dropped";
     }
 
     // Saves a picture of the PagerView window to the desktop, like SDRTrunk's screenshot button.
