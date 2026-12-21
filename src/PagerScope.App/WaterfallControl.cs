@@ -21,7 +21,10 @@ public sealed class WaterfallControl : Control
 
     private int SpectrumHeight => !ShowSpectrum ? 0 : ShowWaterfall ? 44 : Math.Max(10, Height - AxisHeight);
 
-    private int AxisHeight => ShowSpectrum ? 14 : 0;
+    // Tall enough for the label font at any Windows scaling (14 px cut the numbers off).
+    private int AxisHeight => ShowSpectrum ? AxisFont.Height + 5 : 0;
+
+    private static readonly Font AxisFont = new("Segoe UI", 7.5f);
 
     // Raised when this control's zoom or pan changes, so a linked control can follow.
     public event Action<double, double>? ViewChanged;
@@ -270,7 +273,8 @@ public sealed class WaterfallControl : Control
 
     private void EnsureBitmap()
     {
-        if (!ShowWaterfall || Width < 4 || Height < SpectrumHeight + AxisHeight + 4)
+        // IsDisposed: the radio timer can still push a row into a waterfall that the dongle layout just replaced.
+        if (IsDisposed || !ShowWaterfall || Width < 4 || Height < SpectrumHeight + AxisHeight + 4)
         {
             return;
         }
@@ -430,7 +434,7 @@ public sealed class WaterfallControl : Control
             g.FillRectangle(axisBrush, 0, SpectrumHeight, w, AxisHeight);
         }
         double step = NiceStep(span / Math.Max(1, w / 90.0));
-        using (var font = new Font("Segoe UI", 7.5f))
+        Font font = AxisFont;
         using (var tick = new Pen(_theme.DimText))
         using (var brk = new Pen(_theme.IsDark ? Color.FromArgb(200, 255, 200, 80) : Color.FromArgb(200, 160, 100, 0), 1.5f))
         {
@@ -451,7 +455,7 @@ public sealed class WaterfallControl : Control
                     float x = XOf(f);
                     g.DrawLine(tick, x, SpectrumHeight, x, SpectrumHeight + 3);
                     string label = (f / 1e6).ToString(step < 10_000 ? "0.0000" : step < 100_000 ? "0.000" : "0.00");
-                    TextRenderer.DrawText(g, label, font, new Point((int)x + 2, SpectrumHeight), _theme.DimText);
+                    TextRenderer.DrawText(g, label, font, new Point((int)x + 2, SpectrumHeight + 3), _theme.DimText, TextFormatFlags.NoPadding);
                 }
             }
         }
@@ -770,6 +774,7 @@ public sealed class WaterfallControl : Control
         if (disposing)
         {
             _fall?.Dispose();
+            _fall = null;
         }
         base.Dispose(disposing);
     }
