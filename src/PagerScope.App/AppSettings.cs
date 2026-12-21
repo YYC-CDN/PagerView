@@ -22,6 +22,10 @@ public sealed class AppSettings
     public bool TidyEmailPages { get; set; } = true;
     // 0.10.8: restart the radio when a dongle stops sending samples (PDW 5.5.3-style receiver recovery). On by default.
     public bool RecoverDongles { get; set; } = true;
+    // 0.10.10: warn when nothing at all has been decoded for this many minutes while listening (0 = off), e.g. a dead
+    // antenna or LNA, which still sends noise so receiver recovery can't see it. Optionally as an email/text alert too.
+    public int QuietWarnMinutes { get; set; } = 30;
+    public bool QuietWarnEmail { get; set; }
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }

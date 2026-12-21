@@ -124,6 +124,17 @@ public sealed class EmailAlerts : IDisposable
         _queue.Writer.TryWrite((subject, body));
     }
 
+    // A plain alert that isn't a page, e.g. "nothing decoded for 30 minutes" (0.10.10). Uses the same email settings.
+    public void NotifyText(string subject, string body)
+    {
+        EmailSettings s = _settings();
+        if (!s.Enabled || !s.Complete)
+        {
+            return;
+        }
+        _queue.Writer.TryWrite((s.ShortForTexts ? "" : subject, s.ShortForTexts ? (body.Length > 160 ? body.Substring(0, 157) + "..." : body) : body + "\n-- sent by PagerView"));
+    }
+
     public static (string Subject, string Body) Compose(PagerMessage m, FilterRule? rule, string freqName, bool shortForm, bool tidy = true)
     {
         string text = (tidy ? PagerScope.App.PageTidy.Clean(m.Text) : m.Text).Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();

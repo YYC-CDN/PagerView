@@ -726,6 +726,17 @@ public sealed partial class MainForm : Form
             (() => "Play it", PlayFavoriteSound),
             (() => "Choose a .wav file...", () => sound.DropDownItems[2].PerformClick()),
         }));
+        AddSetting("Alerts", new SettingHeading("Nothing decoded"));
+        int[] quietSteps = { 0, 15, 30, 60, 120 };
+        AddSetting("Alerts", new SettingChoice("Warn when nothing is decoded for",
+            "A dead antenna, LNA or cable still gives the dongle noise, so PagerView keeps listening happily. If no page at all comes in "
+            + "(hidden ones count) for this long while listening, the status bar says so and it's noted in dongle-log.txt.",
+            new[] { "Off", "15 minutes", "30 minutes", "1 hour", "2 hours" },
+            () => Math.Max(0, Array.IndexOf(quietSteps, _settings.QuietWarnMinutes)),
+            i => { _settings.QuietWarnMinutes = quietSteps[i]; _settings.Save(); }));
+        AddSetting("Alerts", new SettingToggle("Also send it as an email/text alert",
+            "Uses your Email alerts settings. A second message says when pages are coming in again.",
+            () => _settings.QuietWarnEmail, v => { _settings.QuietWarnEmail = v; _settings.Save(); }));
         AddSetting("Alerts", new SettingHeading("Email"));
         AddSetting("Alerts", new SettingButtons("", "Sends an email when a page matches a rule with Email ticked in the rules window.",
             new (Func<string>, Action)[] { (() => "Email alerts...", EditEmailAlerts) }));
@@ -1876,6 +1887,7 @@ public sealed partial class MainForm : Form
     {
         UpdateTitle();
         CheckDongleStalls();
+        CheckQuiet();
         _stats?.Roll(DateTime.Now);
         bool added = false;
         // Only follow new pages in a list you are looking at the newest end of: if you scrolled
@@ -1883,6 +1895,7 @@ public sealed partial class MainForm : Form
         bool mainAtNewest = AtNewest(_grid), favAtNewest = AtNewest(_favGrid);
         while (_incoming.TryDequeue(out PagerMessage? m))
         {
+            QuietPageArrived();
             // Seen before repeat-dropping, so a page on a steady timer is recognised even when its copies are dropped.
             bool housekeeping = _housekeeping.IsTimedRepeat(m) || Housekeeping.LooksLikeTest(m.Text);
             string? hidden = null;
