@@ -184,7 +184,7 @@ internal sealed class SplashForm : Form
 }
 
 // Help > About PagerView (MrBungle, 2026-12-11): the splash picture with the about text on it.
-// Click the GitHub link to open it; click anywhere else, or press Esc / Enter, to close.
+// Click the website link to open it; click anywhere else, or press Esc / Enter, to close.
 internal sealed class AboutForm : Form
 {
     private readonly Image? _background = Branding.SplashBackground();

@@ -781,7 +781,7 @@ public sealed partial class MainForm : Form
         help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("About PagerView", null, (_, _) =>
         {
-            using var about = new AboutForm("https://github.com/" + Updater.Repo);
+            using var about = new AboutForm("https://pagerview.com");
             about.ShowDialog(this);
         });
 
