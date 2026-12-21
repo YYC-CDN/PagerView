@@ -1161,7 +1161,7 @@ public sealed partial class MainForm : Form
         {
             if (manual)
             {
-                MessageBox.Show(this, $"You have the latest version (PagerView {Branding.Version}).", "PagerView");
+                MessageBox.Show(this, $"You have the latest version of PagerView.", "PagerView");
             }
             return;
         }
