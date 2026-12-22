@@ -1013,19 +1013,15 @@ public sealed partial class MainForm
     private void Tune(double hz)
     {
         double old = _settings.MonitorHz;
-        if (Math.Abs(old - hz) < 1000 && _settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
+        if (Math.Abs(old - hz) < 1 && _settings.Channels.Any(c => Math.Abs(c - hz) < 1))
         {
             return;
         }
-        if (_settings.Channels.Any(c => Math.Abs(c - old) < 1000))
-        {
-            _settings.Channels.RemoveAll(c => Math.Abs(c - old) < 1000);
-        }
-        if (!_settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
-        {
-            _settings.Channels.Add(hz);
-            _settings.Channels.Sort();
-        }
+        // A channel within 1 kHz is the same channel: replace it with the exact frequency asked for, so typing
+        // 931.2125 over a channel a double-click put at 931.2120 really moves it there.
+        _settings.Channels.RemoveAll(c => Math.Abs(c - old) < 1000 || Math.Abs(c - hz) < 1000);
+        _settings.Channels.Add(hz);
+        _settings.Channels.Sort();
         _settings.MonitorHz = hz;
         SyncRadios();
         SetMonitor(hz);
