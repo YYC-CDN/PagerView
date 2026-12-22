@@ -32,6 +32,7 @@ public sealed class FccSearchForm : Form
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 24, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly Button _download = new() { AutoSize = true };
     private readonly Button _add = new() { Text = "Add to saved frequencies", AutoSize = true, Enabled = false };
+    private readonly ToolTip _tips = new() { AutoPopDelay = 20000, InitialDelay = 300 };
     private CancellationTokenSource? _downloading;
     private List<(FccRecord Rec, double Miles)> _shown = new();
 
@@ -74,6 +75,15 @@ public sealed class FccSearchForm : Form
         bottom.Controls.Add(_add);
         bottom.Controls.Add(_download);
         CancelButton = close;
+        _tips.SetToolTip(_download,
+            "Gets the newest copy of the FCC's license database (data.fcc.gov), which the FCC refreshes every week.\n" +
+            "It downloads about 90 MB (paging licenses plus the 929 MHz private paging licenses), keeps only the paging\n" +
+            "frequencies (about 10 MB) and deletes the rest. Takes a minute or two. Nothing about you is sent.\n" +
+            "Click it again while it runs to stop; the data you had stays as it was.");
+        _tips.SetToolTip(_add, "Saves the picked frequency to your Saved frequencies list (double-click a row does the same).");
+        _tips.SetToolTip(_activeOnly, "Show only licenses the FCC lists as active. Untick to see expired, cancelled and terminated ones too.");
+        _tips.SetToolTip(_home, "Optional: your latitude and longitude, like 41.25, -112.01. Results are then sorted by distance.");
+        _tips.SetToolTip(_state, "Two-letter state, like UT. Leave empty for every state.");
 
         AddColumn("MHz", 80, DataGridViewContentAlignment.MiddleRight);
         AddColumn("Callsign", 80);
