@@ -404,7 +404,20 @@ public sealed partial class MainForm : Form
         grid.Columns.Add(messageColumn);
         grid.ContextMenuStrip = BuildContextMenu(grid);
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) ShowWholePage(grid); };
-        grid.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.Handled = true; ShowWholePage(grid); } };
+        grid.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.Handled = true;
+                ShowWholePage(grid);
+            }
+            else if (e.KeyCode == Keys.Delete && e.Modifiers == Keys.None)
+            {
+                // Del removes the highlighted page(s) from the list (the log file keeps them, as always).
+                e.Handled = true;
+                DeleteSelected(grid);
+            }
+        };
     }
 
     private void ShowWholePage(DataGridView grid)
@@ -1227,14 +1240,7 @@ public sealed partial class MainForm : Form
         menu.Items.Add("Copy capcode", null, (_, _) => CopySelected(grid, m => m.CapcodeText));
         menu.Items.Add("Copy whole row", null, (_, _) => CopySelected(grid, FormatLine));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Delete this page", null, (_, _) =>
-        {
-            if (SelectedMessage(grid) is PagerMessage m)
-            {
-                _all.RemoveAll(e => ReferenceEquals(e.Message, m));
-                RebuildGrid();
-            }
-        });
+        menu.Items.Add(new ToolStripMenuItem("Delete this page", null, (_, _) => DeleteSelected(grid)) { ShortcutKeyDisplayString = "Del" });
         menu.Items.Add("Clear this list", null, (_, _) => ClearList(favorites: grid == _favGrid));
         menu.Items.Add("Clear both lists", null, (_, _) => ClearMessages());
         menu.Items.Add(new ToolStripSeparator());
@@ -2547,6 +2553,26 @@ public sealed partial class MainForm : Form
         _unreadableCount = 0;
         _testCount = 0;
         RebuildGrid();
+    }
+
+    // Removes the highlighted rows from the list and highlights the next one, so Del can be pressed again.
+    private void DeleteSelected(DataGridView grid)
+    {
+        var gone = grid.SelectedRows.Cast<DataGridViewRow>().Select(r => r.Tag).OfType<PagerMessage>().ToHashSet();
+        if (gone.Count == 0)
+        {
+            return;
+        }
+        int at = grid.SelectedRows.Cast<DataGridViewRow>().Min(r => r.Index);
+        _all.RemoveAll(e => gone.Contains(e.Message));
+        RebuildGrid();
+        if (grid.Rows.Count > 0)
+        {
+            int next = Math.Min(at, grid.Rows.Count - 1);
+            grid.ClearSelection();
+            grid.Rows[next].Selected = true;
+            grid.CurrentCell = grid.Rows[next].Cells.Cast<DataGridViewCell>().FirstOrDefault(c => c.Visible);
+        }
     }
 
     private static PagerMessage? SelectedMessage(DataGridView grid)
