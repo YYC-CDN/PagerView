@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using PagerScope.Core;
 
@@ -2474,6 +2475,7 @@ public sealed partial class MainForm : Form
             bool useIgnore = _settings.UseIgnoreRules;
             FilterSet rules = _filters;
             DateTime? favCleared = _settings.FavoritesClearedAt, msgCleared = _settings.MessagesClearedAt;
+            var deleted = _settings.DeletedPages.ToHashSet();
             // Reading and rule-matching a day of pages can take a moment: do it off the UI thread.
             List<Entry> found = await Task.Run(() =>
             {
@@ -2492,7 +2494,7 @@ public sealed partial class MainForm : Form
                     }
                     var entry = new Entry(m, result.FavoriteRule, null);
                     DateTime? cleared = entry.InFavPane ? favCleared : msgCleared;
-                    if (cleared is not DateTime c || m.Time > c)
+                    if ((cleared is not DateTime c || m.Time > c) && !deleted.Contains(DeletedKey(m)))
                     {
                         list.Add(entry);
                     }
@@ -2565,6 +2567,11 @@ public sealed partial class MainForm : Form
         }
         int at = grid.SelectedRows.Cast<DataGridViewRow>().Min(r => r.Index);
         _all.RemoveAll(e => gone.Contains(e.Message));
+        // Remember them for 13 hours so a restart doesn't bring them back from the log.
+        DateTime keep = DateTime.Now.AddHours(-13);
+        _settings.DeletedPages.RemoveAll(k => !DateTime.TryParse(k.Split('|')[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t) || t < keep);
+        _settings.DeletedPages.AddRange(gone.Select(DeletedKey));
+        _settings.Save();
         RebuildGrid();
         if (grid.Rows.Count > 0)
         {
@@ -2574,6 +2581,9 @@ public sealed partial class MainForm : Form
             grid.CurrentCell = grid.Rows[next].Cells.Cast<DataGridViewCell>().FirstOrDefault(c => c.Visible);
         }
     }
+
+    private static string DeletedKey(PagerMessage m) =>
+        m.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "|" + m.CapcodeText;
 
     private static PagerMessage? SelectedMessage(DataGridView grid)
     {
