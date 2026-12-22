@@ -63,8 +63,9 @@ public static class FccData
 
     public static List<FccRecord> Records => _records ??= Load();
 
-    // Downloads both files, builds the index and removes the downloads again. progress gets plain status lines.
-    public static async Task UpdateAsync(Action<string> progress, CancellationToken cancel)
+    // Downloads both files, builds the index and removes the downloads again. progress gets a plain status line and
+    // the overall percent done (-1 while sorting, when there is no way to tell).
+    public static async Task UpdateAsync(Action<string, int> progress, CancellationToken cancel)
     {
         Directory.CreateDirectory(Folder);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
@@ -73,9 +74,10 @@ public static class FccData
         string comm = Path.Combine(Folder, "l_LMcomm.zip");
         try
         {
-            await DownloadAsync(http, "l_paging.zip", paging, "paging licenses", progress, cancel);
-            await DownloadAsync(http, "l_LMcomm.zip", comm, "929 MHz paging licenses", progress, cancel);
-            progress("Sorting through the licenses...");
+            // The paging file is about 7 MB and the 929 MHz one about 80 MB: share the bar out roughly by size.
+            await DownloadAsync(http, "l_paging.zip", paging, "Downloading paging licenses (file 1 of 2)", 0, 8, progress, cancel);
+            await DownloadAsync(http, "l_LMcomm.zip", comm, "Downloading 929 MHz paging licenses (file 2 of 2)", 8, 95, progress, cancel);
+            progress("Sorting out the paging frequencies...", -1);
             var lines = new List<string>();
             await Task.Run(() =>
             {
@@ -86,7 +88,7 @@ public static class FccData
             await File.WriteAllLinesAsync(tmp, lines, Encoding.UTF8, cancel);
             File.Move(tmp, IndexPath, overwrite: true);
             _records = null;
-            progress($"Done: {lines.Count:N0} frequencies.");
+            progress($"Done: {lines.Count:N0} frequencies.", 100);
         }
         finally
         {
@@ -95,7 +97,8 @@ public static class FccData
         }
     }
 
-    private static async Task DownloadAsync(HttpClient http, string name, string path, string what, Action<string> progress, CancellationToken cancel)
+    private static async Task DownloadAsync(HttpClient http, string name, string path, string what, int fromPct, int toPct,
+        Action<string, int> progress, CancellationToken cancel)
     {
         using HttpResponseMessage resp = await http.GetAsync(BaseUrl + name, HttpCompletionOption.ResponseHeadersRead, cancel);
         resp.EnsureSuccessStatusCode();
@@ -113,9 +116,10 @@ public static class FccData
             if ((DateTime.UtcNow - lastReport).TotalMilliseconds > 300)
             {
                 lastReport = DateTime.UtcNow;
+                int pct = total > 0 ? fromPct + (int)((toPct - fromPct) * done / total) : fromPct;
                 progress(total > 0
-                    ? $"Downloading {what}: {done / 1048576.0:0.0} of {total / 1048576.0:0.0} MB"
-                    : $"Downloading {what}: {done / 1048576.0:0.0} MB");
+                    ? $"{what}: {done / 1048576.0:0.0} of {total / 1048576.0:0.0} MB"
+                    : $"{what}: {done / 1048576.0:0.0} MB", pct);
             }
         }
     }

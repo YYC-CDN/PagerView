@@ -14,9 +14,9 @@ public sealed class FccSearchForm : Form
     private readonly AppSettings _settings;
     private readonly Action<double, string> _save;
     private readonly ComboBox _query = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDown };
-    private readonly TextBox _state = new() { Width = 40, CharacterCasing = CharacterCasing.Upper, MaxLength = 2 };
-    private readonly TextBox _home = new() { Width = 170 };
-    private readonly CheckBox _activeOnly = new() { Text = "Active only", AutoSize = true };
+    private readonly TextBox _state = new() { Width = 40, CharacterCasing = CharacterCasing.Upper, MaxLength = 2, PlaceholderText = "UT" };
+    private readonly TextBox _home = new() { Width = 170, PlaceholderText = "e.g. 41.2345, -112.0123" };
+    private readonly CheckBox _activeOnly = new() { Text = "Active licenses only", AutoSize = true };
     private readonly DataGridView _grid = new()
     {
         Dock = DockStyle.Fill,
@@ -31,9 +31,9 @@ public sealed class FccSearchForm : Form
     };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 24, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly Button _download = new() { AutoSize = true };
+    private readonly Button _locate = new() { Text = "Find me", AutoSize = true };
     private readonly Button _add = new() { Text = "Add to saved frequencies", AutoSize = true, Enabled = false };
     private readonly ToolTip _tips = new() { AutoPopDelay = 20000, InitialDelay = 300 };
-    private CancellationTokenSource? _downloading;
     private List<(FccRecord Rec, double Miles)> _shown = new();
 
     public FccSearchForm(AppSettings settings, Theme theme, Action<double, string> saveFrequency)
@@ -55,8 +55,9 @@ public sealed class FccSearchForm : Form
         top.Controls.Add(search);
         top.Controls.Add(new Label { Text = "State:", AutoSize = true, Padding = new Padding(10, 6, 0, 0) });
         top.Controls.Add(_state);
-        top.Controls.Add(new Label { Text = "Distance from (lat, lon):", AutoSize = true, Padding = new Padding(10, 6, 0, 0) });
+        top.Controls.Add(new Label { Text = "My location (latitude, longitude):", AutoSize = true, Padding = new Padding(10, 6, 0, 0) });
         top.Controls.Add(_home);
+        top.Controls.Add(_locate);
         _activeOnly.Padding = new Padding(10, 4, 0, 0);
         top.Controls.Add(_activeOnly);
 
@@ -83,7 +84,9 @@ public sealed class FccSearchForm : Form
             "Click it again while it runs to stop; the data you had stays as it was.");
         _tips.SetToolTip(_add, "Saves the picked frequency to your Saved frequencies list (double-click a row does the same).");
         _tips.SetToolTip(_activeOnly, "Show only licenses the FCC lists as active. Untick to see expired, cancelled and terminated ones too.");
-        _tips.SetToolTip(_home, "Optional: your latitude and longitude, like 41.25, -112.01. Results are then sorted by distance.");
+        _tips.SetToolTip(_home, "Optional: where you are, as latitude, longitude (like 41.2345, -112.0123).\nWith it, results are sorted by distance and the Miles column fills in. It stays on this PC.");
+        _tips.SetToolTip(_locate, "Asks Windows where this PC is (it uses nearby Wi-Fi, like a phone does) and fills in My location.\n" +
+            "Windows location must be turned on (Settings > Privacy > Location). Nothing is sent anywhere by PagerView.");
         _tips.SetToolTip(_state, "Two-letter state, like UT. Leave empty for every state.");
 
         AddColumn("MHz", 80, DataGridViewContentAlignment.MiddleRight);
@@ -144,12 +147,9 @@ public sealed class FccSearchForm : Form
             }
         };
         _add.Click += (_, _) => AddSelected();
-        _download.Click += async (_, _) => await DownloadAsync();
-        FormClosing += (_, _) =>
-        {
-            _downloading?.Cancel();
-            SaveFilters();
-        };
+        _download.Click += (_, _) => Download();
+        _locate.Click += async (_, _) => await LocateAsync();
+        FormClosing += (_, _) => SaveFilters();
         Shown += (_, _) =>
         {
             _query.Focus();
@@ -313,7 +313,7 @@ public sealed class FccSearchForm : Form
         string more = _shown.Count > max ? $" (showing the first {max:N0}; add a state or narrow the search)" : "";
         string filters = (activeOnly ? "active only" : "all statuses") + (state.Length > 0 ? ", " + state : "");
         _status.Text = $"{_shown.Count:N0} found for \"{q}\" ({filters}){more}. FCC data from {FccData.DataDate:MMM d, yyyy}."
-                       + (haveHome || _home.Text.Trim().Length == 0 ? "" : "  Distance: type it like 41.25, -112.01");
+                       + (haveHome || _home.Text.Trim().Length == 0 ? "" : "  My location: type it like 41.2345, -112.0123");
     }
 
     private bool TryHome(out double lat, out double lon)
@@ -347,49 +347,163 @@ public sealed class FccSearchForm : Form
         _status.Text = $"Saved {sf.Hz / 1e6:0.0000} MHz as {name}. Tick it in Channels... to decode it.";
     }
 
-    private async Task DownloadAsync()
+    private void Download()
     {
-        if (_downloading != null)
+        using var dlg = new FccDownloadForm(this);
+        dlg.ShowDialog(this);
+        UpdateDataStatus();
+        if (dlg.DialogResult == DialogResult.OK && _query.Text.Trim().Length > 0)
         {
-            _downloading.Cancel();
-            return;
+            RunSearch(remember: false);
         }
-        _downloading = new CancellationTokenSource();
-        _download.Text = "Stop download";
+        else if (dlg.DialogResult == DialogResult.OK)
+        {
+            _status.Text = $"FCC data updated ({FccData.Records.Count:N0} frequencies). Type a search above.";
+        }
+    }
+
+    private async Task LocateAsync()
+    {
+        _locate.Enabled = false;
+        string old = _status.Text;
+        _status.Text = "Asking Windows where this PC is...";
         try
         {
-            await FccData.UpdateAsync(s =>
+            (double lat, double lon, double accuracy)? fix = await WindowsLocation.GetAsync();
+            if (IsDisposed)
             {
-                if (IsHandleCreated && !IsDisposed)
-                {
-                    BeginInvoke(() => _status.Text = s);
-                }
-            }, _downloading.Token);
-            if (!IsDisposed)
-            {
-                UpdateDataStatus();
-                if (_query.Text.Trim().Length > 0)
-                {
-                    RunSearch(remember: false);
-                }
+                return;
             }
-        }
-        catch (OperationCanceledException)
-        {
-            _status.Text = "Download stopped. The FCC data you had before is unchanged.";
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException)
-        {
-            _status.Text = "Couldn't get the FCC data: " + ex.Message;
+            if (fix == null)
+            {
+                _status.Text = "Windows couldn't tell where this PC is. Check Settings > Privacy > Location is on, or type your location in.";
+                return;
+            }
+            _home.Text = string.Create(CultureInfo.InvariantCulture, $"{fix.Value.lat:0.0000}, {fix.Value.lon:0.0000}");
+            SaveFilters();
+            _status.Text = $"Location found (to about {fix.Value.accuracy:0} m).";
+            if (_query.Text.Trim().Length > 0)
+            {
+                RunSearch(remember: false);
+            }
         }
         finally
         {
-            _downloading.Dispose();
-            _downloading = null;
             if (!IsDisposed)
             {
-                _download.Text = FccData.HasData ? "Update FCC data" : "Download FCC data";
+                _locate.Enabled = true;
             }
         }
+    }
+}
+
+// The progress window for Update FCC data: a bar, what it's doing, and Stop.
+internal sealed class FccDownloadForm : Form
+{
+    private readonly ProgressBar _bar = new() { Dock = DockStyle.Top, Height = 22, Maximum = 100 };
+    private readonly Label _text = new() { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 8, 0, 0), UseMnemonic = false };
+    private readonly Button _stop = new() { Text = "Stop", AutoSize = true };
+    private readonly CancellationTokenSource _cancel = new();
+    private bool _finished;
+
+    public FccDownloadForm(Form owner)
+    {
+        Text = "Updating FCC data";
+        Icon = Branding.AppIcon;
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MinimizeBox = false;
+        MaximizeBox = false;
+        ShowInTaskbar = false;
+        ClientSize = new Size(460, 130);
+        Font = owner.Font;
+        BackColor = owner.BackColor;
+        ForeColor = owner.ForeColor;
+        Padding = new Padding(12);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
+        buttons.Controls.Add(_stop);
+        Controls.Add(_text);
+        Controls.Add(_bar);
+        Controls.Add(buttons);
+        _text.Text = "Connecting to the FCC...";
+        _stop.Click += (_, _) =>
+        {
+            if (_finished)
+            {
+                Close();
+            }
+            else
+            {
+                _stop.Enabled = false;
+                _text.Text = "Stopping...";
+                _cancel.Cancel();
+            }
+        };
+        FormClosing += (_, e) =>
+        {
+            if (!_finished)
+            {
+                e.Cancel = true; // wait for the download to stop cleanly
+                _cancel.Cancel();
+            }
+        };
+        Shown += async (_, _) => await RunAsync();
+    }
+
+    private async Task RunAsync()
+    {
+        try
+        {
+            await FccData.UpdateAsync((text, pct) =>
+            {
+                if (IsHandleCreated && !IsDisposed)
+                {
+                    BeginInvoke(() =>
+                    {
+                        _text.Text = text;
+                        if (pct < 0)
+                        {
+                            _bar.Style = ProgressBarStyle.Marquee;
+                        }
+                        else
+                        {
+                            _bar.Style = ProgressBarStyle.Continuous;
+                            _bar.Value = Math.Clamp(pct, 0, 100);
+                        }
+                    });
+                }
+            }, _cancel.Token);
+            _finished = true;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (OperationCanceledException)
+        {
+            Finish("Stopped. The FCC data you had before is unchanged.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Finish("Couldn't get the FCC data: " + ex.Message);
+        }
+    }
+
+    private void Finish(string message)
+    {
+        _finished = true;
+        _bar.Style = ProgressBarStyle.Continuous;
+        _bar.Value = 0;
+        _text.Text = message;
+        _stop.Text = "Close";
+        _stop.Enabled = true;
+        DialogResult = DialogResult.None;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _cancel.Dispose();
+        }
+        base.Dispose(disposing);
     }
 }
