@@ -14,7 +14,7 @@ public sealed class FccSearchForm : Form
     private readonly AppSettings _settings;
     private readonly Action<double, string> _save;
     private readonly ComboBox _query = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDown };
-    private readonly TextBox _state = new() { Width = 40, CharacterCasing = CharacterCasing.Upper, MaxLength = 2, PlaceholderText = "UT" };
+    private readonly TextBox _state = new() { Width = 40, CharacterCasing = CharacterCasing.Upper, MaxLength = 2, PlaceholderText = "All" };
     private readonly TextBox _home = new() { Width = 170, PlaceholderText = "e.g. 41.2345, -112.0123" };
     private readonly CheckBox _activeOnly = new() { Text = "Active licenses only", AutoSize = true };
     private readonly DataGridView _grid = new()
@@ -133,7 +133,7 @@ public sealed class FccSearchForm : Form
         _tips.SetToolTip(_home, "Optional: where you are, as latitude, longitude (like 41.2345, -112.0123).\nWith it, results are sorted by distance and the Miles column fills in. It stays on this PC.");
         _tips.SetToolTip(_locate, "Asks Windows where this PC is (it uses nearby Wi-Fi, like a phone does) and fills in My location.\n" +
             "Windows location must be turned on (Settings > Privacy > Location). Nothing is sent anywhere by PagerView.");
-        _tips.SetToolTip(_state, "Two-letter state, like UT. Leave empty for every state.");
+        _tips.SetToolTip(_state, "Two-letter state, like UT, to see only that state. Empty = every state. It starts empty each time.");
         _tips.SetToolTip(_query, "Type a frequency, callsign, company or town and press Enter. Your past searches are in the list.");
 
         // Results table: fixed widths for the short columns, the two text columns share what's left.
@@ -191,7 +191,7 @@ public sealed class FccSearchForm : Form
         {
             _query.Items.Add(h);
         }
-        _state.Text = _settings.FccState;
+        // The state filter starts empty every time (MrBungle, 2026-12-21): a remembered state hid results.
         _home.Text = _settings.FccHome;
         _activeOnly.Checked = _settings.FccActiveOnly;
 
@@ -278,7 +278,6 @@ public sealed class FccSearchForm : Form
 
     private void SaveFilters()
     {
-        _settings.FccState = _state.Text.Trim();
         _settings.FccHome = _home.Text.Trim();
         _settings.FccActiveOnly = _activeOnly.Checked;
         _settings.Save();
