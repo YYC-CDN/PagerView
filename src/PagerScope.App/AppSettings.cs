@@ -26,6 +26,12 @@ public sealed class AppSettings
     // antenna or LNA, which still sends noise so receiver recovery can't see it. Optionally as an email/text alert too.
     public int QuietWarnMinutes { get; set; } = 30;
     public bool QuietWarnEmail { get; set; }
+    // 0.10.10: Radio > FCC license search. Past searches, the state filter, active-only, and an optional
+    // "lat, lon" to measure distance from (kept only in this settings file).
+    public List<string> FccHistory { get; set; } = new();
+    public string FccState { get; set; } = "";
+    public bool FccActiveOnly { get; set; } = true;
+    public string FccHome { get; set; } = "";
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }

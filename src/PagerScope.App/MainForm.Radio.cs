@@ -445,6 +445,7 @@ public sealed partial class MainForm
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
         radio.DropDownItems.Add("Rename the selected saved frequency...", null, (_, _) => RenameSavedFrequency());
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
+        radio.DropDownItems.Add(new ToolStripMenuItem("FCC Search...", null, (_, _) => ShowFccSearch(), Keys.Control | Keys.Shift | Keys.F));
         radio.DropDownItems.Add(new ToolStripSeparator());
         AddSetting("Radio", new SettingHeading("Dongle"));
         AddSetting("Radio", new SettingToggle("Restart a dongle that stops sending data",
@@ -598,6 +599,20 @@ public sealed partial class MainForm
         RefreshSavedFrequencies();
         RefreshFreqCells();
         _statusText.Text = $"Renamed {f.Hz / 1e6:0.0000} MHz";
+    }
+
+    // Look up paging licenses by frequency, callsign or name in the FCC's own database (downloaded on request).
+    private void ShowFccSearch()
+    {
+        using var form = new FccSearchForm(_settings, _theme, (hz, name) =>
+        {
+            SetSavedName(hz, name);
+            _settings.Save();
+            RefreshSavedFrequencies();
+            RefreshFreqCells();
+            _statusText.Text = $"Saved {hz / 1e6:0.0000} MHz as {name}";
+        });
+        form.ShowDialog(this);
     }
 
     private void DeleteSavedFrequency()
