@@ -47,7 +47,7 @@ public sealed class FccSearchForm : Form
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
         WindowMemory.Attach(this, "FccSearch");
-        Size = new Size(1280, 680);
+        Size = new Size(1330, 632); // MrBungle's chosen default (2026-12-21): everything fits without resizing
         MinimumSize = new Size(760, 360);
         Font = new Font("Segoe UI", 9f);
         Padding = new Padding(10, 8, 10, 6);
@@ -138,7 +138,7 @@ public sealed class FccSearchForm : Form
 
         // Results table: fixed widths for the short columns, the two text columns share what's left.
         AddColumn("MHz", 84, DataGridViewContentAlignment.MiddleRight);
-        AddColumn("Callsign", 84);
+        AddColumn("Callsign", 92);
         AddColumn("Status", 84);
         AddColumn("Licensee", 0, fill: 40);
         AddColumn("Site", 0, fill: 60);
