@@ -47,6 +47,13 @@ internal static class Program
 
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.EnableVisualStyles();
+        // Developer check: open only the FCC Search window (no radio, no dongles), to look at its layout.
+        if (args.Contains("--fcc-preview"))
+        {
+            AppSettings s = AppSettings.Load();
+            Application.Run(new FccSearchForm(s, Theme.ByName(s.ThemeName.Length > 0 ? s.ThemeName : s.DarkTheme ? "Dark" : "Windows95"), (_, _) => { }));
+            return;
+        }
         Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (_, e) => LogCrash(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);

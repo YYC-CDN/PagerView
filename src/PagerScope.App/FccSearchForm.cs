@@ -33,7 +33,10 @@ public sealed class FccSearchForm : Form
     private readonly Button _download = new() { AutoSize = true };
     private readonly Button _locate = new() { Text = "Find me", AutoSize = true };
     private readonly Button _add = new() { Text = "Add to saved frequencies", AutoSize = true, Enabled = false };
-    private readonly ToolTip _tips = Tips.Fast();
+    private readonly InstantTips _tips = Tips.Fast();
+    private Color _dim = Color.Gray;
+    private readonly Label _dataDate = new() { AutoSize = true, Margin = new Padding(10, 0, 0, 0), UseMnemonic = false };
+    private readonly Label _empty = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false, Font = new Font("Segoe UI", 10f) };
     private List<(FccRecord Rec, double Miles)> _shown = new();
 
     public FccSearchForm(AppSettings settings, Theme theme, Action<double, string> saveFrequency)
@@ -44,70 +47,145 @@ public sealed class FccSearchForm : Form
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
         WindowMemory.Attach(this, "FccSearch");
-        Size = new Size(1180, 640);
+        Size = new Size(1280, 680);
         MinimumSize = new Size(760, 360);
         Font = new Font("Segoe UI", 9f);
+        Padding = new Padding(10, 8, 10, 6);
 
-        var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6, 6, 6, 2), WrapContents = true };
-        var search = new Button { Text = "Search", AutoSize = true };
-        top.Controls.Add(new Label { Text = "Frequency, callsign or name:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
-        top.Controls.Add(_query);
-        top.Controls.Add(search);
-        top.Controls.Add(new Label { Text = "State:", AutoSize = true, Padding = new Padding(10, 6, 0, 0) });
-        top.Controls.Add(_state);
-        top.Controls.Add(new Label { Text = "My location (latitude, longitude):", AutoSize = true, Padding = new Padding(10, 6, 0, 0) });
-        top.Controls.Add(_home);
-        top.Controls.Add(_locate);
-        _activeOnly.Padding = new Padding(10, 4, 0, 0);
-        top.Controls.Add(_activeOnly);
+        // Search bar: one wide box and the main button, like a browser or Explorer search.
+        _query.Font = new Font("Segoe UI", 11f);
+        _query.Dock = DockStyle.Fill;
+        _query.Margin = new Padding(0, 0, 8, 0);
+        var search = new Button { Text = "Search", Width = 96, Height = _query.Height + 2, Margin = new Padding(0), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+        var bar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 2, Margin = new Padding(0) };
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var heading = new Label { Text = "Search by frequency, callsign or name", AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 4) };
+        bar.Controls.Add(heading, 0, 0);
+        bar.SetColumnSpan(heading, 2);
+        bar.Controls.Add(_query, 0, 1);
+        bar.Controls.Add(search, 1, 1);
 
-        var help = new Label
+        var hint = new Label
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            Padding = new Padding(8, 2, 8, 6),
+            Padding = new Padding(0, 4, 0, 8),
             UseMnemonic = false,
-            Text = "Examples: 929.6625 (one frequency), 931.4 (everything starting with it), 929-932 (a range), KNKP566 (a callsign), Spok or Ogden (a name or town). " +
-                   "Nationwide licenses often list no transmitter sites, so a busy frequency can still show nothing near you.",
+            ForeColor = theme.DimText,
+            Text = "Try 929.6625 (one frequency), 931.4 (everything starting with it), 929-932 (a range), KNKP566 (a callsign), or Spok / Ogden (a name or town).",
         };
 
-        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
-        var close = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
-        bottom.Controls.Add(close);
-        bottom.Controls.Add(_add);
-        bottom.Controls.Add(_download);
+        // Filters, on one tidy row: each label sits level with its box.
+        var filters = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 7, RowCount = 1, Margin = new Padding(0), Padding = new Padding(0, 0, 0, 8) };
+        for (int c = 0; c < 7; c++)
+        {
+            filters.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        }
+        Label FilterLabel(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 6, 0) };
+        _state.Anchor = AnchorStyles.Left;
+        _state.Margin = new Padding(0, 0, 20, 0);
+        _home.Anchor = AnchorStyles.Left;
+        _home.Width = 190;
+        _home.Margin = new Padding(0, 0, 6, 0);
+        _locate.Anchor = AnchorStyles.Left;
+        _locate.Margin = new Padding(0, 0, 20, 0);
+        _activeOnly.Anchor = AnchorStyles.Left;
+        _activeOnly.Margin = new Padding(0);
+        filters.Controls.Add(FilterLabel("State:"), 0, 0);
+        filters.Controls.Add(_state, 1, 0);
+        filters.Controls.Add(FilterLabel("My location:"), 2, 0);
+        filters.Controls.Add(_home, 3, 0);
+        filters.Controls.Add(_locate, 4, 0);
+        filters.Controls.Add(_activeOnly, 5, 0);
+
+        // Bottom row, Windows dialog style: data on the left, actions on the right.
+        var bottom = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 8, 0, 0) };
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var close = new Button { Text = "Close", MinimumSize = new Size(88, 28), AutoSize = true, DialogResult = DialogResult.Cancel, Margin = new Padding(8, 0, 0, 0) };
+        _add.MinimumSize = new Size(88, 28);
+        _add.Margin = new Padding(8, 0, 0, 0);
+        _download.MinimumSize = new Size(88, 28);
+        _download.Margin = new Padding(0);
+        _dataDate.Anchor = AnchorStyles.Left;
+        _dataDate.ForeColor = theme.DimText;
+        bottom.Controls.Add(_download, 0, 0);
+        bottom.Controls.Add(_dataDate, 1, 0);
+        bottom.Controls.Add(_add, 2, 0);
+        bottom.Controls.Add(close, 3, 0);
         CancelButton = close;
+        AcceptButton = search;
+
+        _status.Dock = DockStyle.Bottom;
+        _status.Height = 26;
+        _status.Padding = new Padding(2, 6, 0, 0);
+        _status.TextAlign = ContentAlignment.MiddleLeft;
+
         _tips.SetToolTip(_download,
             "Gets the newest copy of the FCC's license database (data.fcc.gov), which the FCC refreshes every week.\n" +
             "It downloads about 90 MB (paging licenses plus the 929 MHz private paging licenses), keeps only the paging\n" +
-            "frequencies (about 10 MB) and deletes the rest. Takes a minute or two. Nothing about you is sent.\n" +
-            "Click it again while it runs to stop; the data you had stays as it was.");
+            "frequencies (about 10 MB) and deletes the rest. Takes a minute or two and shows its progress. Nothing about you is sent.");
         _tips.SetToolTip(_add, "Saves the picked frequency to your Saved frequencies list (double-click a row does the same).");
         _tips.SetToolTip(_activeOnly, "Show only licenses the FCC lists as active. Untick to see expired, cancelled and terminated ones too.");
         _tips.SetToolTip(_home, "Optional: where you are, as latitude, longitude (like 41.2345, -112.0123).\nWith it, results are sorted by distance and the Miles column fills in. It stays on this PC.");
         _tips.SetToolTip(_locate, "Asks Windows where this PC is (it uses nearby Wi-Fi, like a phone does) and fills in My location.\n" +
             "Windows location must be turned on (Settings > Privacy > Location). Nothing is sent anywhere by PagerView.");
         _tips.SetToolTip(_state, "Two-letter state, like UT. Leave empty for every state.");
+        _tips.SetToolTip(_query, "Type a frequency, callsign, company or town and press Enter. Your past searches are in the list.");
 
-        AddColumn("MHz", 80, DataGridViewContentAlignment.MiddleRight);
-        AddColumn("Callsign", 80);
-        AddColumn("Status", 80);
-        AddColumn("Licensee", 230);
-        AddColumn("Site", 230);
-        AddColumn("State", 46);
-        AddColumn("ERP W", 66, DataGridViewContentAlignment.MiddleRight);
-        AddColumn("Height ft", 66, DataGridViewContentAlignment.MiddleRight);
+        // Results table: fixed widths for the short columns, the two text columns share what's left.
+        AddColumn("MHz", 84, DataGridViewContentAlignment.MiddleRight);
+        AddColumn("Callsign", 84);
+        AddColumn("Status", 84);
+        AddColumn("Licensee", 0, fill: 40);
+        AddColumn("Site", 0, fill: 60);
+        AddColumn("State", 50, DataGridViewContentAlignment.MiddleCenter);
+        AddColumn("ERP (W)", 80, DataGridViewContentAlignment.MiddleRight);
+        AddColumn("Height (ft)", 96, DataGridViewContentAlignment.MiddleRight);
         AddColumn("Miles", 60, DataGridViewContentAlignment.MiddleRight);
-        AddColumn("Expires", 80);
-        AddColumn("Service", 100);
+        AddColumn("Expires", 100, DataGridViewContentAlignment.MiddleCenter);
+        AddColumn("Service", 104);
+        _grid.BorderStyle = BorderStyle.FixedSingle;
+        _grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        _grid.ColumnHeadersHeight = 30;
+        _grid.RowTemplate.Height = 26;
+        _grid.EnableHeadersVisualStyles = false;
 
-        Controls.Add(_grid);
+        var gridHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0) };
+        gridHost.Controls.Add(_grid);
+        gridHost.Controls.Add(_empty);
+        _empty.BringToFront();
+
+        Controls.Add(gridHost);
         Controls.Add(_status);
         Controls.Add(bottom);
-        Controls.Add(help);
-        Controls.Add(top);
+        Controls.Add(filters);
+        Controls.Add(hint);
+        Controls.Add(bar);
         theme.Apply(this);
         theme.ApplyGrid(_grid);
+        hint.ForeColor = theme.DimText;
+        _dataDate.ForeColor = theme.DimText;
+        _empty.ForeColor = theme.DimText;
+        _dim = Blend(theme.Text, theme.GridBack, 0.45f);
+        // Short columns are at least as wide as their (bold) headings, so none reads "St...".
+        foreach (DataGridViewColumn col in _grid.Columns)
+        {
+            if (col.AutoSizeMode != DataGridViewAutoSizeColumnMode.Fill)
+            {
+                col.Width = Math.Max(col.Width, col.GetPreferredWidth(DataGridViewAutoSizeColumnMode.ColumnHeader, true) + 8);
+            }
+        }
+        _empty.BackColor = theme.GridBack;
+        _grid.ColumnHeadersDefaultCellStyle.Font = new Font(Font, FontStyle.Bold);
+        _grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+        _grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        _grid.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+        _grid.AlternatingRowsDefaultCellStyle.BackColor = Blend(theme.GridBack, theme.Text, 0.05f);
 
         foreach (string h in _settings.FccHistory)
         {
@@ -157,25 +235,45 @@ public sealed class FccSearchForm : Form
         };
     }
 
-    private void AddColumn(string header, int width, DataGridViewContentAlignment align = DataGridViewContentAlignment.MiddleLeft)
+    private void AddColumn(string header, int width, DataGridViewContentAlignment align = DataGridViewContentAlignment.MiddleLeft, int fill = 0)
     {
-        var c = new DataGridViewTextBoxColumn { HeaderText = header, Width = width, SortMode = DataGridViewColumnSortMode.Automatic };
+        var c = new DataGridViewTextBoxColumn { HeaderText = header, SortMode = DataGridViewColumnSortMode.Automatic };
+        if (fill > 0)
+        {
+            c.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            c.FillWeight = fill;
+            c.MinimumWidth = 120;
+        }
+        else
+        {
+            c.Width = width;
+        }
         c.DefaultCellStyle.Alignment = align;
+        c.HeaderCell.Style.Alignment = align;
         _grid.Columns.Add(c);
     }
+
+    private static Color Blend(Color a, Color b, float t) =>
+        Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
 
     private void UpdateDataStatus()
     {
         DateTime? date = FccData.DataDate;
-        _download.Text = date == null ? "Download FCC data" : "Update FCC data";
-        if (date == null)
+        _download.Text = date == null ? "Download FCC data..." : "Update FCC data...";
+        _dataDate.Text = date == null ? "No FCC data yet" : $"FCC data from {date:MMMM d, yyyy}";
+        if (_grid.Rows.Count == 0)
         {
-            _status.Text = "No FCC data yet. Click Download FCC data: it fetches about 90 MB from the FCC and keeps a small copy (takes a minute or two).";
+            ShowEmpty(date == null
+                ? "No FCC data yet.\n\nClick Download FCC data below. It takes a minute or two."
+                : "Type a frequency, callsign or name above and press Enter.");
         }
-        else if (_grid.Rows.Count == 0)
-        {
-            _status.Text = $"FCC data from {date:MMM d, yyyy}. The FCC updates it every week.";
-        }
+    }
+
+    // The message in the middle of the empty table (before a search, or when nothing matched).
+    private void ShowEmpty(string? text)
+    {
+        _empty.Text = text ?? "";
+        _empty.Visible = text != null;
     }
 
     private void SaveFilters()
@@ -303,6 +401,12 @@ public sealed class FccSearchForm : Form
                 r.Expires,
                 r.ServiceText);
             row.Tag = r;
+            // Active in green, dead licenses dimmed, so the live ones stand out at a glance.
+            row.Cells[2].Style.ForeColor = r.Status == 'A' ? Color.FromArgb(30, 160, 80) : _dim;
+            if (r.Status != 'A')
+            {
+                row.DefaultCellStyle.ForeColor = _dim;
+            }
             rows.Add(row);
         }
         _grid.Rows.AddRange(rows.ToArray());
@@ -310,10 +414,14 @@ public sealed class FccSearchForm : Form
         _grid.ClearSelection();
         _add.Enabled = false;
 
-        string more = _shown.Count > max ? $" (showing the first {max:N0}; add a state or narrow the search)" : "";
-        string filters = (activeOnly ? "active only" : "all statuses") + (state.Length > 0 ? ", " + state : "");
-        _status.Text = $"{_shown.Count:N0} found for \"{q}\" ({filters}){more}. FCC data from {FccData.DataDate:MMM d, yyyy}."
-                       + (haveHome || _home.Text.Trim().Length == 0 ? "" : "  My location: type it like 41.2345, -112.0123");
+        string more = _shown.Count > max ? $", showing the first {max:N0} (add a state to narrow it down)" : "";
+        string filters = (activeOnly ? "active licenses" : "all licenses") + (state.Length > 0 ? " in " + state : "");
+        _status.Text = $"{_shown.Count:N0} result{(_shown.Count == 1 ? "" : "s")} for \"{q}\" ({filters}){more}"
+                       + (haveHome ? ", nearest first." : ".")
+                       + (haveHome || _home.Text.Trim().Length == 0 ? "" : "  My location isn't readable: type it like 41.2345, -112.0123");
+        ShowEmpty(_shown.Count > 0 ? null
+            : activeOnly ? $"Nothing found for \"{q}\".\n\nTry fewer digits, another state, or untick Active licenses only."
+            : $"Nothing found for \"{q}\".\n\nTry fewer digits or another state.");
     }
 
     private bool TryHome(out double lat, out double lon)
