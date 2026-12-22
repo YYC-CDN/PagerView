@@ -66,7 +66,7 @@ public sealed partial class MainForm
         sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
         sliders.RowStyles.Add(new RowStyle(SizeType.Absolute, 4));
         VistaStyle.RegisterBand(sliders, toolbar: false);
-        var tips = new ToolTip();
+        var tips = Tips.Fast();
         (string name, TrackBar bar, string tip)[] cols =
         {
             ("Gain", _gainBar, "RF gain. Click the value below to switch Auto gain on or off."),
@@ -317,7 +317,7 @@ public sealed partial class MainForm
         strip.Controls.Add(_freqDisplay);
         var save = new Button { Text = "+", Width = 26, Height = 24, Margin = new Padding(2, 8, 0, 0), Padding = new Padding(0) };
         var delete = new Button { Text = "\u00d7", Width = 26, Height = 24, Margin = new Padding(2, 8, 0, 0), Padding = new Padding(0) };
-        var tips = new ToolTip();
+        var tips = Tips.Fast();
         tips.SetToolTip(_freqDisplay, "Mouse wheel over a digit to step it, or click and type a frequency then Enter");
         tips.SetToolTip(save, "Save this frequency");
         tips.SetToolTip(delete, "Delete the selected saved frequency");

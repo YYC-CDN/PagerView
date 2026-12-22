@@ -33,7 +33,7 @@ public sealed class FccSearchForm : Form
     private readonly Button _download = new() { AutoSize = true };
     private readonly Button _locate = new() { Text = "Find me", AutoSize = true };
     private readonly Button _add = new() { Text = "Add to saved frequencies", AutoSize = true, Enabled = false };
-    private readonly ToolTip _tips = new() { AutoPopDelay = 20000, InitialDelay = 300 };
+    private readonly ToolTip _tips = Tips.Fast();
     private List<(FccRecord Rec, double Miles)> _shown = new();
 
     public FccSearchForm(AppSettings settings, Theme theme, Action<double, string> saveFrequency)

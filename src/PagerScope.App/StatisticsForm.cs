@@ -78,7 +78,7 @@ public sealed class StatisticsForm : Form
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(4, 6, 4, 4) };
         var toFile = new CheckBox { Text = "Write hourly statistics to a file", AutoSize = true, Checked = settings.StatsToFile, Margin = new Padding(3, 6, 12, 3) };
         toFile.CheckedChanged += (_, _) => { settings.StatsToFile = toFile.Checked; settings.Save(); };
-        var tip = new ToolTip();
+        var tip = Tips.Fast();
         tip.SetToolTip(toFile, "Adds one line per finished hour to statistics-yyyy-MM.txt in " + logFolder);
         var open = new Button { Text = "Open folder", AutoSize = true };
         open.Click += (_, _) =>
@@ -110,7 +110,7 @@ public sealed class StatisticsForm : Form
             }
             _freqGrid.Columns.Add(col);
         }
-        var tip2 = new ToolTip();
+        var tip2 = Tips.Fast();
         tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.");
         var freqTitle = new Label { Text = "Frequencies today (busiest first)", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
         var freqPanel = new Panel { Dock = DockStyle.Right, Width = 470, Padding = new Padding(4, 0, 6, 6) };

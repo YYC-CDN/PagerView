@@ -1523,7 +1523,7 @@ public sealed partial class MainForm
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 80 };
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 80 };
         var serial = new Button { Text = "Change serial...", AutoSize = true, Margin = new Padding(3, 3, 24, 3) };
-        new ToolTip().SetToolTip(serial, "Give the selected dongle its own serial number (written to its EEPROM, like rtl_eeprom -s)");
+        Tips.Fast().SetToolTip(serial, "Give the selected dongle its own serial number (written to its EEPROM, like rtl_eeprom -s)");
         serial.Click += (_, _) =>
         {
             if (grid.CurrentRow == null || grid.CurrentRow.Index >= list.Count)
