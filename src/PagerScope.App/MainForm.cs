@@ -793,6 +793,9 @@ public sealed partial class MainForm : Form
         // Settings is its own top-level item (MrBungle, 2026-12-13), one click opens the window. Ctrl+, too.
         _menu.Items.Add(new ToolStripMenuItem("&Settings", null, (_, _) => ShowSettings(null)) { ToolTipText = "All the options (Ctrl+,)" });
         _settingShortcuts[Keys.Control | Keys.Oemcomma] = () => ShowSettings(null);
+        // FCC Search is a top-level item between Settings and Help (MrBungle, 2026-12-21: a major feature). Ctrl+Shift+F too.
+        _menu.Items.Add(new ToolStripMenuItem("F&CC Search", null, (_, _) => ShowFccSearch()) { ToolTipText = "Look up paging licenses by frequency, callsign or name (Ctrl+Shift+F)" });
+        _settingShortcuts[Keys.Control | Keys.Shift | Keys.F] = ShowFccSearch;
         _menu.Items.Add(help);
         BuildTouch();
         StickyMenus.Attach(_menu);

@@ -445,7 +445,6 @@ public sealed partial class MainForm
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
         radio.DropDownItems.Add("Rename the selected saved frequency...", null, (_, _) => RenameSavedFrequency());
         radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
-        radio.DropDownItems.Add(new ToolStripMenuItem("FCC Search...", null, (_, _) => ShowFccSearch(), Keys.Control | Keys.Shift | Keys.F));
         radio.DropDownItems.Add(new ToolStripSeparator());
         AddSetting("Radio", new SettingHeading("Dongle"));
         AddSetting("Radio", new SettingToggle("Restart a dongle that stops sending data",
