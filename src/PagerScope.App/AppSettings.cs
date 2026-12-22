@@ -32,6 +32,8 @@ public sealed class AppSettings
     public string FccState { get; set; } = "";
     public bool FccActiveOnly { get; set; } = true;
     public string FccHome { get; set; } = "";
+    // 0.10.10: each window's last size and table column widths (WindowMemory), keyed by window.
+    public Dictionary<string, string> WindowSizes { get; set; } = new();
     public bool CheckUpdatesAtStart { get; set; } = true;
     public bool AutoStart { get; set; }
     public bool ShowHidden { get; set; }

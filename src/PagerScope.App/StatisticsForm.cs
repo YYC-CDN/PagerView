@@ -49,6 +49,7 @@ public sealed class StatisticsForm : Form
         Text = "PagerView Statistics";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
+        WindowMemory.Attach(this, "Statistics");
         Size = new Size(1000, 680);
         MinimumSize = new Size(820, 560);
         ShowInTaskbar = false;

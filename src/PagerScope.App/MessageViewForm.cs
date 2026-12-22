@@ -19,6 +19,7 @@ public sealed class MessageViewForm : Form
         Text = "Page from " + m.CapcodeText;
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
+        WindowMemory.Attach(this, touch ? "PageTouch" : "Page");
         Size = new Size(640, 380);
         MinimumSize = new Size(360, 220);
         if (touch)

@@ -62,6 +62,7 @@ public sealed partial class MainForm
             MinimizeBox = false,
             ShowInTaskbar = false
         };
+        WindowMemory.Attach(form, "Capcodes");
         var help = new Label
         {
             Dock = DockStyle.Top,

@@ -37,6 +37,7 @@ public sealed class FilterEditorForm : Form
         Width = 1000;
         Height = 600;
         StartPosition = FormStartPosition.CenterScreen;
+        WindowMemory.Attach(this, "Rules");
         Font = new Font("Segoe UI", 9f);
 
         var help = new Label

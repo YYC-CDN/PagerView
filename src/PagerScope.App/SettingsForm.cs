@@ -49,6 +49,7 @@ internal sealed class SettingsForm : Form
         Text = "PagerView Settings";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
+        WindowMemory.Attach(this, touch ? "SettingsTouch" : "Settings");
         KeyPreview = true;
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;

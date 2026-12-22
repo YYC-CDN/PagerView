@@ -43,6 +43,7 @@ public sealed class FccSearchForm : Form
         Text = "FCC Search";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
+        WindowMemory.Attach(this, "FccSearch");
         Size = new Size(1180, 640);
         MinimumSize = new Size(760, 360);
         Font = new Font("Segoe UI", 9f);

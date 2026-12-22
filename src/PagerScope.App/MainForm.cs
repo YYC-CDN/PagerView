@@ -91,6 +91,7 @@ public sealed partial class MainForm : Form
 
     public MainForm()
     {
+        WindowMemory.Settings = _settings;
         Text = "PagerView " + Branding.Version + " - FLEX pager decoder";
         Icon = Branding.AppIcon;
         Width = 1200;

@@ -23,6 +23,7 @@ public sealed class ChannelsForm : Form
         Text = "Channels to decode";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
+        WindowMemory.Attach(this, "Channels");
         Size = new Size(560, 480);
         MinimumSize = new Size(360, 300);
         Font = new Font("Segoe UI", 9f);
