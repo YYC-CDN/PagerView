@@ -12,6 +12,7 @@ public sealed class ChannelsForm : Form
     private readonly CheckedListBox _list = new() { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false, Font = new Font("Consolas", 11f) };
     private readonly Label _span = new() { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly int _sampleRate;
+    private bool _clickOnName;
     private readonly int _dongles;
 
     public ChannelsForm(IEnumerable<SavedFrequency> saved, IEnumerable<double> decoding, int sampleRate, int dongles, Theme theme)
@@ -32,7 +33,7 @@ public sealed class ChannelsForm : Form
             Padding = new Padding(8, 6, 8, 6),
             UseMnemonic = false,
             Text = $"Tick the frequencies to decode together. One dongle covers about {maxSpanHz / 1e6:0.0} MHz; " +
-                   "wider sets are split across the dongles ticked in Radio > Dongles..."
+                   "wider sets are split across the dongles ticked in Radio > Dongles... Double-click a name to rename it."
         };
 
         var all = saved.Select(s => new SavedFrequency { Hz = s.Hz, Name = s.Name }).ToList();
@@ -47,7 +48,25 @@ public sealed class ChannelsForm : Form
         {
             _list.Items.Add(f, decoding.Any(hz => Math.Abs(hz - f.Hz) < 1000));
         }
-        _list.ItemCheck += (_, _) => BeginInvoke(UpdateSpan);
+        _list.ItemCheck += (_, e) =>
+        {
+            // Clicking a name only selects it (for Rename); only the tick box itself ticks or unticks.
+            if (_clickOnName)
+            {
+                e.NewValue = e.CurrentValue;
+                return;
+            }
+            BeginInvoke(UpdateSpan);
+        };
+        _list.MouseDown += (_, e) => _clickOnName = _list.IndexFromPoint(e.Location) >= 0 && e.X > _list.ItemHeight + 2;
+        _list.MouseUp += (_, _) => BeginInvoke(() => _clickOnName = false);
+        _list.MouseDoubleClick += (_, e) =>
+        {
+            if (_list.IndexFromPoint(e.Location) >= 0 && e.X > _list.ItemHeight + 2)
+            {
+                RenameSelected();
+            }
+        };
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
         var ok = new Button { Text = "Decode these", AutoSize = true, DialogResult = DialogResult.OK };
@@ -133,6 +152,7 @@ public sealed class ChannelsForm : Form
         Renamed[sf.Hz] = name;
         int i = _list.SelectedIndex;
         bool ticked = _list.GetItemChecked(i);
+        _clickOnName = false; // the tick must survive the redraw
         _list.Items[i] = sf; // redraw with the new name
         _list.SetItemChecked(i, ticked);
     }
