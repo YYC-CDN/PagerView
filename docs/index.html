@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PagerView: FLEX and POCSAG pager decoder for RTL-SDR</title>
-<meta name="description" content="PagerView is a free Windows pager decoder for RTL-SDR. It decodes FLEX and POCSAG pages straight from the dongle, with no SDR#, audio cable or PDW chain, and has PDW-style favorites and ignore rules. Portable and open source.">
+<meta name="description" content="PagerView is a free Windows pager decoder for RTL-SDR. It decodes FLEX and POCSAG pages straight from the dongle, with no SDR#, audio cable or PDW chain, has PDW-style favorites and ignore rules, and an FCC license search that shows who owns a paging frequency. Portable and open source.">
 <link rel="icon" href="img/icon.png">
 <link rel="canonical" href="https://pagerview.com/">
 <meta property="og:title" content="PagerView: FLEX and POCSAG pager decoder for RTL-SDR">
@@ -125,10 +125,10 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 <script data-goatcounter="https://damageinc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
-<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>Latest <b>0.10.9</b></span></div></div>
+<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>FCC <b>license search</b></span><span>Latest <b>0.10.10</b></span></div></div>
 <div class="top"><div class="wrap">
   <img src="img/icon.png" alt=""><span class="name">PagerView</span>
-  <nav><a href="#why">Why</a><a href="#specs">Specs</a><a href="#screens">Screenshots</a><a href="#news">What's new</a><a href="#faq">FAQ</a><a href="#setup">Setup</a><a href="https://github.com/YYC-CDN/PagerView">GitHub</a></nav>
+  <nav><a href="#why">Why</a><a href="#fcc">FCC Search</a><a href="#specs">Specs</a><a href="#screens">Screenshots</a><a href="#news">What's new</a><a href="#faq">FAQ</a><a href="#setup">Setup</a><a href="https://github.com/YYC-CDN/PagerView">GitHub</a></nav>
   <a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download</a>
 </div></div>
 
@@ -136,8 +136,8 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <p class="label">Pager decoder for Windows</p>
   <h1>A pager decoder that runs <em>straight off your RTL-SDR</em></h1>
   <p>FLEX and POCSAG for Windows. No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, pick a frequency, press Start.</p>
-  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.9</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
-  <div class="frame"><div class="bar" aria-hidden="true"><img src="img/icon.png" alt=""><span class="t">PagerView - <span id="wfstat">Searching 4 channels</span></span><span class="wb"><span><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="x"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></span></div><div class="menu" aria-hidden="true"><span>File</span><span>View</span><span>Radio</span><span>Favorites</span><span>Settings</span><span>Help</span><span>Touch mode</span></div><canvas id="wf" role="img" aria-label="An animated spectrum and waterfall with FLEX pager bursts on four channels, drawn like PagerView"></canvas></div>
+  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.10</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
+  <div class="frame"><div class="bar" aria-hidden="true"><img src="img/icon.png" alt=""><span class="t">PagerView - <span id="wfstat">Searching 4 channels</span></span><span class="wb"><span><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="x"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></span></div><div class="menu" aria-hidden="true"><span>File</span><span>View</span><span>Radio</span><span>Favorites</span><span>Settings</span><span>FCC Search</span><span>Help</span><span>Touch mode</span></div><canvas id="wf" role="img" aria-label="An animated spectrum and waterfall with FLEX pager bursts on four channels, drawn like PagerView"></canvas></div>
   <p class="wfcap">A simulation drawn the way PagerView draws its waterfall (made-up signals). Real screenshots are further down.</p>
 </div></header>
 
@@ -158,6 +158,24 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   </div>
 </div></section>
 
+<section id="fcc"><div class="wrap cols">
+  <div>
+    <p class="label">New in 0.10.10</p>
+    <h2>FCC Search: who's on that frequency?</h2>
+    <p>Heard a busy paging channel and wondered who runs it? Type the frequency into FCC Search and PagerView shows every license on it: the company, the transmitter site, its power and height, and whether the license is still alive.</p>
+    <p>It works from the FCC's own public license database, downloaded once with a progress bar and kept on your PC, so searches are instant and work offline. No account, no API key.</p>
+  </div>
+  <table class="spec">
+    <tr><th>Search by</th><td>Frequency (929.6625), prefix (931.4), range (929-932), callsign, company or town</td></tr>
+    <tr><th>Shows</th><td>Licensee, site address, state, ERP, antenna height, expiry, status</td></tr>
+    <tr><th>Status</th><td>Active licenses in green; cancelled, expired and terminated ones dimmed or hidden</td></tr>
+    <tr><th>Distance</th><td>Type your location or press Find me: nearest transmitters first, in miles</td></tr>
+    <tr><th>Map</th><td>Right-click &gt; Show on AntennaSearch opens the transmitter site on a map</td></tr>
+    <tr><th>Your list</th><td>Double-click to save a frequency; Channels to decode shows each saved license's status</td></tr>
+    <tr><th>Data</th><td>Part 22 paging plus 929&ndash;930 MHz private carrier paging, about 70,000 transmitters; Update FCC data any time</td></tr>
+  </table>
+</div></section>
+
 <section id="specs"><div class="wrap cols">
   <div>
     <p class="label">What it does</p>
@@ -171,6 +189,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
     <tr><th>Channels</th><td>All within ~2 MHz per dongle, in parallel; add dongles for more; or decode everything</td></tr>
     <tr><th>Waterfall</th><td>Combined across dongles, gaps squeezed out, serial labels</td></tr>
     <tr><th>Rules</th><td>PDW-style favorites and ignore rules, exact match, colours, first match wins; imports filters.ini</td></tr>
+    <tr><th>Licenses</th><td>FCC Search: look up who owns a paging frequency and where it transmits from</td></tr>
     <tr><th>Alerts</th><td>Sound, email, favorites report, statistics per frequency</td></tr>
     <tr><th>Looks</th><td>Dark, Windows 95, Vista, plus touch mode</td></tr>
     <tr><th>System</th><td>Windows 10/11 64-bit &middot; portable &middot; self-updating</td></tr>
@@ -196,10 +215,11 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
     <details><summary>Which dongles work?</summary><p>RTL-SDR Blog V3 and V4, Nooelec and most other RTL2832U sticks. You can use several at once; PagerView has a step-by-step helper to give each one its own serial number so they can be told apart.</p></details>
     <details><summary>What is Zadig and do I need it?</summary><p>Zadig installs the WinUSB driver Windows needs to talk to an RTL-SDR. You do it once per PC. If SDR# already works with your dongle, you're done.</p></details>
     <details><summary>Is there a Mac or Linux version?</summary><p>Not right now. PagerView is a Windows program (Windows 10 or 11, 64-bit).</p></details>
-    <details><summary>How do I find pager channels near me?</summary><p>In the US most FLEX paging sits between 929 and 932 MHz. Turn on Decode everything and PagerView listens to every 12.5 kHz slot your dongles cover; Statistics then shows which frequencies are busy. Frequency lists on sites like RadioReference help too.</p></details>
+    <details><summary>How do I find pager channels near me?</summary><p>In the US most FLEX paging sits between 929 and 932 MHz. Turn on Decode everything and PagerView listens to every 12.5 kHz slot your dongles cover; Statistics then shows which frequencies are busy. FCC Search lists every paging license near you, nearest first, and shows which are still active. Frequency lists on sites like RadioReference help too.</p></details>
     <details><summary>Is it legal to listen?</summary><p>That depends on where you live. Some countries and states restrict listening to pager messages, or sharing what you hear. Check the rules where you are. PagerView is meant for hobby use.</p></details>
-    <details><summary>Does it send anything from my PC?</summary><p>It checks GitHub for new versions and sends an anonymous "app started" count. Pages never leave your PC unless you set up email alerts yourself.</p></details>
+    <details><summary>Does it send anything from my PC?</summary><p>It checks GitHub for new versions and sends an anonymous "app started" count. FCC Search downloads the FCC's public license files only when you ask it to. Pages never leave your PC unless you set up email alerts yourself.</p></details>
     <details><summary>Is it a PDW replacement?</summary><p>For many people, yes. The usual Windows setup is SDR#, a virtual audio cable and PDW. PagerView does the whole job in one program, reading the RTL-SDR directly, and its favorites and ignore rules work the PDW way (it can import your filters.ini). It isn't made by or connected with the PDW authors.</p></details>
+    <details><summary>Can it tell me who owns a paging frequency?</summary><p>Yes. FCC Search looks the frequency up in the FCC's license database and shows the licensee, transmitter site, power, height and whether the license is still active, nearest first. Nationwide licenses (common for the big paging companies) don't list their sites, so those show the company but no location.</p></details>
     <details><summary>Does it do POCSAG too?</summary><p>Yes: POCSAG 512, 1200 and 2400 alongside FLEX 1600, 3200 and 6400.</p></details>
   </div>
 </div></section>
@@ -208,7 +228,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <div><p class="label">Setup</p><h2>Five steps, about five minutes</h2><p>No installer and no .NET download. Settings and rules live in your profile, so updates keep them.</p></div>
   <div>
     <ol class="steps">
-      <li><span>Download <b>PagerView-0.10.9-win-x64.zip</b> from the latest release.</span></li>
+      <li><span>Download <b>PagerView-0.10.10-win-x64.zip</b> from the latest release.</span></li>
       <li><span>Right-click the zip and choose <b>Extract All</b>.</span></li>
       <li><span>Plug in the RTL-SDR. First time on this PC? Install the WinUSB driver once with Zadig.</span></li>
       <li><span>Run <b>PagerView.exe</b>.</span></li>
@@ -222,7 +242,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 
 <dialog id="big"><img id="bigimg" alt="PagerView screenshot"><p id="bigcap"></p></dialog>
 <script>
-const NOTES = "## What's new in 0.10.9\n- **Never freezes on slow USB.** Finding and opening dongles now happens in the background, so the window opens straight away and stays usable even with a faulty USB device or an underpowered hub (one test PC took 27 seconds to start with the window locked; with the hub fixed, PagerView decodes about 5 seconds after launch).\n- **Start shows what it's waiting on:** \"Finding dongles... 3s\", \"Opening dongle 1 of 2...\", \"Tuning...\", in amber, and it can't be clicked until the dongles are running, so an impatient click can't turn into a Stop. If a step is slow, the status bar explains why. If a dongle doesn't answer for 45 seconds, PagerView stops waiting and tells you what to try.\n- **Fix: pages lost after long runs.** After about 20,000 different pages, every new page was dropped with an error and errors.txt kept growing. PagerView can run for days again.\n- **errors.txt rolls over** to errors-old.txt at 1 MB.\n- **Plain-language messages** when a dongle can't be found or opened, with what usually causes it and what to try.\n- **Tidier status bar:** no dongle frequencies, no second CPU readout (it's in the top strip), one \"N hidden\" count (hover it for the breakdown), and a short \"Fell behind\" note.\n- **Start-up log:** Documents\\PagerView\\startup-log.txt times each start-up step. Send it in if starting is ever slow.\n- Stop closes the dongles in the background too.\n\nDownload **PagerView-0.10.9-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
+const NOTES = "## What's new in 0.10.10\n\n### FCC Search: who's on that frequency?\nPagerView can now look up paging licenses straight from the FCC's own database. It's on the menu bar as **FCC Search** (Ctrl+Shift+F). No account and no API key needed.\n- **Search by frequency, callsign or name:** one frequency (`929.6625`), everything starting with a number (`931.4`), a range (`929-932`), a callsign (`KNKP566`), or part of a company or town name (`Spok`, `Portland`). Past searches are remembered.\n- **The whole story for each transmitter:** licensee, site address, state, ERP, antenna height, expiry date and status. Active licenses are green, while cancelled, expired and terminated ones are dimmed. That way a stale listing on a tower-finder site won't send you hunting for a transmitter that's been off for years.\n- **Nearest first:** type your latitude and longitude, or press **Find me** to use Windows location. Results then show miles to each site, closest at the top. You can filter by state and hide dead licenses with one tick.\n- **Right-click > Show on AntennaSearch** opens antennasearch.com's map right at that transmitter site. Help > AntennaSearch.com opens the site itself.\n- **Double-click a result** to add it to your saved frequencies with a ready-made name.\n- **Update FCC data...** downloads the FCC's latest weekly files (about 90 MB, with a progress bar and Stop). It covers Part 22 paging plus 929-930 MHz private carrier paging, about 70,000 transmitter records. After that, searches work offline.\n\n### Channels to decode\n- **License column:** any saved frequency whose name includes a callsign shows its FCC status (Active in green, dead ones dimmed). A new box hides cancelled, expired and terminated licenses.\n- **Delete many at once:** pick several with Ctrl-click or Shift-click, or use **Select all**, then press Delete or the Delete button. You confirm once.\n- Clicking a name no longer unticks it. The tick box is the only thing that ticks. Double-click a name to rename it.\n- Wider by default and never narrower than your longest name. Cancel is now **Close**.\n\n### Everything else\n- **Nothing decoded warning:** a dead antenna or LNA still feeds the dongle noise, so the dongle looks fine. If no page at all comes in for 30 minutes while listening, the status bar says so and it's noted in dongle-log.txt. It can also send an email/text alert, plus a second one when pages come back. Find it under Settings > Alerts.\n- **Del deletes pages:** highlight one or more pages in a list and press Del. Deleted pages stay gone after a restart.\n- **Windows remember their size** and table column widths. They still open centred on screen.\n- **Tooltips appear instantly** instead of after a delay.\n- **Settings opens bigger** by default.\n- **Email/text alerts from Google Voice pages** drop the long From: address line, so the sender and message come first. They now fit on a phone lock screen or a watch. Logs still keep the raw page.\n- **Fix:** typing a frequency next to an existing channel now moves that channel to the exact frequency you typed.\n- **Fix:** the frequency axis was too short for its labels.\n- **Fix:** a rare waterfall error after closing a window.\n- Help > About links to pagerview.com, and the update check now just says \"You have the latest version of PagerView.\"\n\nDownload **PagerView-0.10.10-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
 {
   const shots = [['messages-only','Waterfall off: just the messages'],['theme-dark','Dark, with the combined waterfall'],['theme-windows95','Windows 95'],['theme-vista','Vista'],['page-window','Page window: email pages tidied up'],['page-window-rule','Page window: which favorite matched'],['touch-waterfall','Touch mode'],['touch-hidden','Touch mode: Hidden tab'],['settings','Settings']];
   const t = document.getElementById('thumbs'), d = document.getElementById('big');
@@ -237,7 +257,7 @@ const NOTES = "## What's new in 0.10.9\n- **Never freezes on slow USB.** Finding
   d.addEventListener('click', () => d.close());
 
   // ---- What's new: read the latest GitHub release, fall back to the notes baked in here ----
-  const fallback = { tag: 'Version0.10.9', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
+  const fallback = { tag: 'Version0.10.10', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
   const esc = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
   const render = r => {

@@ -16,6 +16,8 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
+**New in 0.10.10: FCC Search.** Look up who owns a paging frequency, where it transmits from and whether the license is still alive, right inside PagerView, from the FCC's own license database. No account, no API key.
+
 ![PagerView decoding with the waterfall turned off, so the screen is all messages (names, numbers and capcodes blurred)](docs/img/messages-only.jpg)
 
 ## Screenshots
@@ -51,6 +53,16 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 
 ## Features
 
+### FCC Search (new in 0.10.10)
+- **Who's on that frequency?** FCC Search (menu bar, Ctrl+Shift+F) searches every US paging license: Part 22 paging plus 929-930 MHz private carrier paging, about 70,000 transmitter records.
+- **Search the way you think:** one frequency (929.6625), everything starting with a number (931.4), a range (929-932), a callsign (KNKP566), or part of a company or town name (Spok, Portland). Your past searches are remembered in the search box.
+- **See the whole story:** licensee, transmitter site and address, state, ERP, antenna height, expiry date and license status. Active licenses show in green; cancelled, expired and terminated ones are dimmed, so a dead listing on a tower-finder website doesn't send you chasing a transmitter that's been off for years.
+- **Closest first:** type your latitude and longitude, or press **Find me** to use Windows location, and results show the distance in miles, nearest at the top. Filter by state, and hide dead licenses with one tick.
+- **One click to the map:** right-click a license > **Show on AntennaSearch** opens antennasearch.com's map right at that transmitter site. (Help > AntennaSearch.com opens the site itself.)
+- **Straight into your list:** double-click a result (or Add to saved frequencies) and it's saved with a ready-made name like "Licensee City Callsign".
+- **Stay current:** "Update FCC data..." downloads the FCC's latest weekly files (about 90 MB, with a progress bar) and keeps a compact searchable copy on your PC. Searches then work offline.
+- **Your saved list knows too:** Radio > Channels to decode shows a License column (Active in green, dead dimmed) for any saved frequency whose name holds a callsign, and can hide the dead ones.
+
 ### Radio
 - **Talks directly to RTL-SDR dongles** (RTL-SDR Blog V3/V4, Nooelec and other RTL2832U sticks). The rtl-sdr-blog driver DLL is included.
 - **Decodes several channels at once from one dongle.** Any channels within about 2 MHz of each other are decoded in parallel, each on its own processor core, so one SDR covers them all. A CPU meter in the status bar shows how much room is left for more. Each channel's marker turns green when it locks. Pick them under Radio > Channels to decode (Ctrl+K).
@@ -62,6 +74,7 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 - **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
 - **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders (View > Waterfall). F9 hides the whole waterfall when you only want the pages. On a touchscreen, pinch to zoom and drag a finger to pan.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
+- **Channels to decode** (Ctrl+K): tick what to decode, Ctrl/Shift-click or Select all to pick many and Delete to remove them in one go, double-click a name to rename it.
 - Gain slider and auto gain, signal and ADC level bars side by side, Bias-T (switches live, like SDR#), PPM correction, and saved frequencies with names.
 - **Receiver recovery.** If a dongle stops sending data (a stuck USB port, a power dip on a hub) or gets stuck sending garbage, PagerView restarts it by itself and logs it to `dongle-log.txt`; if a replug is needed, it tells you.
 - **Never freezes on a bad USB hub.** Dongles are found and opened in the background, and the Start button shows what it's waiting on ("Finding dongles... 3s", "Opening dongle 1 of 2"), so a slow or faulty hub can't lock up the window.
@@ -113,6 +126,7 @@ For touchscreen laptops such as a rugged Toughbook. Tap **Touch mode** on the me
 - **Favorite sound**: a sound of your choice (or a beep) when a favorite comes in.
 - **Email alerts**: tick Email on any favorite rule and PagerView emails the page through your own mail account (Gmail, Outlook and others; Favorites > Email alerts...). Your password is stored encrypted for your Windows account only, and every send is logged.
 - **Tidy email pages**: Google Voice and other email-to-pager pages are shown and sent without their links and footer, so only the message is left (logs keep the raw page).
+- **Nothing decoded warning**: if no page at all comes in for 30 minutes while listening (a dead antenna or LNA still gives the dongle noise, so it looks fine), the status bar says so, and it can send an email/text alert, plus another when pages come back. Settings > Alerts.
 - **Favorites report** (Ctrl+R): one easy-to-read page of every favorite for today, yesterday, the last 7 or 30 days, or any dates you choose, re-checked against your current rules.
 
 ### Portable, and keeps itself up to date
@@ -136,6 +150,7 @@ No installer, and no separate .NET download: everything PagerView needs is in th
 
 ### Tips
 - **Find active channels:** look for bursts on the waterfall, click them, and save the frequency with **+**. RadioReference lists paging frequencies for most areas.
+- **Who owns that channel?** Open FCC Search, press Update FCC data once, then type the frequency. Press Find me (or type your coordinates) to see the nearest transmitters first.
 - **Several channels at once:** add more channels within about 2 MHz of each other. They're all decoded in parallel.
 - **Channels further apart:** add a second (or third) dongle under Radio > Dongles... Use a powered USB hub: each dongle at 2.4 MHz moves about 5 MB/s and draws real power. Dongles that share a serial number can swap places after a replug; give each its own with **Radio > Change a dongle's serial number...**, a step-by-step guide that stops PagerView, checks no other program holds the dongle, backs up and writes the EEPROM, and waits for you to replug it. No extra tools needed.
 - **Weak channel?** Try a narrower channel bandwidth (16 kHz) and raise the gain until the ADC bar sits around 20-50%. If it says "ADC overload", lower the gain.
@@ -175,7 +190,7 @@ Each start sends one request to GoatCounter containing only `PagerView <version>
 No names, machine details, frequencies, settings, filters, pages, IP addresses or anything else are ever sent.
 You can switch it off in Settings > General > Privacy.
 
-PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off in Settings > General > Updates. Nothing else in PagerView uses the internet.
+PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off in Settings > General > Updates. FCC Search downloads the FCC's public license files from data.fcc.gov only when you press Update FCC data, and Find me asks Windows for your location on your own PC; neither sends anything about you anywhere. Nothing else in PagerView uses the internet.
 
 ---
 
