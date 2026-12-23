@@ -444,7 +444,7 @@ public sealed partial class MainForm
         e.CellStyle.BackColor = e.RowIndex % 2 == 1 ? TouchStyle.RowAlt : TouchStyle.Row;
     }
 
-    // Carrier column: the saved frequency's name (American Messaging, SPOK Utah...), else the MHz, in bold.
+    // Carrier column: the saved frequency's name (American Messaging, SPOK Nationwide...), else the MHz, in bold.
     private void TouchCellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
     {
         if (!_touch || e.RowIndex < 0 || e.ColumnIndex != ColFreq || e.Graphics == null)

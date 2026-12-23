@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace PagerScope.App;
 
 // Radio > FCC Search: type a frequency (929.6625, 929.6 for everything starting with it, or 929-932 for a range),
-// a callsign (KNKP566) or part of a name or town (Spok, Portland), and see every paging license that matches:
+// a callsign or part of a name or town (Spok, Portland), and see every paging license that matches:
 // who owns it, whether it is still active, and where the transmitter is.
 public sealed class FccSearchForm : Form
 {
@@ -73,7 +73,7 @@ public sealed class FccSearchForm : Form
             Padding = new Padding(0, 4, 0, 8),
             UseMnemonic = false,
             ForeColor = theme.DimText,
-            Text = "Try 929.6625 (one frequency), 931.4 (everything starting with it), 929-932 (a range), KNKP566 (a callsign), or Spok / Portland (a name or town).",
+            Text = "Try 929.6625 (one frequency), 931.4 (everything starting with it), 929-932 (a range), a callsign, or Spok / Portland (a name or town).",
         };
 
         // Filters, on one tidy row: each label sits level with its box.
