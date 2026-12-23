@@ -56,6 +56,7 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 ### FCC Search (new in 0.10.10)
 - **Who's on that frequency?** FCC Search (menu bar, Ctrl+Shift+F) searches every US paging license: Part 22 paging plus 929-930 MHz private carrier paging, about 70,000 transmitter records.
 - **Search the way you think:** one frequency (929.6625), everything starting with a number (931.4), a range (929-932), a callsign (KNKP566), or part of a company or town name (Spok, Portland). Your past searches are remembered in the search box.
+- **Today's carrier, not just the name on the paper:** the FCC keeps old company names on licenses (Arch Wireless, Metrocall, PageNet). The Carrier column shows who runs it now (Spok, American Messaging), and searching "Spok" finds them all.
 - **See the whole story:** licensee, transmitter site and address, state, ERP, antenna height, expiry date and license status. Active licenses show in green; cancelled, expired and terminated ones are dimmed, so a dead listing on a tower-finder website doesn't send you chasing a transmitter that's been off for years.
 - **Closest first:** type your latitude and longitude, or press **Find me** to use Windows location, and results show the distance in miles, nearest at the top. Filter by state, and hide dead licenses with one tick.
 - **One click to the map:** right-click a license > **Show on AntennaSearch** opens antennasearch.com's map right at that transmitter site. (Help > AntennaSearch.com opens the site itself.)
