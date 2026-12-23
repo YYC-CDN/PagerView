@@ -101,7 +101,7 @@ public sealed class StatisticsForm : Form
         var chartTitle = new Label { Text = "Pages per hour today", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
 
         // Frequencies today, busiest first, beside the hourly chart.
-        foreach (var (head, weight, right) in new[] { ("Frequency", 95, false), ("Name", 130, false), ("This hour", 60, true), ("Today", 60, true), ("Shown", 60, true), ("Share", 55, true) })
+        foreach (var (head, weight, right) in new[] { ("Frequency", 95, false), ("Name", 320, false), ("This hour", 60, true), ("Today", 60, true), ("Shown", 60, true), ("Share", 55, true) })
         {
             var col = new DataGridViewTextBoxColumn { HeaderText = head, FillWeight = weight, SortMode = DataGridViewColumnSortMode.NotSortable };
             if (right)
@@ -113,7 +113,9 @@ public sealed class StatisticsForm : Form
         var tip2 = Tips.Fast();
         tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.");
         var freqTitle = new Label { Text = "Frequencies today (busiest first)", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
-        var freqPanel = new Panel { Dock = DockStyle.Right, Width = 470, Padding = new Padding(4, 0, 6, 6) };
+        // Wider, and the divider can be dragged, so long frequency names fit (MrBungle, 2026-12-22).
+        var freqPanel = new Panel { Dock = DockStyle.Right, Width = 760, Padding = new Padding(4, 0, 6, 6) };
+        var divider = new Splitter { Dock = DockStyle.Right, Width = 6, MinSize = 300, MinExtra = 300 };
         freqPanel.Controls.Add(_freqGrid);
         freqPanel.Controls.Add(freqTitle);
         var chartPanel = new Panel { Dock = DockStyle.Fill };
@@ -121,7 +123,17 @@ public sealed class StatisticsForm : Form
         chartPanel.Controls.Add(chartTitle);
         var lower = new Panel { Dock = DockStyle.Fill };
         lower.Controls.Add(chartPanel);
+        lower.Controls.Add(divider);
         lower.Controls.Add(freqPanel);
+        lower.Resize += (_, _) =>
+        {
+            // Keep the frequency table at least 40% of the window, leaving the chart room too.
+            int want = Math.Max(470, lower.ClientSize.Width * 2 / 5);
+            if (freqPanel.Width < want && lower.ClientSize.Width - want > 320)
+            {
+                freqPanel.Width = want;
+            }
+        };
         _chart.Paint += PaintChart;
         _chart.Resize += (_, _) => _chart.Invalidate();
         typeof(Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.SetValue(_chart, true);
