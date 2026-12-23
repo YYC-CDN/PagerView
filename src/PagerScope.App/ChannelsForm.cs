@@ -55,7 +55,7 @@ public sealed class ChannelsForm : Form
             Padding = new Padding(8, 6, 8, 6),
             UseMnemonic = false,
             Text = $"Tick the frequencies to decode together. One dongle covers about {maxSpanHz / 1e6:0.0} MHz; " +
-                   "wider sets are split across the dongles ticked in Radio > Dongles... Double-click a name to rename it. Pick several with Ctrl or Shift and press Delete to remove them."
+                   "wider sets are split across the dongles ticked in Radio > Dongles... Double-click a name to rename it. Pick several with Ctrl or Shift (Ctrl+A picks them all) and press Delete to remove them."
         };
 
         var all = saved.Select(s => new SavedFrequency { Hz = s.Hz, Name = s.Name }).ToList();
@@ -137,25 +137,26 @@ public sealed class ChannelsForm : Form
             _filling = false;
             UpdateSpan();
         };
+        // Ticks every frequency shown, the opposite of Untick all (MrBungle, 2026-12-22). Ctrl+A still selects every row for Delete.
+        var tickAll = new Button { Text = "Tick all", AutoSize = true };
+        tickAll.Click += (_, _) =>
+        {
+            _filling = true;
+            foreach (ListViewItem it in _list.Items)
+            {
+                it.Checked = true;
+                _ticked.Add(it);
+            }
+            _filling = false;
+            UpdateSpan();
+        };
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
         buttons.Controls.Add(none);
+        buttons.Controls.Add(tickAll);
         buttons.Controls.Add(add);
         buttons.Controls.Add(rename);
         buttons.Controls.Add(delete);
-        // Selects every row (same as Ctrl+A), so Delete can clear the whole list in one go (MrBungle, 2026-12-22).
-        var selectAll = new Button { Text = "Select all", AutoSize = true };
-        selectAll.Click += (_, _) =>
-        {
-            _list.BeginUpdate();
-            foreach (ListViewItem it in _list.Items)
-            {
-                it.Selected = true;
-            }
-            _list.EndUpdate();
-            _list.Focus();
-        };
-        buttons.Controls.Add(selectAll);
         AcceptButton = ok;
         CancelButton = cancel;
 
