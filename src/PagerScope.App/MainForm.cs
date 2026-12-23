@@ -766,6 +766,8 @@ public sealed partial class MainForm : Form
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
         help.DropDownItems.Add("PagerView on GitHub (news, issues, source)", null, (_, _) => OpenUrl("https://github.com/" + Updater.Repo));
+        // MrBungle, 2026-12-22: handy for finding which tower a paging frequency comes from.
+        help.DropDownItems.Add("AntennaSearch.com (find towers and antennas near you)", null, (_, _) => OpenUrl("https://www.antennasearch.com/"));
         help.DropDownItems.Add(new ToolStripSeparator());
         var diag = new ToolStripMenuItem("Write a troubleshooting log") { CheckOnClick = true };
         diag.CheckedChanged += (_, _) =>
