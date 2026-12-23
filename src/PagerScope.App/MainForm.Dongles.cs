@@ -1090,6 +1090,14 @@ public sealed partial class MainForm
     private void PickChannels()
     {
         using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate, DongleCountForPlan(), _theme);
+        form.FccSearchFactory = save => new FccSearchForm(_settings, _theme, save);
+        form.SaveToSettings = (hz, name) =>
+        {
+            SetSavedName(hz, name);
+            _settings.Save();
+            RefreshSavedFrequencies();
+            RefreshFreqCells();
+        };
         DialogResult answer = form.ShowDialog(this);
         if (form.Deleted.Count > 0)
         {

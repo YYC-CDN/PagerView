@@ -120,6 +120,9 @@ public sealed class ChannelsForm : Form
         var ok = new Button { Text = "Decode these", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
         var add = new Button { Text = "Add frequency...", AutoSize = true };
+        // FCC Search opens beside this window (not on top of it), so both can be used at once (MrBungle, 2026-12-22).
+        var fcc = new Button { Text = "FCC Search...", AutoSize = true };
+        fcc.Click += (_, _) => OpenFccSearch();
         var none = new Button { Text = "Untick all", AutoSize = true };
         var rename = new Button { Text = "Rename...", AutoSize = true };
         var delete = new Button { Text = "Delete", AutoSize = true };
@@ -155,6 +158,7 @@ public sealed class ChannelsForm : Form
         buttons.Controls.Add(none);
         buttons.Controls.Add(tickAll);
         buttons.Controls.Add(add);
+        buttons.Controls.Add(fcc);
         buttons.Controls.Add(rename);
         buttons.Controls.Add(delete);
         AcceptButton = ok;
@@ -344,6 +348,52 @@ public sealed class ChannelsForm : Form
 
     // Frequencies typed in here that were not saved yet (they are saved as well when OK is pressed).
     public List<SavedFrequency> Added { get; } = new();
+
+    // Set by the main window: builds the FCC Search window, and saves a frequency it picks straight into settings.
+    public Func<Action<double, string>, Form>? FccSearchFactory { get; set; }
+    public Action<double, string>? SaveToSettings { get; set; }
+    private Form? _fcc;
+
+    private void OpenFccSearch()
+    {
+        if (FccSearchFactory == null)
+        {
+            return;
+        }
+        if (_fcc != null && !_fcc.IsDisposed)
+        {
+            _fcc.Activate();
+            return;
+        }
+        _fcc = FccSearchFactory((hz, name) =>
+        {
+            SaveToSettings?.Invoke(hz, name);
+            ShowSaved(hz, name);
+        });
+        _fcc.Show(this);
+    }
+
+    // A frequency FCC Search just saved: rename its row, or add it (unticked) if it's new.
+    private void ShowSaved(double hz, string name)
+    {
+        ListViewItem? row = _all.FirstOrDefault(i => Math.Abs(((SavedFrequency)i.Tag!).Hz - hz) < 1000);
+        if (row != null)
+        {
+            var sf = (SavedFrequency)row.Tag!;
+            sf.Name = name;
+            row.SubItems[2].Text = name;
+            char st = LicenseStatus(sf);
+            row.SubItems[1].Text = st switch { 'A' => "Active", 'E' => "Expired", 'C' => "Cancelled", 'T' => "Terminated", _ => "" };
+            Colour(row);
+            Renamed.Remove(sf.Hz);
+        }
+        else
+        {
+            _all.Add(MakeItem(new SavedFrequency { Hz = hz, Name = name }, false));
+            Deleted.RemoveAll(d => Math.Abs(d - hz) < 1000);
+        }
+        ShowRows();
+    }
 
     private void UpdateSpan()
     {
