@@ -2208,7 +2208,9 @@ public sealed partial class MainForm : Form
     private DataGridViewRow BuildRow(Entry e, DataGridView grid, out object[] cells)
     {
         PagerMessage m = e.Message;
-        string text = DisplayText(m.Text);
+        // The favorites pane shows the tidied message (no links, footers or HTML), like the page window and
+        // favorites report; the top list and the logs keep the raw page (MrBungle, 2026-12-23).
+        string text = DisplayText(grid == _favGrid ? PageTidy.Apply(m.Text) : m.Text);
         if (m.HasErrors)
         {
             text += "  [damaged]";

@@ -28,6 +28,10 @@ internal static class PageTidy
     private static readonly Regex VoiceFrom = new(@"^\s*From:\s*(?:""[^""]*""|[^<]*)\s*<[^>]*voice\.google[^>]*>\s*(?:<CR><LF>|<LF>|<CR>)*",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // HTML that email-to-pager gateways leave in (receipts, newsletters): <img src="...">, <a href=...>, <br/> etc.
+    private static readonly Regex Html = new(@"<\s*/?\s*(?:img|a|div|span|p|br|table|tbody|td|tr|font|b|i|u|strong|em|center|html|body|head|meta|style)\b[^>]*(?:>|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex Spaces = new(@"[ \t]{2,}", RegexOptions.Compiled);
 
     // Same-page / repeat checks (MrBungle, 2026-12-17): two different Google Voice texts share a long header and
@@ -67,7 +71,7 @@ internal static class PageTidy
             return text;
         }
         bool voice = text.Contains("voice.google", StringComparison.OrdinalIgnoreCase) || VoiceSubject.IsMatch(text);
-        string t = Link.Replace(text, " ");
+        string t = Html.Replace(Link.Replace(text, " "), " ");
         if (t == text && !voice)
         {
             return text;
