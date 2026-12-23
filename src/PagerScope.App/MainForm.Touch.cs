@@ -24,6 +24,8 @@ public sealed partial class MainForm
     private readonly TouchMeter _tAdc = new() { Label = "ADC", Bar = Color.FromArgb(59, 130, 196) };
     private readonly TouchPill _tSync = new() { Text = "Stopped" };
     private readonly TouchButton _tMenu = new() { Icon = TouchIcon.Menu };
+    // CPU readout, same number and colours as the normal top strip (MrBungle, 2026-12-22).
+    private readonly Label _tCpu = new() { TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 13f, FontStyle.Bold), BackColor = TouchStyle.Panel, ForeColor = TouchStyle.Text, Text = "CPU --", UseMnemonic = false, Tag = "keep-colour" };
     private readonly TouchButton _tWaterfall = new() { Text = "Waterfall", Icon = TouchIcon.Waterfall };
     private readonly Label _tInfo = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleRight, ForeColor = TouchStyle.Muted, BackColor = TouchStyle.Back, Font = new Font("Segoe UI", 11f), Tag = "keep-colour" };
     private readonly TouchButton[] _tTabs = { new() { Text = "All" }, new() { Text = "Favorites" }, new() { Text = "Hidden" } };
@@ -51,7 +53,7 @@ public sealed partial class MainForm
         _tSaved.Click += (_, _) => ShowSavedMenu();
         _tMenu.Click += (_, _) => _menu.Visible = !_menu.Visible;
         _tSync.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
-        _touchBar.Controls.AddRange(new Control[] { _tStart, _tDown, _tFreq, _tUp, _tSaved, _tSignal, _tAdc, _tSync, _tMenu });
+        _touchBar.Controls.AddRange(new Control[] { _tStart, _tDown, _tFreq, _tUp, _tSaved, _tSignal, _tAdc, _tCpu, _tSync, _tMenu });
         _touchBar.Layout += (_, _) => LayoutTouchBar();
         _touchBar.Paint += (_, e) =>
         {
@@ -155,7 +157,9 @@ public sealed partial class MainForm
         _tMenu.Bounds = new Rectangle(right - 60, y, 60, h);
         right -= 60 + 12;
         _tSync.Bounds = new Rectangle(right - 190, y, 190, h);
-        right -= 190 + 16;
+        right -= 190 + 12;
+        _tCpu.Bounds = new Rectangle(right - 130, y, 130, h);
+        right -= 130 + 16;
         int mw = Math.Max(120, right - x);
         _tSignal.Bounds = new Rectangle(x, y + 2, mw, 26);
         _tAdc.Bounds = new Rectangle(x, y + 32, mw, 26);
@@ -269,6 +273,16 @@ public sealed partial class MainForm
         _tAdc.Bar = _adc.Alert ? TouchStyle.Red : Color.FromArgb(59, 130, 196);
         _tSignal.Invalidate();
         _tAdc.Invalidate();
+        if (_tCpu.Text != _cpuLabel.Text)
+        {
+            _tCpu.Text = _cpuLabel.Text;
+        }
+        Color cpuColour = _cpuLabel.ForeColor == Color.FromArgb(235, 40, 40) || _cpuLabel.ForeColor == Color.DarkOrange ? _cpuLabel.ForeColor
+            : _cpuLabel.Text == "CPU --" ? TouchStyle.Muted : TouchStyle.Text;
+        if (_tCpu.ForeColor != cpuColour)
+        {
+            _tCpu.ForeColor = cpuColour;
+        }
         string sync = _syncLabel.Text;
         if (_tSync.Text != sync)
         {
