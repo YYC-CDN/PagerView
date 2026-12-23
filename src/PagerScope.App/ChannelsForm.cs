@@ -25,10 +25,19 @@ public sealed class ChannelsForm : Form
     private readonly Label _span = new() { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly int _sampleRate;
     private bool _filling;
+    // Every row, shown or hidden by "Hide dead licenses" (MrBungle, 2026-12-22).
+    private readonly List<ListViewItem> _all = new();
+    // Which rows are ticked, kept here because a row's own tick can't be read while it's hidden.
+    private readonly HashSet<ListViewItem> _ticked = new();
+    private readonly CheckBox _hideDead = new() { Text = "Hide cancelled, expired and terminated licenses", AutoSize = true, Margin = new Padding(8, 4, 8, 4) };
+    private readonly Label _hiddenNote = new() { AutoSize = true, Margin = new Padding(8, 6, 8, 4), UseMnemonic = false };
+    private Dictionary<string, List<FccRecord>>? _byCall;
+    private readonly Theme _theme;
     private readonly int _dongles;
 
     public ChannelsForm(IEnumerable<SavedFrequency> saved, IEnumerable<double> decoding, int sampleRate, int dongles, Theme theme)
     {
+        _theme = theme;
         _sampleRate = sampleRate;
         _dongles = Math.Max(1, dongles);
         double maxSpanHz = DonglePlan.GroupSpan(sampleRate);
@@ -58,17 +67,26 @@ public sealed class ChannelsForm : Form
             }
         }
         _list.Columns.Add("MHz", 120);
+        _list.Columns.Add("License", 110);
         _list.Columns.Add("Name", 600);
-        _filling = true;
         foreach (SavedFrequency f in all.OrderBy(f => f.Hz))
         {
-            _list.Items.Add(MakeItem(f, decoding.Any(hz => Math.Abs(hz - f.Hz) < 1000)));
+            _all.Add(MakeItem(f, decoding.Any(hz => Math.Abs(hz - f.Hz) < 1000)));
         }
-        _filling = false;
-        _list.ItemChecked += (_, _) =>
+        ShowRows();
+        _hideDead.CheckedChanged += (_, _) => ShowRows();
+        _list.ItemChecked += (_, e) =>
         {
             if (!_filling)
             {
+                if (e.Item.Checked)
+                {
+                    _ticked.Add(e.Item);
+                }
+                else
+                {
+                    _ticked.Remove(e.Item);
+                }
                 UpdateSpan();
             }
         };
@@ -111,6 +129,7 @@ public sealed class ChannelsForm : Form
         none.Click += (_, _) =>
         {
             _filling = true;
+            _ticked.Clear();
             foreach (ListViewItem it in _list.Items)
             {
                 it.Checked = false;
@@ -149,18 +168,27 @@ public sealed class ChannelsForm : Form
         void FitHelp() => help.MaximumSize = new Size(Math.Max(200, ClientSize.Width), 0);
         Resize += (_, _) => FitHelp();
         Load += (_, _) => FitHelp();
+        var filterRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
+        filterRow.Controls.Add(_hideDead);
+        filterRow.Controls.Add(_hiddenNote);
+        Controls.Add(filterRow);
         Controls.Add(helpPanel);
         theme.Apply(this);
         _list.BackColor = theme.GridBack;
         _list.ForeColor = theme.Text;
+        _hiddenNote.ForeColor = theme.DimText;
+        foreach (ListViewItem it in _all)
+        {
+            Colour(it);
+        }
         UpdateSpan();
         // Never narrower than the longest name, so nothing is cut off as names get longer.
         Shown += (_, _) =>
         {
             int longest = 0;
-            foreach (ListViewItem item in _list.Items)
+            foreach (ListViewItem item in _all)
             {
-                longest = Math.Max(longest, TextRenderer.MeasureText(item.Text + "  " + item.SubItems[1].Text, _list.Font).Width + 30);
+                longest = Math.Max(longest, TextRenderer.MeasureText(item.Text + "  " + item.SubItems[1].Text + "  " + item.SubItems[2].Text, _list.Font).Width + 30);
             }
             int need = longest + SystemInformation.VerticalScrollBarWidth + 40 + (Width - _list.ClientSize.Width);
             Rectangle area = Screen.FromControl(this).WorkingArea;
@@ -172,23 +200,109 @@ public sealed class ChannelsForm : Form
         };
     }
 
-    public List<double> Selected => _list.CheckedItems.Cast<ListViewItem>().Select(i => ((SavedFrequency)i.Tag!).Hz).ToList();
+    public List<double> Selected => _all.Where(_ticked.Contains).Select(i => ((SavedFrequency)i.Tag!).Hz).ToList();
 
     // Saved frequencies removed with Delete (applied even if the window is cancelled, like renames).
     public List<double> Deleted { get; } = new();
 
-    private static ListViewItem MakeItem(SavedFrequency f, bool ticked)
+    private ListViewItem MakeItem(SavedFrequency f, bool ticked)
     {
-        var item = new ListViewItem((f.Hz / 1e6).ToString("0.0000", CultureInfo.InvariantCulture)) { Tag = f, Checked = ticked };
+        var item = new ListViewItem((f.Hz / 1e6).ToString("0.0000", CultureInfo.InvariantCulture)) { Tag = f, UseItemStyleForSubItems = false };
+        if (ticked)
+        {
+            _ticked.Add(item);
+        }
+        char status = LicenseStatus(f);
+        item.SubItems.Add(status switch { 'A' => "Active", 'E' => "Expired", 'C' => "Cancelled", 'T' => "Terminated", _ => "" });
         item.SubItems.Add(f.Name);
+        Colour(item);
         return item;
+    }
+
+    private static bool IsDead(ListViewItem item) => item.SubItems.Count > 1 && item.SubItems[1].Text is "Expired" or "Cancelled" or "Terminated";
+
+    // Active licenses in green (like FCC Search), dead ones dimmed; unknown ones (no callsign, nationwide) stay normal.
+    private void Colour(ListViewItem item)
+    {
+        Color text = IsDead(item) ? _theme.DimText : _theme.Text;
+        foreach (ListViewItem.ListViewSubItem sub in item.SubItems)
+        {
+            sub.ForeColor = text;
+        }
+        if (item.SubItems.Count > 1 && item.SubItems[1].Text == "Active")
+        {
+            item.SubItems[1].ForeColor = Color.FromArgb(30, 160, 80);
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex CallsignInName =
+        new(@"\b([KW][A-Z]{2,3}\d{3,4}|[KW][A-Z]\d{2,4}|[A-Z]{3}\d{3})\b", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    // The license status for a saved frequency: from the FCC data when its name holds a callsign (and that
+    // download exists), else from a status word in the name (FCC Search adds "[CANCELLED]" etc.).
+    private char LicenseStatus(SavedFrequency f)
+    {
+        string name = f.Name ?? "";
+        foreach (System.Text.RegularExpressions.Match m in CallsignInName.Matches(name.ToUpperInvariant()))
+        {
+            if (!FccData.HasData)
+            {
+                break;
+            }
+            try
+            {
+                _byCall ??= FccData.Records.GroupBy(r => r.Callsign, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                break;
+            }
+            if (_byCall.TryGetValue(m.Groups[1].Value, out List<FccRecord>? recs) && recs.Count > 0)
+            {
+                FccRecord? onFreq = recs.FirstOrDefault(r => Math.Abs(r.Mhz * 1e6 - f.Hz) < 1000);
+                return (onFreq ?? recs.OrderByDescending(r => r.Status == 'A').First()).Status;
+            }
+        }
+        string up = name.ToUpperInvariant();
+        if (up.Contains("ACTIVE")) return 'A';
+        if (up.Contains("CANCELLED") || up.Contains("CANCELED")) return 'C';
+        if (up.Contains("EXPIRED")) return 'E';
+        if (up.Contains("TERMINATED")) return 'T';
+        return '\0';
+    }
+
+    // Fills the list from _all, leaving out dead licenses when that box is ticked. Hidden rows keep their tick.
+    private void ShowRows()
+    {
+        _filling = true;
+        _list.BeginUpdate();
+        _list.Items.Clear();
+        int hidden = 0;
+        foreach (ListViewItem it in _all.OrderBy(i => ((SavedFrequency)i.Tag!).Hz))
+        {
+            if (_hideDead.Checked && IsDead(it))
+            {
+                hidden++;
+                continue;
+            }
+            _list.Items.Add(it);
+            it.Checked = _ticked.Contains(it);
+        }
+        _list.EndUpdate();
+        _filling = false;
+        int dead = _all.Count(IsDead);
+        _hiddenNote.Text = hidden > 0 ? $"{hidden} hidden" : dead > 0 ? $"{dead} dead license{(dead == 1 ? "" : "s")} in the list" : "";
+        if (IsHandleCreated)
+        {
+            UpdateSpan();
+        }
     }
 
     private void FitColumns()
     {
-        if (_list.Columns.Count == 2)
+        if (_list.Columns.Count == 3)
         {
-            _list.Columns[1].Width = Math.Max(200, _list.ClientSize.Width - _list.Columns[0].Width - 4);
+            _list.Columns[2].Width = Math.Max(200, _list.ClientSize.Width - _list.Columns[0].Width - _list.Columns[1].Width - 4);
         }
     }
 
@@ -200,7 +314,7 @@ public sealed class ChannelsForm : Form
             MessageBox.Show(this, "Click the frequencies to delete first (Ctrl-click or Shift-click picks several), then press Delete.", Text);
             return;
         }
-        string what = pick.Count == 1 ? $"{pick[0].Text} {pick[0].SubItems[1].Text}".Trim() : $"these {pick.Count} frequencies";
+        string what = pick.Count == 1 ? $"{pick[0].Text} {pick[0].SubItems[2].Text}".Trim() : $"these {pick.Count} frequencies";
         if (MessageBox.Show(this, $"Delete {what} from your saved frequencies?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             return;
@@ -214,6 +328,8 @@ public sealed class ChannelsForm : Form
             Renamed.Remove(sf.Hz);
             Added.RemoveAll(a => Math.Abs(a.Hz - sf.Hz) < 1);
             _list.Items.Remove(it);
+            _all.Remove(it);
+            _ticked.Remove(it);
         }
         _list.EndUpdate();
         if (_list.Items.Count > 0)
@@ -265,7 +381,11 @@ public sealed class ChannelsForm : Form
         }
         sf.Name = name;
         Renamed[sf.Hz] = name;
-        _list.SelectedItems[0].SubItems[1].Text = name;
+        ListViewItem renamed = _list.SelectedItems[0];
+        renamed.SubItems[2].Text = name;
+        char st = LicenseStatus(sf);
+        renamed.SubItems[1].Text = st switch { 'A' => "Active", 'E' => "Expired", 'C' => "Cancelled", 'T' => "Terminated", _ => "" };
+        Colour(renamed);
     }
 
     public static string? AskName(SavedFrequency sf, IWin32Window? owner = null)
@@ -305,18 +425,14 @@ public sealed class ChannelsForm : Form
             return;
         }
         double hz = Math.Round(v * 1e6 / 100) * 100;
-        if (_list.Items.Cast<ListViewItem>().Any(i => Math.Abs(((SavedFrequency)i.Tag!).Hz - hz) < 1000))
+        if (_all.Any(i => Math.Abs(((SavedFrequency)i.Tag!).Hz - hz) < 1000))
         {
             return;
         }
         var sf = new SavedFrequency { Hz = hz, Name = name.Text.Trim() };
         Added.Add(sf);
-        int at = 0;
-        while (at < _list.Items.Count && ((SavedFrequency)_list.Items[at].Tag!).Hz < hz)
-        {
-            at++;
-        }
-        _list.Items.Insert(at, MakeItem(sf, true));
+        _all.Add(MakeItem(sf, true));
+        ShowRows();
         Deleted.RemoveAll(d => Math.Abs(d - hz) < 1);
         UpdateSpan();
     }
