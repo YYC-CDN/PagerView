@@ -124,6 +124,19 @@ public sealed class ChannelsForm : Form
         buttons.Controls.Add(add);
         buttons.Controls.Add(rename);
         buttons.Controls.Add(delete);
+        // Selects every row (same as Ctrl+A), so Delete can clear the whole list in one go (MrBungle, 2026-12-22).
+        var selectAll = new Button { Text = "Select all", AutoSize = true };
+        selectAll.Click += (_, _) =>
+        {
+            _list.BeginUpdate();
+            foreach (ListViewItem it in _list.Items)
+            {
+                it.Selected = true;
+            }
+            _list.EndUpdate();
+            _list.Focus();
+        };
+        buttons.Controls.Add(selectAll);
         AcceptButton = ok;
         CancelButton = cancel;
 
