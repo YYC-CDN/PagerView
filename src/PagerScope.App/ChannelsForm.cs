@@ -24,7 +24,7 @@ public sealed class ChannelsForm : Form
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
         WindowMemory.Attach(this, "Channels");
-        Size = new Size(560, 480);
+        Size = new Size(900, 640); // wide enough for FCC-style names (MrBungle, 2026-12-22)
         MinimumSize = new Size(360, 300);
         Font = new Font("Segoe UI", 9f);
 
@@ -107,6 +107,22 @@ public sealed class ChannelsForm : Form
         _list.BackColor = theme.GridBack;
         _list.ForeColor = theme.Text;
         UpdateSpan();
+        // Never narrower than the longest name, so nothing is cut off as names get longer.
+        Shown += (_, _) =>
+        {
+            int longest = 0;
+            foreach (object item in _list.Items)
+            {
+                longest = Math.Max(longest, TextRenderer.MeasureText(item.ToString(), _list.Font).Width);
+            }
+            int need = longest + SystemInformation.VerticalScrollBarWidth + 40 + (Width - _list.ClientSize.Width);
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            if (need > Width)
+            {
+                int w = Math.Min(need, area.Width);
+                Bounds = new Rectangle(area.Left + (area.Width - w) / 2, Top, w, Height);
+            }
+        };
     }
 
     public List<double> Selected => _list.CheckedItems.Cast<SavedFrequency>().Select(f => f.Hz).ToList();
