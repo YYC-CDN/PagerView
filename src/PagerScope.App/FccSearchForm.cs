@@ -140,6 +140,7 @@ public sealed class FccSearchForm : Form
         AddColumn("MHz", 84, DataGridViewContentAlignment.MiddleRight);
         AddColumn("Callsign", 92);
         AddColumn("Status", 84);
+        AddColumn("Carrier", 130);
         AddColumn("Licensee", 0, fill: 40);
         AddColumn("Site", 0, fill: 60);
         AddColumn("State", 50, DataGridViewContentAlignment.MiddleCenter);
@@ -378,6 +379,7 @@ public sealed class FccSearchForm : Form
         else
         {
             match = r => r.Licensee.Contains(q, StringComparison.OrdinalIgnoreCase)
+                         || r.Carrier.Contains(q, StringComparison.OrdinalIgnoreCase)
                          || r.City.Contains(q, StringComparison.OrdinalIgnoreCase)
                          || r.Address.Contains(q, StringComparison.OrdinalIgnoreCase);
         }
@@ -419,6 +421,7 @@ public sealed class FccSearchForm : Form
                 r.Mhz.ToString("0.0000", CultureInfo.InvariantCulture),
                 r.Callsign,
                 r.StatusText,
+                r.Carrier,
                 r.Licensee,
                 string.Join(", ", new[] { r.Address, r.City }.Where(s => s.Length > 0)),
                 r.State,
@@ -485,7 +488,7 @@ public sealed class FccSearchForm : Form
         {
             return;
         }
-        string suggested = $"{r.Licensee} {r.City} {r.Callsign}".Trim();
+        string suggested = $"{(r.Carrier.Length > 0 ? r.Carrier : r.Licensee)} {r.City} {r.Callsign}".Trim();
         if (r.Status != 'A')
         {
             suggested += " " + r.StatusText.ToUpperInvariant();

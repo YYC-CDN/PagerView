@@ -25,6 +25,12 @@ public sealed class FccRecord
     public double Lon = double.NaN;
     public double HeightM;
 
+    // The company that runs the license today. The FCC keeps the name on the license (often a company that was
+    // bought long ago, like Arch Wireless or Metrocall), so known paging mergers are mapped to today's carrier.
+    // Blank when we don't know (MrBungle, 2026-12-22).
+    public string Carrier => _carrier ??= FccData.CarrierFor(Licensee);
+    private string? _carrier;
+
     public string StatusText => Status switch
     {
         'A' => "Active",
@@ -268,6 +274,28 @@ public static class FccData
     }
 
     // Great-circle distance in miles.
+    // Known paging company histories: Arch (which took over PageNet and MobileMedia) merged with Metrocall
+    // (which had bought PageMart/WebLink Wireless) into USA Mobility, renamed Spok in 2014. Verizon's paging
+    // (the old AirTouch Paging) went to American Messaging in 2004.
+    private static readonly (System.Text.RegularExpressions.Regex Pattern, string Carrier)[] CarrierMap =
+    {
+        (new(@"\bSPOK\b|USA MOBILITY|ARCH WIRELESS|ARCH COMMUNICATIONS|METROCALL|PAGEMART|WEBLINK WIRELESS|PAGING NETWORK|PAGENET|MOBILEMEDIA|MOBILE COMMUNICATIONS CORP", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled), "Spok"),
+        (new(@"AMERICAN MESSAGING|AMS SPECTRUM|AIRTOUCH PAGING", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled), "American Messaging"),
+        (new(@"SKYTEL", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled), "SkyTel"),
+    };
+
+    public static string CarrierFor(string licensee)
+    {
+        foreach ((System.Text.RegularExpressions.Regex pattern, string carrier) in CarrierMap)
+        {
+            if (pattern.IsMatch(licensee))
+            {
+                return carrier;
+            }
+        }
+        return "";
+    }
+
     public static double Miles(double lat1, double lon1, double lat2, double lon2)
     {
         const double r = 3958.8;
