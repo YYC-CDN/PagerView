@@ -1136,7 +1136,9 @@ public sealed partial class MainForm
         }
         SyncRadios();
         UpdateMarkers();
-        _statusText.Text = _settings.Channels.Count == 0 ? "No channels ticked." : $"Decoding {_settings.Channels.Count} channel(s): " + string.Join(", ", _settings.Channels.Select(c => ChannelName(c)));
+        // Just the count: a list of 20+ names across the status bar was unreadable (MrBungle, 2026-12-22).
+        int count = _settings.Channels.Count;
+        _statusText.Text = count == 0 ? "No channels ticked." : count == 1 ? $"Decoding 1 channel: {ChannelName(_settings.Channels[0])}" : $"Decoding {count} channels";
         WarnIfShort(DonglePlan.Groups(_settings.Channels, _settings.SdrSampleRate));
     }
 
