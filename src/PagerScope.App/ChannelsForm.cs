@@ -100,7 +100,7 @@ public sealed class ChannelsForm : Form
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
         var ok = new Button { Text = "Decode these", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var cancel = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
         var add = new Button { Text = "Add frequency...", AutoSize = true };
         var none = new Button { Text = "Untick all", AutoSize = true };
         var rename = new Button { Text = "Rename...", AutoSize = true };
