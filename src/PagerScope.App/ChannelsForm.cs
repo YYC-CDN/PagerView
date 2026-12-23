@@ -19,7 +19,7 @@ public sealed class ChannelsForm : Form
         FullRowSelect = true,
         MultiSelect = true,
         HideSelection = false,
-        HeaderStyle = ColumnHeaderStyle.Nonclickable,
+        HeaderStyle = ColumnHeaderStyle.Clickable,
         Font = new Font("Consolas", 11f),
     };
     private readonly Label _span = new() { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
@@ -32,6 +32,10 @@ public sealed class ChannelsForm : Form
     private readonly CheckBox _hideDead = new() { Text = "Hide cancelled, expired and terminated licenses", AutoSize = true, Margin = new Padding(8, 4, 8, 4) };
     private readonly Label _hiddenNote = new() { AutoSize = true, Margin = new Padding(8, 6, 8, 4), UseMnemonic = false };
     private Dictionary<string, List<FccRecord>>? _byCall;
+    // Click a column header to sort by it; click again to reverse (MrBungle, 2026-12-22).
+    private int _sortColumn;
+    private bool _sortDescending;
+    private static readonly string[] Headers = { "MHz", "License", "Name" };
     private readonly Theme _theme;
     private readonly int _dongles;
 
@@ -75,6 +79,12 @@ public sealed class ChannelsForm : Form
         }
         ShowRows();
         _hideDead.CheckedChanged += (_, _) => ShowRows();
+        _list.ColumnClick += (_, e) =>
+        {
+            _sortDescending = e.Column == _sortColumn && !_sortDescending;
+            _sortColumn = e.Column;
+            ShowRows();
+        };
         _list.ItemChecked += (_, e) =>
         {
             if (!_filling)
@@ -276,6 +286,9 @@ public sealed class ChannelsForm : Form
         return '\0';
     }
 
+    // Active first, then unknown (no callsign), then the dead ones.
+    private static int LicenseRank(string status) => status switch { "Active" => 0, "" => 1, "Expired" => 2, "Cancelled" => 3, _ => 4 };
+
     // Fills the list from _all, leaving out dead licenses when that box is ticked. Hidden rows keep their tick.
     private void ShowRows()
     {
@@ -283,7 +296,22 @@ public sealed class ChannelsForm : Form
         _list.BeginUpdate();
         _list.Items.Clear();
         int hidden = 0;
-        foreach (ListViewItem it in _all.OrderBy(i => ((SavedFrequency)i.Tag!).Hz))
+        double Hz(ListViewItem i) => ((SavedFrequency)i.Tag!).Hz;
+        IOrderedEnumerable<ListViewItem> sorted = _sortColumn switch
+        {
+            1 => _sortDescending
+                ? _all.OrderByDescending(i => LicenseRank(i.SubItems[1].Text)).ThenBy(Hz)
+                : _all.OrderBy(i => LicenseRank(i.SubItems[1].Text)).ThenBy(Hz),
+            2 => _sortDescending
+                ? _all.OrderByDescending(i => i.SubItems[2].Text, StringComparer.CurrentCultureIgnoreCase).ThenBy(Hz)
+                : _all.OrderBy(i => i.SubItems[2].Text.Length == 0 ? 1 : 0).ThenBy(i => i.SubItems[2].Text, StringComparer.CurrentCultureIgnoreCase).ThenBy(Hz),
+            _ => _sortDescending ? _all.OrderByDescending(Hz) : _all.OrderBy(Hz),
+        };
+        for (int c = 0; c < _list.Columns.Count && c < Headers.Length; c++)
+        {
+            _list.Columns[c].Text = Headers[c] + (c == _sortColumn ? (_sortDescending ? " \u25BC" : " \u25B2") : "");
+        }
+        foreach (ListViewItem it in sorted)
         {
             if (_hideDead.Checked && IsDead(it))
             {
