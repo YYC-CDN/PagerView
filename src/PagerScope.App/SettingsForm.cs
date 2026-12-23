@@ -49,11 +49,11 @@ internal sealed class SettingsForm : Form
         Text = "PagerView Settings";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
-        WindowMemory.Attach(this, touch ? "SettingsTouch" : "Settings");
+        WindowMemory.Attach(this, touch ? "SettingsTouch" : "Settings2");
         KeyPreview = true;
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
         Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
-        Size = touch ? new Size(Math.Min(1100, work.Width * 9 / 10), Math.Min(760, work.Height * 9 / 10)) : new Size(Math.Min(780, work.Width), Math.Min(560, work.Height));
+        Size = touch ? new Size(Math.Min(1100, work.Width * 9 / 10), Math.Min(760, work.Height * 9 / 10)) : new Size(Math.Min(1040, work.Width), Math.Min(740, work.Height));
         MinimumSize = new Size(Math.Min(520, work.Width), Math.Min(360, work.Height));
         Font = touch ? new Font("Segoe UI", 13f) : new Font("Segoe UI", 9.5f);
 
