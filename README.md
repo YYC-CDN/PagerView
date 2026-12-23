@@ -74,7 +74,7 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 - **FLEX** at 1600, 3200 and 6400 bit/s with short and long (9-digit) addresses and multi-part alpha pages, plus **POCSAG** 512/1200/2400 (Radio > Also decode POCSAG, on by default).
 - **Waterfall and spectrum** with an SDR#-style draggable tuning line, zoom, floor and range sliders (View > Waterfall). F9 hides the whole waterfall when you only want the pages. On a touchscreen, pinch to zoom and drag a finger to pan.
 - **SDR#-style frequency display**: click the top half of a digit to step it up, the bottom half to step it down. Ctrl+G to type a frequency.
-- **Channels to decode** (Ctrl+K): tick what to decode, Ctrl/Shift-click or Select all to pick many and Delete to remove them in one go, double-click a name to rename it.
+- **Channels to decode** (Ctrl+K): tick what to decode, Tick all / Untick all, Ctrl/Shift-click or Ctrl+A to pick many and Delete to remove them in one go, double-click a name to rename it.
 - Gain slider and auto gain, signal and ADC level bars side by side, Bias-T (switches live, like SDR#), PPM correction, and saved frequencies with names.
 - **Receiver recovery.** If a dongle stops sending data (a stuck USB port, a power dip on a hub) or gets stuck sending garbage, PagerView restarts it by itself and logs it to `dongle-log.txt`; if a replug is needed, it tells you.
 - **Never freezes on a bad USB hub.** Dongles are found and opened in the background, and the Start button shows what it's waiting on ("Finding dongles... 3s", "Opening dongle 1 of 2"), so a slow or faulty hub can't lock up the window.
