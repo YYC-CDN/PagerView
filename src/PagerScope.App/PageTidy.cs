@@ -23,6 +23,11 @@ internal static class PageTidy
 
     private static readonly Regex VoiceSubject = new(@"^\s*Subj(?:ect)?:\s*New text message from\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // Some Google Voice pages start with the email's From line: From:"Name (SMS)" <long-number@txt.voice.google.com>.
+    // It pushes the message off a small screen (watch), and the Subj line already names the sender (MrBungle, 2026-12-22).
+    private static readonly Regex VoiceFrom = new(@"^\s*From:\s*(?:""[^""]*""|[^<]*)\s*<[^>]*voice\.google[^>]*>\s*(?:<CR><LF>|<LF>|<CR>)*",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex Spaces = new(@"[ \t]{2,}", RegexOptions.Compiled);
 
     // Same-page / repeat checks (MrBungle, 2026-12-17): two different Google Voice texts share a long header and
@@ -69,6 +74,7 @@ internal static class PageTidy
         }
         if (voice)
         {
+            t = VoiceFrom.Replace(t, "");
             t = VoiceFooter.Replace(t, "");
             t = VoiceSubject.Replace(t, "Text from ");
         }
