@@ -278,7 +278,7 @@ public sealed partial class MainForm
             _tCpu.Text = _cpuLabel.Text;
         }
         Color cpuColour = _cpuLabel.ForeColor == Color.FromArgb(235, 40, 40) || _cpuLabel.ForeColor == Color.DarkOrange ? _cpuLabel.ForeColor
-            : _cpuLabel.Text == "CPU --" ? TouchStyle.Muted : TouchStyle.Text;
+            : _cpuLabel.Text == "CPU --" ? TouchStyle.Muted : TouchStyle.Green; // green when all is well (MrBungle)
         if (_tCpu.ForeColor != cpuColour)
         {
             _tCpu.ForeColor = cpuColour;
