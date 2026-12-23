@@ -1091,6 +1091,21 @@ public sealed partial class MainForm
     {
         using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate, DongleCountForPlan(), _theme);
         DialogResult answer = form.ShowDialog(this);
+        if (form.Deleted.Count > 0)
+        {
+            foreach (double hz in form.Deleted)
+            {
+                _settings.SavedFrequencies.RemoveAll(x => Math.Abs(x.Hz - hz) < 1000);
+                _settings.Channels.RemoveAll(c => Math.Abs(c - hz) < 1000);
+            }
+            _settings.Save();
+            RefreshSavedFrequencies();
+            if (answer != DialogResult.OK)
+            {
+                SyncRadios();
+                UpdateMarkers();
+            }
+        }
         if (form.Renamed.Count > 0)
         {
             foreach (var (hz, name) in form.Renamed)

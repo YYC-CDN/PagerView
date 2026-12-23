@@ -9,10 +9,22 @@ namespace PagerScope.App;
 // shows the span of the ticked channels and warns when they will not all fit.
 public sealed class ChannelsForm : Form
 {
-    private readonly CheckedListBox _list = new() { Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false, Font = new Font("Consolas", 11f) };
+    // A list with tick boxes that also allows picking many rows (Ctrl/Shift-click) to delete them together.
+    // The tick box ticks; clicking the row only selects it (MrBungle, 2026-12-22).
+    private readonly ListView _list = new()
+    {
+        Dock = DockStyle.Fill,
+        View = View.Details,
+        CheckBoxes = true,
+        FullRowSelect = true,
+        MultiSelect = true,
+        HideSelection = false,
+        HeaderStyle = ColumnHeaderStyle.Nonclickable,
+        Font = new Font("Consolas", 11f),
+    };
     private readonly Label _span = new() { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly int _sampleRate;
-    private bool _clickOnName;
+    private bool _filling;
     private readonly int _dongles;
 
     public ChannelsForm(IEnumerable<SavedFrequency> saved, IEnumerable<double> decoding, int sampleRate, int dongles, Theme theme)
@@ -34,7 +46,7 @@ public sealed class ChannelsForm : Form
             Padding = new Padding(8, 6, 8, 6),
             UseMnemonic = false,
             Text = $"Tick the frequencies to decode together. One dongle covers about {maxSpanHz / 1e6:0.0} MHz; " +
-                   "wider sets are split across the dongles ticked in Radio > Dongles... Double-click a name to rename it."
+                   "wider sets are split across the dongles ticked in Radio > Dongles... Double-click a name to rename it. Pick several with Ctrl or Shift and press Delete to remove them."
         };
 
         var all = saved.Select(s => new SavedFrequency { Hz = s.Hz, Name = s.Name }).ToList();
@@ -45,29 +57,46 @@ public sealed class ChannelsForm : Form
                 all.Add(new SavedFrequency { Hz = hz });
             }
         }
+        _list.Columns.Add("MHz", 120);
+        _list.Columns.Add("Name", 600);
+        _filling = true;
         foreach (SavedFrequency f in all.OrderBy(f => f.Hz))
         {
-            _list.Items.Add(f, decoding.Any(hz => Math.Abs(hz - f.Hz) < 1000));
+            _list.Items.Add(MakeItem(f, decoding.Any(hz => Math.Abs(hz - f.Hz) < 1000)));
         }
-        _list.ItemCheck += (_, e) =>
+        _filling = false;
+        _list.ItemChecked += (_, _) =>
         {
-            // Clicking a name only selects it (for Rename); only the tick box itself ticks or unticks.
-            if (_clickOnName)
+            if (!_filling)
             {
-                e.NewValue = e.CurrentValue;
-                return;
+                UpdateSpan();
             }
-            BeginInvoke(UpdateSpan);
         };
-        _list.MouseDown += (_, e) => _clickOnName = _list.IndexFromPoint(e.Location) >= 0 && e.X > _list.ItemHeight + 2;
-        _list.MouseUp += (_, _) => BeginInvoke(() => _clickOnName = false);
         _list.MouseDoubleClick += (_, e) =>
         {
-            if (_list.IndexFromPoint(e.Location) >= 0 && e.X > _list.ItemHeight + 2)
+            ListViewHitTestInfo hit = _list.HitTest(e.Location);
+            if (hit.Item != null && hit.Location != ListViewHitTestLocations.StateImage)
             {
                 RenameSelected();
             }
         };
+        _list.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Delete)
+            {
+                e.Handled = true;
+                DeleteSelected();
+            }
+            else if (e.KeyCode == Keys.A && e.Control)
+            {
+                e.Handled = true;
+                foreach (ListViewItem it in _list.Items)
+                {
+                    it.Selected = true;
+                }
+            }
+        };
+        _list.Resize += (_, _) => FitColumns();
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
         var ok = new Button { Text = "Decode these", AutoSize = true, DialogResult = DialogResult.OK };
@@ -75,14 +104,18 @@ public sealed class ChannelsForm : Form
         var add = new Button { Text = "Add frequency...", AutoSize = true };
         var none = new Button { Text = "Untick all", AutoSize = true };
         var rename = new Button { Text = "Rename...", AutoSize = true };
+        var delete = new Button { Text = "Delete", AutoSize = true };
+        delete.Click += (_, _) => DeleteSelected();
         add.Click += (_, _) => AddFrequency();
         rename.Click += (_, _) => RenameSelected();
         none.Click += (_, _) =>
         {
-            for (int i = 0; i < _list.Items.Count; i++)
+            _filling = true;
+            foreach (ListViewItem it in _list.Items)
             {
-                _list.SetItemChecked(i, false);
+                it.Checked = false;
             }
+            _filling = false;
             UpdateSpan();
         };
         buttons.Controls.Add(cancel);
@@ -90,6 +123,7 @@ public sealed class ChannelsForm : Form
         buttons.Controls.Add(none);
         buttons.Controls.Add(add);
         buttons.Controls.Add(rename);
+        buttons.Controls.Add(delete);
         AcceptButton = ok;
         CancelButton = cancel;
 
@@ -111,9 +145,9 @@ public sealed class ChannelsForm : Form
         Shown += (_, _) =>
         {
             int longest = 0;
-            foreach (object item in _list.Items)
+            foreach (ListViewItem item in _list.Items)
             {
-                longest = Math.Max(longest, TextRenderer.MeasureText(item.ToString(), _list.Font).Width);
+                longest = Math.Max(longest, TextRenderer.MeasureText(item.Text + "  " + item.SubItems[1].Text, _list.Font).Width + 30);
             }
             int need = longest + SystemInformation.VerticalScrollBarWidth + 40 + (Width - _list.ClientSize.Width);
             Rectangle area = Screen.FromControl(this).WorkingArea;
@@ -125,7 +159,58 @@ public sealed class ChannelsForm : Form
         };
     }
 
-    public List<double> Selected => _list.CheckedItems.Cast<SavedFrequency>().Select(f => f.Hz).ToList();
+    public List<double> Selected => _list.CheckedItems.Cast<ListViewItem>().Select(i => ((SavedFrequency)i.Tag!).Hz).ToList();
+
+    // Saved frequencies removed with Delete (applied even if the window is cancelled, like renames).
+    public List<double> Deleted { get; } = new();
+
+    private static ListViewItem MakeItem(SavedFrequency f, bool ticked)
+    {
+        var item = new ListViewItem((f.Hz / 1e6).ToString("0.0000", CultureInfo.InvariantCulture)) { Tag = f, Checked = ticked };
+        item.SubItems.Add(f.Name);
+        return item;
+    }
+
+    private void FitColumns()
+    {
+        if (_list.Columns.Count == 2)
+        {
+            _list.Columns[1].Width = Math.Max(200, _list.ClientSize.Width - _list.Columns[0].Width - 4);
+        }
+    }
+
+    private void DeleteSelected()
+    {
+        List<ListViewItem> pick = _list.SelectedItems.Cast<ListViewItem>().ToList();
+        if (pick.Count == 0)
+        {
+            MessageBox.Show(this, "Click the frequencies to delete first (Ctrl-click or Shift-click picks several), then press Delete.", Text);
+            return;
+        }
+        string what = pick.Count == 1 ? $"{pick[0].Text} {pick[0].SubItems[1].Text}".Trim() : $"these {pick.Count} frequencies";
+        if (MessageBox.Show(this, $"Delete {what} from your saved frequencies?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            return;
+        }
+        int at = pick.Min(i => i.Index);
+        _list.BeginUpdate();
+        foreach (ListViewItem it in pick)
+        {
+            var sf = (SavedFrequency)it.Tag!;
+            Deleted.Add(sf.Hz);
+            Renamed.Remove(sf.Hz);
+            Added.RemoveAll(a => Math.Abs(a.Hz - sf.Hz) < 1);
+            _list.Items.Remove(it);
+        }
+        _list.EndUpdate();
+        if (_list.Items.Count > 0)
+        {
+            ListViewItem next = _list.Items[Math.Min(at, _list.Items.Count - 1)];
+            next.Selected = true;
+            next.Focused = true;
+        }
+        UpdateSpan();
+    }
 
     // Frequencies typed in here that were not saved yet (they are saved as well when OK is pressed).
     public List<SavedFrequency> Added { get; } = new();
@@ -155,7 +240,7 @@ public sealed class ChannelsForm : Form
 
     private void RenameSelected()
     {
-        if (_list.SelectedItem is not SavedFrequency sf)
+        if (_list.SelectedItems.Count == 0 || _list.SelectedItems[0].Tag is not SavedFrequency sf)
         {
             MessageBox.Show(this, "Click a frequency in the list first, then Rename.", Text);
             return;
@@ -167,11 +252,7 @@ public sealed class ChannelsForm : Form
         }
         sf.Name = name;
         Renamed[sf.Hz] = name;
-        int i = _list.SelectedIndex;
-        bool ticked = _list.GetItemChecked(i);
-        _clickOnName = false; // the tick must survive the redraw
-        _list.Items[i] = sf; // redraw with the new name
-        _list.SetItemChecked(i, ticked);
+        _list.SelectedItems[0].SubItems[1].Text = name;
     }
 
     public static string? AskName(SavedFrequency sf, IWin32Window? owner = null)
@@ -211,19 +292,19 @@ public sealed class ChannelsForm : Form
             return;
         }
         double hz = Math.Round(v * 1e6 / 100) * 100;
-        if (_list.Items.Cast<SavedFrequency>().Any(s => Math.Abs(s.Hz - hz) < 1000))
+        if (_list.Items.Cast<ListViewItem>().Any(i => Math.Abs(((SavedFrequency)i.Tag!).Hz - hz) < 1000))
         {
             return;
         }
         var sf = new SavedFrequency { Hz = hz, Name = name.Text.Trim() };
         Added.Add(sf);
         int at = 0;
-        while (at < _list.Items.Count && ((SavedFrequency)_list.Items[at]).Hz < hz)
+        while (at < _list.Items.Count && ((SavedFrequency)_list.Items[at].Tag!).Hz < hz)
         {
             at++;
         }
-        _list.Items.Insert(at, sf);
-        _list.SetItemChecked(at, true);
+        _list.Items.Insert(at, MakeItem(sf, true));
+        Deleted.RemoveAll(d => Math.Abs(d - hz) < 1);
         UpdateSpan();
     }
 }

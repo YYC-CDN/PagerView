@@ -54,6 +54,12 @@ internal static class Program
             Application.Run(new FccSearchForm(s, Theme.ByName(s.ThemeName.Length > 0 ? s.ThemeName : s.DarkTheme ? "Dark" : "Windows95"), (_, _) => { }));
             return;
         }
+        if (args.Contains("--channels-preview"))
+        {
+            AppSettings s = AppSettings.Load();
+            Application.Run(new ChannelsForm(s.SavedFrequencies, s.Channels, s.SdrSampleRate, 3, Theme.ByName(s.ThemeName.Length > 0 ? s.ThemeName : s.DarkTheme ? "Dark" : "Windows95")));
+            return;
+        }
         Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (_, e) => LogCrash(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject as Exception);
