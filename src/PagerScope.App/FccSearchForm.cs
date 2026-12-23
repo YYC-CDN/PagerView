@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace PagerScope.App;
 
 // Radio > FCC Search: type a frequency (929.6625, 929.6 for everything starting with it, or 929-932 for a range),
-// a callsign (KNKP566) or part of a name or town (Spok, Ogden), and see every paging license that matches:
+// a callsign (KNKP566) or part of a name or town (Spok, Portland), and see every paging license that matches:
 // who owns it, whether it is still active, and where the transmitter is.
 public sealed class FccSearchForm : Form
 {
@@ -73,7 +73,7 @@ public sealed class FccSearchForm : Form
             Padding = new Padding(0, 4, 0, 8),
             UseMnemonic = false,
             ForeColor = theme.DimText,
-            Text = "Try 929.6625 (one frequency), 931.4 (everything starting with it), 929-932 (a range), KNKP566 (a callsign), or Spok / Ogden (a name or town).",
+            Text = "Try 929.6625 (one frequency), 931.4 (everything starting with it), 929-932 (a range), KNKP566 (a callsign), or Spok / Portland (a name or town).",
         };
 
         // Filters, on one tidy row: each label sits level with its box.
@@ -222,6 +222,34 @@ public sealed class FccSearchForm : Form
             if (e.RowIndex >= 0)
             {
                 AddSelected();
+            }
+        };
+        // Right-click a license: open AntennaSearch's map at its transmitter site (MrBungle, 2026-12-22). Their site
+        // can't search by callsign, but its map takes coordinates in the link.
+        var menu = new ContextMenuStrip();
+        var onMap = new ToolStripMenuItem("Show on AntennaSearch", null, (_, _) => ShowOnAntennaSearch());
+        var addItem = new ToolStripMenuItem("Add to saved frequencies", null, (_, _) => AddSelected());
+        menu.Items.Add(onMap);
+        menu.Items.Add(addItem);
+        menu.Opening += (_, e) =>
+        {
+            FccRecord? r = _grid.SelectedRows.Count > 0 ? _grid.SelectedRows[0].Tag as FccRecord : null;
+            if (r == null)
+            {
+                e.Cancel = true;
+                return;
+            }
+            onMap.Enabled = !double.IsNaN(r.Lat) && !double.IsNaN(r.Lon);
+            onMap.Text = onMap.Enabled ? "Show on AntennaSearch" : "Show on AntennaSearch (no site listed for this license)";
+        };
+        _grid.ContextMenuStrip = menu;
+        _grid.CellMouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
+            {
+                _grid.ClearSelection();
+                _grid.Rows[e.RowIndex].Selected = true;
+                _grid.CurrentCell = _grid.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
             }
         };
         _add.Click += (_, _) => AddSelected();
@@ -431,6 +459,24 @@ public sealed class FccSearchForm : Form
                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out lat)
                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out lon)
                && Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180;
+    }
+
+    private void ShowOnAntennaSearch()
+    {
+        if (_grid.SelectedRows.Count == 0 || _grid.SelectedRows[0].Tag is not FccRecord r || double.IsNaN(r.Lat) || double.IsNaN(r.Lon))
+        {
+            return;
+        }
+        string url = "https://www.antennasearch.com/map?q=" + Uri.EscapeDataString(
+            r.Lat.ToString("0.######", CultureInfo.InvariantCulture) + "," + r.Lon.ToString("0.######", CultureInfo.InvariantCulture));
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Couldn't open the browser: " + ex.Message, Text);
+        }
     }
 
     private void AddSelected()
