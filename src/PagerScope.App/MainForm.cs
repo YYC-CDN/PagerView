@@ -753,6 +753,15 @@ public sealed partial class MainForm : Form
         AddSetting("Alerts", new SettingToggle("Also send it as an email/text alert",
             "Uses your Email alerts settings. A second message says when pages are coming in again.",
             () => _settings.QuietWarnEmail, v => { _settings.QuietWarnEmail = v; _settings.Save(); }));
+        AddSetting("Alerts", new SettingHeading("One carrier goes quiet"));
+        AddSetting("Alerts", new SettingToggle("Warn when one channel stops while the others keep decoding",
+            "Each ticked channel's last 24 hours of pages give its normal rate. When a channel that should have sent at least 10 pages "
+            + "in the quiet time has sent none, while other channels are still decoding, the status bar says so and it's noted in dongle-log.txt. "
+            + "That usually means the carrier's transmitter, not your setup. Needs 2 hours of listening first.",
+            () => _settings.CarrierQuietWarn, v => { _settings.CarrierQuietWarn = v; _settings.Save(); }));
+        AddSetting("Alerts", new SettingToggle("Also send it as an email/text alert",
+            "Uses your Email alerts settings. A second message says when that channel is back.",
+            () => _settings.CarrierQuietEmail, v => { _settings.CarrierQuietEmail = v; _settings.Save(); }));
         AddSetting("Alerts", new SettingHeading("Email"));
         AddSetting("Alerts", new SettingButtons("", "Sends an email when a page matches a rule with Email ticked in the rules window.",
             new (Func<string>, Action)[] { (() => "Email alerts...", EditEmailAlerts) }));
@@ -1902,6 +1911,7 @@ public sealed partial class MainForm : Form
         UpdateTitle();
         CheckDongleStalls();
         CheckQuiet();
+        CheckCarrierQuiet();
         _stats?.Roll(DateTime.Now);
         bool added = false;
         // Only follow new pages in a list you are looking at the newest end of: if you scrolled
@@ -1910,6 +1920,7 @@ public sealed partial class MainForm : Form
         while (_incoming.TryDequeue(out PagerMessage? m))
         {
             QuietPageArrived();
+            CarrierPageArrived(m.FrequencyHz);
             // Seen before repeat-dropping, so a page on a steady timer is recognised even when its copies are dropped.
             bool housekeeping = _housekeeping.IsTimedRepeat(m) || Housekeeping.LooksLikeTest(m.Text);
             string? hidden = null;
