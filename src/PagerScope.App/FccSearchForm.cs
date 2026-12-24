@@ -116,6 +116,8 @@ public sealed class FccSearchForm : Form
         bottom.Controls.Add(_dataDate, 1, 0);
         bottom.Controls.Add(_add, 2, 0);
         bottom.Controls.Add(close, 3, 0);
+        // Opened from Channels to decode the window is not a dialog, so DialogResult alone doesn't close it.
+        close.Click += (_, _) => Close();
         CancelButton = close;
         AcceptButton = search;
 
