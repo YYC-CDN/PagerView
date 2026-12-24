@@ -48,6 +48,14 @@ public sealed class FccSearchForm : Form
         {
             return;
         }
+        // The site name below the hint, in the tower's colour (MrBungle, 2026-12-23).
+        using (var siteFont = new Font("Segoe UI Semibold", 11f))
+        using (var siteBrush = new SolidBrush(Color.FromArgb(140, 0x4F, 0xD0, 0x8A)))
+        {
+            const string site = "pagerview.com";
+            SizeF sz = g.MeasureString(site, siteFont);
+            g.DrawString(site, siteFont, siteBrush, (area.Width - sz.Width) / 2f, area.Height / 2f + 22);
+        }
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         float h = Math.Min((room - 10) / 1.32f, 260); // the outer wave reaches 0.3 h above the tower
         float cx = area.Width / 2f;
