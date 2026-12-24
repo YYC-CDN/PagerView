@@ -6,7 +6,13 @@ namespace PagerScope.App;
 /// <summary>Logo, icon and the start-up splash screen.</summary>
 internal static class Branding
 {
-    public const string Version = "0.10.10";
+    public const string Version = "0.10.11";
+
+    // Test builds only: shown after the version in the title bar ("0.10.11 beta10"). Empty for a release.
+    // The updater keeps comparing Version alone (MrBungle, 2026-12-23).
+    public const string Build = "beta10";
+
+    public static string FullVersion => Build.Length > 0 ? Version + " " + Build : Version;
 
     private static Icon? _icon;
 

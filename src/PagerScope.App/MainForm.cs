@@ -93,7 +93,7 @@ public sealed partial class MainForm : Form
     public MainForm()
     {
         WindowMemory.Settings = _settings;
-        Text = "PagerView " + Branding.Version + " - FLEX pager decoder";
+        Text = "PagerView " + Branding.FullVersion + " - FLEX pager decoder";
         Icon = Branding.AppIcon;
         Width = 1200;
         Height = 860;
@@ -1877,7 +1877,7 @@ public sealed partial class MainForm : Form
             int live = scan.Count(c => c.Synced);
             state += $" - Everything: {scan.Count} more channels" + (live > 0 ? $", {live} decoding" : "");
         }
-        string title = $"PagerView {Branding.Version} - {state} - {_shownCount + _favoriteCount} pages";
+        string title = $"PagerView {Branding.FullVersion} - {state} - {_shownCount + _favoriteCount} pages";
         if (_recorder.IsRecording)
         {
             title += " - Recording";
