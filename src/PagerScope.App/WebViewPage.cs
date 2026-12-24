@@ -22,7 +22,7 @@ internal static class WebViewPage
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0f1419;color:#e6edf3;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);box-sizing:border-box;height:100vh;height:100dvh}
 header{background:#0a0e12;border-bottom:1px solid #29323c;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .logo{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;flex-grow:1}
 .state{display:flex;align-items:center;gap:6px;border-radius:14px;padding:4px 12px;font-size:14px;background:#132a1d;color:#4fd08a}
