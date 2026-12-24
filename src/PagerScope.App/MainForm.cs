@@ -682,16 +682,19 @@ public sealed partial class MainForm : Form
         AddSetting("Display", SettingToggle.From(_newestFirst));
         AddSetting("Display", SettingToggle.From(_autoScroll));
         view.DropDown.ShowItemToolTips = true;
-        view.DropDownItems.Add(new ToolStripMenuItem("Statistics...", null, (_, _) => ShowStatistics(), Keys.Control | Keys.T));
-        view.DropDownItems.Add(new ToolStripMenuItem("Find in the lists...", null, (_, _) => ShowFind(), Keys.Control | Keys.F) { AutoToolTip = false, ToolTipText = "Jump to a page on screen by words, capcode, label or frequency. F3 finds the next one." });
-        view.DropDownItems.Add(new ToolStripMenuItem("Find next", null, (_, _) => FindAgain(+1), Keys.F3));
-        view.DropDownItems.Add(new ToolStripMenuItem("Find previous", null, (_, _) => FindAgain(-1), Keys.Shift | Keys.F3));
-        view.DropDownItems.Add(new ToolStripMenuItem("Phone and tablet view...", null, (_, _) => ShowWebViewWindow()) { AutoToolTip = false, ToolTipText = "See live pages on a phone or iPad on your home Wi-Fi: scan the QR code." });
+        // Menu audit (MrBungle, 2026-12-23): finding pages together, the phone view only on the menu bar,
+        // F3 / Shift+F3 as shortcuts only, and the three Clear items in one sub-menu.
+        view.DropDownItems.Add(new ToolStripMenuItem("Find in the lists...", null, (_, _) => ShowFind(), Keys.Control | Keys.F) { AutoToolTip = false, ToolTipText = "Jump to a page on screen by words, capcode, label or frequency. F3 / Shift+F3 find the next / previous one." });
         view.DropDownItems.Add(new ToolStripMenuItem("Search history...", null, (_, _) => ShowHistory(), Keys.Control | Keys.H) { AutoToolTip = false, ToolTipText = "Search every logged page by words, capcode, frequency and date, and export to CSV." });
+        view.DropDownItems.Add(new ToolStripMenuItem("Statistics...", null, (_, _) => ShowStatistics(), Keys.Control | Keys.T));
+        _settingShortcuts[Keys.F3] = () => FindAgain(+1);
+        _settingShortcuts[Keys.Shift | Keys.F3] = () => FindAgain(-1);
         view.DropDownItems.Add(new ToolStripSeparator());
-        view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
-        view.DropDownItems.Add("Clear the favorites list (bottom)", null, (_, _) => ClearList(favorites: true));
-        view.DropDownItems.Add(new ToolStripMenuItem("Clear both lists", null, (_, _) => ClearMessages(), Keys.Control | Keys.Shift | Keys.Delete));
+        var clear = new ToolStripMenuItem("Clear lists");
+        clear.DropDownItems.Add(new ToolStripMenuItem("Messages (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
+        clear.DropDownItems.Add("Favorites (bottom)", null, (_, _) => ClearList(favorites: true));
+        clear.DropDownItems.Add(new ToolStripMenuItem("Both", null, (_, _) => ClearMessages(), Keys.Control | Keys.Shift | Keys.Delete));
+        view.DropDownItems.Add(clear);
 
         // Favorites: the rules, the report, and how the rules behave.
         var filters = new ToolStripMenuItem("F&avorites");
@@ -791,9 +794,6 @@ public sealed partial class MainForm : Form
 
         var help = new ToolStripMenuItem("&Help");
         help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
-        help.DropDownItems.Add("PagerView on GitHub (news, issues, source)", null, (_, _) => OpenUrl("https://github.com/" + Updater.Repo));
-        // MrBungle, 2026-12-22: handy for finding which tower a paging frequency comes from.
-        help.DropDownItems.Add("AntennaSearch.com (find towers and antennas near you)", null, (_, _) => OpenUrl("https://www.antennasearch.com/"));
         // MrBungle, 2026-12-23: one click to each folder PagerView keeps files in.
         var folders = new ToolStripMenuItem("PagerView's folders");
         string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PagerView");
@@ -815,6 +815,11 @@ public sealed partial class MainForm : Form
         }
         folders.DropDown.ShowItemToolTips = true;
         help.DropDownItems.Add(folders);
+        help.DropDownItems.Add(new ToolStripSeparator());
+        help.DropDownItems.Add("pagerview.com", null, (_, _) => OpenUrl("https://pagerview.com"));
+        help.DropDownItems.Add("PagerView on GitHub (news, issues, source)", null, (_, _) => OpenUrl("https://github.com/" + Updater.Repo));
+        // MrBungle, 2026-12-22: handy for finding which tower a paging frequency comes from.
+        help.DropDownItems.Add("AntennaSearch.com (find towers and antennas near you)", null, (_, _) => OpenUrl("https://www.antennasearch.com/"));
         InitWebView();
         AddSetting("General", new SettingHeading("PagerView's folders"));
         for (int row = 0; row < folderList.Length; row += 3)
@@ -874,12 +879,10 @@ public sealed partial class MainForm : Form
         StickyMenus.Attach(_menu);
     }
 
-    // The Input menu lists the recording devices as a pick-one list, then the sample rate and Start.
+    // The Input menu lists the recording devices as a pick-one list, then the sample rate. Start is on the Radio menu.
     private void BuildInputMenu()
     {
         _inputMenu.DropDownItems.Clear();
-        _inputMenu.DropDownItems.Add(_startItem);
-        _inputMenu.DropDownItems.Add(new ToolStripSeparator());
         _inputMenu.DropDownItems.Add(new ToolStripMenuItem("Radio (RTL-SDR dongle)") { Enabled = false, Font = new Font(Font, FontStyle.Bold) });
         if (_sdrNames.Count == 0)
         {
@@ -901,7 +904,6 @@ public sealed partial class MainForm : Form
             };
             _inputMenu.DropDownItems.Add(item);
         }
-        _inputMenu.DropDownItems.Add(new ToolStripMenuItem("   Add a channel by frequency...", null, (_, _) => AskForChannel()) { Enabled = UsingSdr });
         var bandwidth = new ToolStripMenuItem("   Bandwidth");
         foreach (double bw in new[] { 12_500.0, 16_000, 20_000, 25_000, 30_000 })
         {

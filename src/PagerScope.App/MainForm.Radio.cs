@@ -378,6 +378,10 @@ public sealed partial class MainForm
     private ToolStripMenuItem BuildRadioMenu()
     {
         var radio = new ToolStripMenuItem("&Radio");
+        // Menu audit (MrBungle, 2026-12-23): Start lives here now (was Input), and the saved-frequency items went:
+        // adding, renaming and deleting frequencies is all in Channels to decode.
+        radio.DropDownItems.Add(_startItem);
+        radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Channels to decode...", null, (_, _) => PickChannels(), Keys.Control | Keys.K) { Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
         var autoStart = new ToolStripMenuItem("Start decoding when PagerView opens")
         {
@@ -461,8 +465,6 @@ public sealed partial class MainForm
         radio.DropDown.ShowItemToolTips = true;
         radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
-        radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
-        radio.DropDownItems.Add("Rename or delete saved frequencies...", null, (_, _) => PickChannels());
         radio.DropDownItems.Add(new ToolStripSeparator());
         AddSetting("Radio", new SettingHeading("Dongle"));
         AddSetting("Radio", new SettingToggle("Restart a dongle that stops sending data",
@@ -561,26 +563,6 @@ public sealed partial class MainForm
             Tune(f.Hz);
             _waterfall.ShowAround(f.Hz, 300_000);
         }
-    }
-
-    private void SaveFrequency()
-    {
-        double hz = _settings.MonitorHz > 0 ? _settings.MonitorHz : Math.Round(_freqDisplay.Hz / 6250) * 6250;
-        if (hz <= 0)
-        {
-            return;
-        }
-        string? name = Prompt("Save frequency", $"Name for {hz / 1e6:0.0000} MHz (optional):", _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1)?.Name ?? "");
-        if (name == null)
-        {
-            return;
-        }
-        _settings.SavedFrequencies.RemoveAll(f => Math.Abs(f.Hz - hz) < 1);
-        _settings.SavedFrequencies.Add(new SavedFrequency { Hz = hz, Name = name.Trim() });
-        _settings.Save();
-        RefreshSavedFrequencies();
-        RefreshFreqCells();
-        _statusText.Text = $"Saved {hz / 1e6:0.0000} MHz";
     }
 
     private void SetSavedName(double hz, string name)
@@ -762,22 +744,6 @@ public sealed partial class MainForm
         }
         _sdr?.SetGain(_settings.GainTenths, _settings.DigitalAgc);
         UpdateGainText();
-    }
-
-    private void AskForChannel()
-    {
-        string? answer = Prompt("Add a channel", "Frequency in MHz (for example 929.6625):", "");
-        if (answer == null)
-        {
-            return;
-        }
-        string text = answer.Trim().Replace(',', '.');
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double mhz) || mhz < 24 || mhz > 1766)
-        {
-            MessageBox.Show(this, "That is not a frequency an RTL-SDR can receive (24-1766 MHz).", Text);
-            return;
-        }
-        AddChannel(Math.Round(mhz * 1e6 / 100) * 100);
     }
 
 }

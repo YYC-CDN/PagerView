@@ -16,7 +16,12 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
-**New in 0.10.10: FCC Search.** Look up who owns a paging frequency, where it transmits from and whether the license is still alive, right inside PagerView, from the FCC's own license database. No account, no API key.
+**New in 0.10.11:**
+- **Phone and tablet view.** Watch live pages on your phone or iPad over your home Wi-Fi. Scan a QR code and you're in, with nothing to install.
+- **Better FLEX decoding.** PagerView now uses FLEX's own hidden checksums to repair damaged text pages, and to stop trusting guesses that don't add up.
+- **FCC Search, front and centre.** Find out who owns a paging frequency, where it transmits from and whether the license is still alive, straight from the FCC's own database. It now has its own button on the main window.
+
+![PagerView's phone and tablet view on an iPad and a phone (sample pages)](docs/img/phone-view.jpg)
 
 ![PagerView decoding with the waterfall turned off, so the screen is all messages (names, numbers and capcodes blurred)](docs/img/messages-only.jpg)
 
@@ -53,7 +58,21 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 
 ## Features
 
-### FCC Search (new in 0.10.10)
+### Phone and tablet view (new in 0.10.11)
+- **Your pages on any phone, iPad or other PC at home.** Open **Phone / Tablet** on the menu bar and scan the QR code with the camera. There's no app to install: it opens in the browser.
+- **Live:** new pages appear within a couple of seconds and glow briefly. On a tablet in landscape, Favorites are on the left and All pages on the right. On a phone they're two tabs.
+- **Tap a page** to read all of it with its capcode and frequency. Links in pages can be tapped, and a search box filters what's on screen.
+- **Add to Home Screen** (Safari: Share > Add to Home Screen) opens it full screen like an app. An old iPad on a stand makes a fine pager display.
+- **Private:** it's read-only and only works on your home network while PagerView is running. The link carries a private key, so others on the Wi-Fi can't just browse to it, and **Make a new link** shuts out old links.
+
+### Better FLEX decoding (new in 0.10.11)
+- **Damaged text pages repaired with FLEX's own checksums.** Every FLEX text page carries a checksum for each fragment and one for the whole message. When up to 4 words arrive damaged, PagerView tries the nearest likely corrections and keeps the one combination that makes the checksums add up. If no single fix fits, it doesn't guess.
+- **Fewer wrong letters:** soft-decision guesses that fail the checksum are shown as damaged instead of being trusted.
+- **Results:** on real recordings, damaged text pages fell by about 15% with no clean page made worse. In a noisy synthetic test, clean pages rose by up to 39% and wrong ones fell by 39%.
+- **Long pages joined:** parts that arrive about a minute apart are put back together.
+- **See it working:** Statistics shows a Text clean column per frequency, counting clean, repaired and still-damaged text pages.
+
+### FCC Search
 - **Who's on that frequency?** FCC Search (menu bar, Ctrl+Shift+F) searches every US paging license: Part 22 paging plus 929-930 MHz private carrier paging, about 70,000 transmitter records.
 - **Search the way you think:** one frequency (929.6625), everything starting with a number (931.4), a range (929-932), a callsign, or part of a company or town name (Spok, Portland). Your past searches are remembered in the search box.
 - **Today's carrier, not just the name on the paper:** the FCC keeps old company names on licenses (Arch Wireless, Metrocall, PageNet). The Carrier column shows who runs it now (Spok, American Messaging), and searching "Spok" finds them all.
@@ -90,6 +109,7 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
   - unreadable / encrypted-looking pages
   - test and keep-alive pages
   - exact repeats
+- **Search history** (View > Search history, Ctrl+H): search every page you've ever logged by words, capcode, frequency and date, open or copy any page, and export the matches to CSV. **Find in the lists** (Ctrl+F, then F3) jumps to a page on screen.
 - **Show hidden pages** (View menu) greys them in with the reason, including the exact rule that hid them.
 - **Frequency column with names**: turn it on under View > Columns and see your saved names (e.g. "American Messaging") to tell which channel is busiest.
 - **Brings back the last 12 hours of pages** when you restart (File menu), favorites included.
@@ -124,7 +144,8 @@ For touchscreen laptops such as a rugged Toughbook. Tap **Touch mode** on the me
 - **Favorites > Use ignore rules** pauses all ignore rules at once, so you can see everything.
 
 ### Alerts and reports
-- **Favorite sound**: a sound of your choice (or a beep) when a favorite comes in.
+- **Favorite sound**: any sound Windows has installed (click one to hear it), a .wav of your own, or a beep when a favorite comes in.
+- **One carrier goes quiet**: if one channel stops while the others keep decoding (a carrier's transmitter down), the status bar says so, and it can send an email/text alert, plus another when it's back.
 - **Email alerts**: tick Email on any favorite rule and PagerView emails the page through your own mail account (Gmail, Outlook and others; Favorites > Email alerts...). Your password is stored encrypted for your Windows account only, and every send is logged.
 - **Tidy email pages**: Google Voice and other email-to-pager pages are shown and sent without their links and footer, so only the message is left (logs keep the raw page).
 - **Nothing decoded warning**: if no page at all comes in for 30 minutes while listening (a dead antenna or LNA still gives the dongle noise, so it looks fine), the status bar says so, and it can send an email/text alert, plus another when pages come back. Settings > Alerts.
@@ -143,14 +164,14 @@ For touchscreen laptops such as a rugged Toughbook. Tap **Touch mode** on the me
 2. **Right-click the zip > Extract All.** Don't run it from inside the zip.
 3. Plug in your RTL-SDR. If Windows has never used it with SDR software before, install the WinUSB driver once with [Zadig](https://zadig.akeo.ie/).
 4. Run `PagerView.exe` from the extracted folder.
-5. Type a FLEX frequency in the box at the top (in the US most FLEX is around 929-932 MHz), press **Start**, and watch for the green FLEX sync light.
+5. Press **Start**, then **Channels** to add and tick your pager frequencies (in the US most FLEX is around 929-932 MHz). Don't know them? **FCC Search** lists the paging licenses near you. Watch for the green FLEX sync light.
 
 No installer, and no separate .NET download: everything PagerView needs is in the folder.
 
 **Upgrading:** extract the new zip over your existing PagerView folder. Your settings, saved frequencies and rules live in `%AppData%\PagerView` and are kept.
 
 ### Tips
-- **Find active channels:** look for bursts on the waterfall, click them, and save the frequency with **+**. RadioReference lists paging frequencies for most areas.
+- **Find active channels:** look for bursts on the waterfall and click them, or turn on Radio > Decode everything. RadioReference lists paging frequencies for most areas.
 - **Who owns that channel?** Open FCC Search, press Update FCC data once, then type the frequency. Press Find me (or type your coordinates) to see the nearest transmitters first.
 - **Several channels at once:** add more channels within about 2 MHz of each other. They're all decoded in parallel.
 - **Channels further apart:** add a second (or third) dongle under Radio > Dongles... Use a powered USB hub: each dongle at 2.4 MHz moves about 5 MB/s and draws real power. Dongles that share a serial number can swap places after a replug; give each its own with **Radio > Change a dongle's serial number...**, a step-by-step guide that stops PagerView, checks no other program holds the dongle, backs up and writes the EEPROM, and waits for you to replug it. No extra tools needed.
@@ -191,7 +212,7 @@ Each start sends one request to GoatCounter containing only `PagerView <version>
 No names, machine details, frequencies, settings, filters, pages, IP addresses or anything else are ever sent.
 You can switch it off in Settings > General > Privacy.
 
-PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off in Settings > General > Updates. FCC Search downloads the FCC's public license files from data.fcc.gov only when you press Update FCC data, and Find me asks Windows for your location on your own PC; neither sends anything about you anywhere. Nothing else in PagerView uses the internet.
+PagerView also asks GitHub whether a newer release is out (a few seconds after start, and from Help > Check for updates). That is a plain public lookup that sends nothing about you; turn it off in Settings > General > Updates. FCC Search downloads the FCC's public license files from data.fcc.gov only when you press Update FCC data, and Find me asks Windows for your location on your own PC; neither sends anything about you anywhere. The phone and tablet view, when you turn it on, serves pages only to devices on your own home network that have its private link. Nothing else in PagerView uses the internet.
 
 ---
 
