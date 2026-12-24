@@ -114,20 +114,23 @@ public sealed class FilterEditorForm : Form
         if (showRule != null)
         {
             // Opened from a page's "Show this rule": jump to the rule that matched it and select it.
-            Shown += (_, _) =>
+            // Runs after everything else that happens on Shown (column widths, the empty top line), and matches
+            // the rule by its contents too: the page may have been matched before the rules file was reloaded,
+            // so it can hold an older copy of the same rule (MrBungle, 2026-12-23).
+            Shown += (_, _) => BeginInvoke(() =>
             {
-                foreach (DataGridViewRow row in _grid.Rows)
+                DataGridViewRow? hit = _grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => ReferenceEquals(r.Tag, showRule))
+                    ?? _grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => r.Tag is FilterRule f && SameRule(f, showRule));
+                if (hit == null || !hit.Visible)
                 {
-                    if (ReferenceEquals(row.Tag, showRule))
-                    {
-                        _grid.ClearSelection();
-                        _grid.CurrentCell = row.Cells[showRule.Kind == FilterKind.Capcode ? 2 : 3];
-                        row.Selected = true;
-                        _grid.FirstDisplayedScrollingRowIndex = Math.Max(0, row.Index - 3);
-                        break;
-                    }
+                    return;
                 }
-            };
+                _grid.ClearSelection();
+                _grid.CurrentCell = hit.Cells[showRule.Kind == FilterKind.Capcode ? 2 : 3];
+                hit.Selected = true;
+                _grid.FirstDisplayedScrollingRowIndex = Math.Max(0, hit.Index - 3);
+                _grid.Focus();
+            });
         }
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
@@ -387,6 +390,12 @@ public sealed class FilterEditorForm : Form
 
     private static bool IsEmptyRow(DataGridViewRow row) =>
         string.IsNullOrWhiteSpace(row.Cells[2].Value as string) && string.IsNullOrEmpty(row.Cells[3].Value as string);
+
+    private static bool SameRule(FilterRule a, FilterRule b) =>
+        a.Kind == b.Kind && a.Reject == b.Reject &&
+        string.Equals(a.Capcode.Trim(), b.Capcode.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(a.Text, b.Text, StringComparison.Ordinal) &&
+        string.Equals(a.Label.Trim(), b.Label.Trim(), StringComparison.Ordinal);
 
     // Puts an empty rule (Favorite, by text) at the top and puts the cursor in its Text cell.
     // Reuses the top line if it is already empty, so clicking twice doesn't stack up blank lines.
