@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PagerView: FLEX and POCSAG pager decoder for RTL-SDR</title>
+<title>PagerView: free pager decoder for RTL-SDR (FLEX and POCSAG)</title>
 <meta name="description" content="PagerView is a free Windows pager decoder for RTL-SDR. It decodes FLEX and POCSAG pages straight from the dongle, with no SDR#, audio cable or PDW chain, has PDW-style favorites and ignore rules, and an FCC license search that shows who owns a paging frequency. Portable and open source.">
 <link rel="icon" href="img/icon.png">
 <link rel="canonical" href="https://pagerview.com/">
-<meta property="og:title" content="PagerView: FLEX and POCSAG pager decoder for RTL-SDR">
+<meta property="og:title" content="PagerView: free pager decoder for RTL-SDR (FLEX and POCSAG)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pagerview.com/">
 <meta name="twitter:card" content="summary_large_image">
-<meta property="og:description" content="A FLEX and POCSAG pager decoder that runs straight off your RTL-SDR.">
+<meta property="og:description" content="A free pager decoder for Windows that decodes FLEX and POCSAG pages straight off your RTL-SDR.">
 <meta property="og:image" content="https://pagerview.com/img/theme-dark.jpg">
 <meta property="og:image:alt" content="PagerView's main window in the dark theme, with a waterfall and a list of decoded pages">
 <script type="application/ld+json">
@@ -19,6 +19,8 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "PagerView",
+  "alternateName": ["PagerView pager decoder", "FLEX pager decoder", "POCSAG pager decoder"],
+  "keywords": "pager decoder, FLEX decoder, POCSAG decoder, RTL-SDR pager decoder, paging decoder, PDW alternative",
   "description": "A FLEX and POCSAG pager decoder for Windows that runs straight off an RTL-SDR dongle, with PDW-style favorites and ignore rules, multi-dongle support and a waterfall.",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 10, Windows 11 (64-bit)",
@@ -28,6 +30,94 @@
   "image": "https://pagerview.com/img/theme-dark.jpg",
   "author": {"@type": "Person", "name": "MrBungle"},
   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "What is a pager decoder?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "A pager decoder turns the paging signals you can pick up with a radio into readable messages on your screen, the same text a pager would show. PagerView is a free pager decoder for Windows: plug in an RTL-SDR dongle and it decodes FLEX and POCSAG pages directly."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Which dongles work?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "RTL-SDR Blog V3 and V4, Nooelec and most other RTL2832U sticks. You can use several at once; PagerView has a step-by-step helper to give each one its own serial number so they can be told apart."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What is Zadig and do I need it?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Zadig installs the WinUSB driver Windows needs to talk to an RTL-SDR. You do it once per PC. If SDR# already works with your dongle, you're done."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is there a Mac or Linux version?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Not right now. PagerView is a Windows program (Windows 10 or 11, 64-bit)."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How do I find pager channels near me?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "In the US most FLEX paging sits between 929 and 932 MHz. Turn on Decode everything and PagerView listens to every 12.5 kHz slot your dongles cover; Statistics then shows which frequencies are busy. FCC Search lists every paging license near you, nearest first, and shows which are still active. Frequency lists on sites like RadioReference help too."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is it legal to listen?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "That depends on where you live. Some countries and states restrict listening to pager messages, or sharing what you hear. Check the rules where you are. PagerView is meant for hobby use."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does it send anything from my PC?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "It checks GitHub for new versions and sends an anonymous \"app started\" count. FCC Search downloads the FCC's public license files only when you ask it to. Pages never leave your PC unless you set up email alerts yourself."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is it a PDW replacement?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "For many people, yes. The usual Windows setup is SDR#, a virtual audio cable and PDW. PagerView does the whole job in one program, reading the RTL-SDR directly, and its favorites and ignore rules work the PDW way (it can import your filters.ini). It isn't made by or connected with the PDW authors."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can it tell me who owns a paging frequency?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. FCC Search looks the frequency up in the FCC's license database and shows the licensee, transmitter site, power, height and whether the license is still active, nearest first. Nationwide licenses (common for the big paging companies) don't list their sites, so those show the company but no location."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does it do POCSAG too?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes: POCSAG 512, 1200 and 2400 alongside FLEX 1600, 3200 and 6400."
+   }
+  }
+ ]
 }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -212,6 +302,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 <section id="faq"><div class="wrap cols">
   <div><p class="label">FAQ</p><h2>Questions people ask first</h2></div>
   <div>
+    <details><summary>What is a pager decoder?</summary><p>A pager decoder turns the paging signals you can pick up with a radio into readable messages on your screen, the same text a pager would show. PagerView is a free pager decoder for Windows: plug in an RTL-SDR dongle and it decodes FLEX and POCSAG pages directly.</p></details>
     <details><summary>Which dongles work?</summary><p>RTL-SDR Blog V3 and V4, Nooelec and most other RTL2832U sticks. You can use several at once; PagerView has a step-by-step helper to give each one its own serial number so they can be told apart.</p></details>
     <details><summary>What is Zadig and do I need it?</summary><p>Zadig installs the WinUSB driver Windows needs to talk to an RTL-SDR. You do it once per PC. If SDR# already works with your dongle, you're done.</p></details>
     <details><summary>Is there a Mac or Linux version?</summary><p>Not right now. PagerView is a Windows program (Windows 10 or 11, 64-bit).</p></details>
