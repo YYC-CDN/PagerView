@@ -1652,8 +1652,24 @@ public sealed partial class MainForm : Form
             MessageBox.Show(this, "Press Start first: the recording is of the audio PagerView is listening to.", Text);
             return;
         }
+        // MrBungle, 2026-12-24: with more than one channel, ask which one to record (it records the waterfall's channel),
+        // and put the MHz in the file name.
+        string mhzTag = "";
+        if (UsingSdr && _settings.Channels.Count > 0)
+        {
+            double? pick = _settings.Channels.Count == 1 ? _settings.Channels[0] : PickRecordChannel();
+            if (pick == null)
+            {
+                return;
+            }
+            if (Math.Abs(pick.Value - _settings.MonitorHz) >= 1)
+            {
+                CentreOnChannel(pick.Value);
+            }
+            mhzTag = "-" + (pick.Value / 1e6).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+        }
         string folder = Path.Combine(_log.Folder, "recordings");
-        string path = Path.Combine(folder, $"pagerview-{DateTime.Now:yyyy-MM-dd-HHmmss}.wav");
+        string path = Path.Combine(folder, $"pagerview-{DateTime.Now:yyyy-MM-dd-HHmmss}{mhzTag}.wav");
         try
         {
             _recorder.Start(path, _rate);
@@ -1664,6 +1680,49 @@ public sealed partial class MainForm : Form
         {
             MessageBox.Show(this, "Could not start recording:\n" + ex.Message, Text);
         }
+    }
+
+    // Which channel to record: a list of the decoding channels, the waterfall's one picked. Null when cancelled.
+    private double? PickRecordChannel()
+    {
+        using var form = new Form
+        {
+            Text = "Record which channel?",
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterScreen,
+            MinimizeBox = false,
+            MaximizeBox = false,
+            ShowInTaskbar = false,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(12),
+        };
+        var layout = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+        layout.Controls.Add(new Label { Text = "PagerView records one channel at a time. Pick the one to record:", AutoSize = true, Margin = new Padding(0, 0, 0, 8) });
+        var list = new ListBox { Width = 420, IntegralHeight = true };
+        List<double> channels = _settings.Channels.OrderBy(c => c).ToList();
+        foreach (double hz in channels)
+        {
+            string name = ChannelName(hz);
+            string mhz = (hz / 1e6).ToString("0.0000");
+            list.Items.Add(name.EndsWith(" MHz") ? mhz + " MHz" : $"{mhz} MHz   {name}");
+        }
+        list.Height = list.ItemHeight * Math.Min(channels.Count, 12) + 6;
+        int current = channels.FindIndex(c => Math.Abs(c - _settings.MonitorHz) < 1000);
+        list.SelectedIndex = current >= 0 ? current : 0;
+        layout.Controls.Add(list);
+        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Width = 420, Margin = new Padding(0, 10, 0, 0) };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var ok = new Button { Text = "Record", DialogResult = DialogResult.OK, AutoSize = true };
+        buttons.Controls.Add(cancel);
+        buttons.Controls.Add(ok);
+        layout.Controls.Add(buttons);
+        form.Controls.Add(layout);
+        form.AcceptButton = ok;
+        form.CancelButton = cancel;
+        list.DoubleClick += (_, _) => { form.DialogResult = DialogResult.OK; form.Close(); };
+        _theme.Apply(form);
+        return form.ShowDialog(this) == DialogResult.OK && list.SelectedIndex >= 0 ? channels[list.SelectedIndex] : null;
     }
 
     private void StopRecording()
