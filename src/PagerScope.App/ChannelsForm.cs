@@ -169,6 +169,8 @@ public sealed class ChannelsForm : Form
         fcc.Click += (_, _) => OpenFccSearch();
         var none = new Button { Text = "Untick all", AutoSize = true };
         var rename = new Button { Text = "Rename...", AutoSize = true };
+        var centreBtn = new Button { Text = "Center in waterfall", AutoSize = true };
+        centreBtn.Click += (_, _) => CentreOnSelected();
         var delete = new Button { Text = "Delete", AutoSize = true };
         delete.Click += (_, _) => DeleteSelected();
         add.Click += (_, _) => AddFrequency();
@@ -203,6 +205,7 @@ public sealed class ChannelsForm : Form
         buttons.Controls.Add(tickAll);
         buttons.Controls.Add(add);
         buttons.Controls.Add(fcc);
+        buttons.Controls.Add(centreBtn);
         buttons.Controls.Add(rename);
         buttons.Controls.Add(delete);
         AcceptButton = ok;
