@@ -39,6 +39,11 @@ public sealed class StatisticsForm : Form
     };
     private readonly Func<double, string> _nameOf;
     private Font? _bold;
+    private Label _chartTitle = new();
+
+    // The frequency picked in the table, or null for all of them: the chart shows just that one (MrBungle, 2026-12-23).
+    // Click a row to pick it, click it again to go back to all frequencies.
+    private string? PickedFreqKey;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
 
     public StatisticsForm(PageStats stats, Theme theme, AppSettings settings, string logFolder, Func<double, string> nameOf)
@@ -98,7 +103,8 @@ public sealed class StatisticsForm : Form
         CancelButton = close;
         bottom.Controls.AddRange(new Control[] { toFile, open, close });
 
-        var chartTitle = new Label { Text = "Pages per hour today", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
+        _chartTitle = new Label { Text = "Pages per hour today (all frequencies)", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0), AutoEllipsis = true };
+        var chartTitle = _chartTitle;
 
         // Frequencies today, busiest first, beside the hourly chart.
         foreach (var (head, weight, right) in new[] { ("Frequency", 95, false), ("Name", 320, false), ("This hour", 60, true), ("Today", 60, true), ("Shown", 60, true), ("Share", 55, true), ("Text clean", 110, true) })
@@ -110,6 +116,17 @@ public sealed class StatisticsForm : Form
             }
             _freqGrid.Columns.Add(col);
         }
+        _freqGrid.CellClick += (_, e) =>
+        {
+            if (e.RowIndex < 0)
+            {
+                return;
+            }
+            string? key = _freqGrid.Rows[e.RowIndex].Tag as string;
+            PickedFreqKey = key == PickedFreqKey ? null : key;
+            ShowPicked();
+            _chart.Invalidate();
+        };
         var tip2 = Tips.Fast();
         tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.\n" +
             "Text clean = text pages today that came through whole (repaired ones included), and how many of those the decoder had to repair. " +
@@ -195,6 +212,26 @@ public sealed class StatisticsForm : Form
         _chart.Invalidate();
     }
 
+    // Keeps the picked frequency highlighted (rows move as counts change) and names it above the chart.
+    private void ShowPicked()
+    {
+        DataGridViewRow? row = PickedFreqKey == null ? null : _freqGrid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => (r.Tag as string) == PickedFreqKey);
+        if (row == null)
+        {
+            PickedFreqKey = null;
+            _freqGrid.ClearSelection();
+            _chartTitle.Text = "Pages per hour today (all frequencies). Click a frequency to see just that one.";
+            return;
+        }
+        if (!row.Selected)
+        {
+            _freqGrid.ClearSelection();
+            row.Selected = true;
+        }
+        string name = row.Cells[1].Value?.ToString() ?? "";
+        _chartTitle.Text = $"Pages per hour today: {row.Cells[0].Value}{(name.Length > 0 ? " " + name : "")} (click it again for all)";
+    }
+
     // Returns "    Busiest frequency: ..." for the summary line, or "" when nothing has come in yet.
     private string FillFrequencies(PageStats.Data d)
     {
@@ -218,6 +255,7 @@ public sealed class StatisticsForm : Form
             hour.TryGetValue(key, out int h);
             shown.TryGetValue(key, out int sh);
             int t = rows[i].Value;
+            _freqGrid.Rows[i].Tag = key;
             SetText(_freqGrid.Rows[i].Cells[0], (hz / 1e6).ToString("0.0000"));
             SetText(_freqGrid.Rows[i].Cells[1], _nameOf(hz));
             SetText(_freqGrid.Rows[i].Cells[2], h == 0 ? "-" : h.ToString("N0"));
@@ -234,6 +272,7 @@ public sealed class StatisticsForm : Form
                 _freqGrid.Rows[i].DefaultCellStyle.Font = want;
             }
         }
+        ShowPicked();
         if (rows.Count == 0)
         {
             return "";
@@ -275,7 +314,9 @@ public sealed class StatisticsForm : Form
     {
         Graphics g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        int[] byHour = _stats.D.PagesByHour;
+        string? key = PickedFreqKey;
+        int[] byHour = key != null && _stats.D.FreqByHour != null && _stats.D.FreqByHour.TryGetValue(key, out int[]? one) && one.Length == 24
+            ? one : key != null ? new int[24] : _stats.D.PagesByHour;
         int max = Math.Max(1, byHour.Max());
         Rectangle area = _chart.ClientRectangle;
         area.Inflate(-10, -8);
