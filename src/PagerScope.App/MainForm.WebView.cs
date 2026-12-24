@@ -197,6 +197,11 @@ public sealed partial class MainForm
             _webForm.Activate();
             return;
         }
+        // Opening this window is the "turn it on" step (MrBungle, 2026-12-23): no box to tick first.
+        if (_web == null)
+        {
+            SetWebViewEnabled(true);
+        }
         var form = new Form
         {
             Text = "Phone and tablet view",
@@ -214,7 +219,7 @@ public sealed partial class MainForm
         // Everything stacks top to bottom and the window grows to fit, so no text is cut off at any Windows text size.
         int width = LogicalToDeviceUnits(440);
         var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
-        var on = new CheckBox { Text = "Show pages on a phone or tablet on my home Wi-Fi", AutoSize = true, Checked = _settings.WebViewEnabled, Margin = new Padding(0, 0, 0, 8) };
+        var on = new Label { AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, 0, 0, 8), Font = new Font(form.Font, FontStyle.Bold) };
         int qr = LogicalToDeviceUnits(280);
         var picture = new PictureBox { Size = new Size(qr, qr), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, Margin = new Padding((width - qr) / 2, 0, 0, 8) };
         var link = new TextBox { Width = width, ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8) };
@@ -225,8 +230,9 @@ public sealed partial class MainForm
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
         var copy = new Button { Text = "Copy link", AutoSize = true };
         var renew = new Button { Text = "Make a new link", AutoSize = true };
+        var off = new Button { Text = "Turn it off", AutoSize = true };
         var close = new Button { Text = "Close", AutoSize = true, MinimumSize = new Size(LogicalToDeviceUnits(90), 0), DialogResult = DialogResult.Cancel };
-        buttons.Controls.AddRange(new Control[] { copy, renew, close });
+        buttons.Controls.AddRange(new Control[] { copy, renew, off, close });
         void Refresh()
         {
             bool live = _web != null;
@@ -235,11 +241,12 @@ public sealed partial class MainForm
             picture.Image = live ? MakeQr(link.Text) : null;
             picture.Visible = live;
             copy.Enabled = renew.Enabled = live;
+            on.Text = live ? "On: scan this code with your phone or iPad." : "Off. The phone and tablet view is not running.";
+            off.Text = live ? "Turn it off" : "Turn it on";
         }
-        on.CheckedChanged += (_, _) =>
+        off.Click += (_, _) =>
         {
-            SetWebViewEnabled(on.Checked);
-            on.Checked = _web != null;
+            SetWebViewEnabled(_web == null);
             Refresh();
         };
         copy.Click += (_, _) => Clipboard.SetText(link.Text);
