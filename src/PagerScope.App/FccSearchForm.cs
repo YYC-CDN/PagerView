@@ -232,6 +232,15 @@ public sealed class FccSearchForm : Form
         var menu = new ContextMenuStrip();
         var onMap = new ToolStripMenuItem("Show on AntennaSearch", null, (_, _) => ShowOnAntennaSearch());
         var addItem = new ToolStripMenuItem("Add to saved frequencies", null, (_, _) => AddSelected());
+        // Search for everything under the same callsign (all its frequencies and sites) (MrBungle, 2026-12-23).
+        var byCall = new ToolStripMenuItem("Search this callsign", null, (_, _) =>
+        {
+            if (_grid.SelectedRows.Count > 0 && _grid.SelectedRows[0].Tag is FccRecord rec && rec.Callsign.Length > 0)
+            {
+                SearchFor(rec.Callsign);
+            }
+        });
+        menu.Items.Add(byCall);
         menu.Items.Add(onMap);
         menu.Items.Add(addItem);
         menu.Opening += (_, e) =>
@@ -242,6 +251,8 @@ public sealed class FccSearchForm : Form
                 e.Cancel = true;
                 return;
             }
+            byCall.Enabled = r.Callsign.Length > 0;
+            byCall.Text = byCall.Enabled ? $"Search callsign {r.Callsign}" : "Search this callsign (none listed)";
             onMap.Enabled = !double.IsNaN(r.Lat) && !double.IsNaN(r.Lon);
             onMap.Text = onMap.Enabled ? "Show on AntennaSearch" : "Show on AntennaSearch (no site listed for this license)";
         };
