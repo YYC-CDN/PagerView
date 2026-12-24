@@ -42,7 +42,23 @@ public sealed partial class MainForm
     private void BuildTouch()
     {
         _touchMenu.Click += (_, _) => ApplyTouch(!_touch);
-        _menu.Items.Add(_touchMenu);
+        // Menu bar order (MrBungle, 2026-12-23): ... FCC Search, Phone / Tablet, Touch mode, then Help last.
+        int helpAt = -1;
+        for (int i = 0; i < _menu.Items.Count; i++)
+        {
+            if (_menu.Items[i].Text == "&Help")
+            {
+                helpAt = i;
+            }
+        }
+        if (helpAt >= 0)
+        {
+            _menu.Items.Insert(helpAt, _touchMenu);
+        }
+        else
+        {
+            _menu.Items.Add(_touchMenu);
+        }
         _menu.ShowItemToolTips = true;
 
         // ---- top bar ----
