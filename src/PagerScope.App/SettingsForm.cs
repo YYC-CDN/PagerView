@@ -176,6 +176,9 @@ internal sealed class SettingsForm : Form
             c.Dispose();
         }
         _content.Controls.Clear();
+        // Back to the top before the new page goes in. Otherwise the old page's scroll position stays, and
+        // the new page lands that far down with empty space above it (MrBungle's blank Backup page).
+        _content.AutoScrollPosition = Point.Empty;
         var flow = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown,
@@ -207,6 +210,8 @@ internal sealed class SettingsForm : Form
             flow.BackColor = _content.BackColor;
         }
         _content.ResumeLayout();
+        _content.AutoScrollPosition = Point.Empty;
+        flow.Location = new Point(0, 0);
         RefreshAll();
     }
 
