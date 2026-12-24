@@ -1028,6 +1028,21 @@ public sealed partial class MainForm
         _statusText.Text = $"Tuned to {hz / 1e6:0.0000} MHz";
     }
 
+    // Channels window > right-click > Center the waterfall on this frequency. Unlike Tune, this never drops
+    // the channel that was shown before; it only adds this one if it isn't decoded yet.
+    private void CentreOnChannel(double hz)
+    {
+        if (!_settings.Channels.Any(c => Math.Abs(c - hz) < 1000))
+        {
+            AddChannel(hz);
+        }
+        double exact = _settings.Channels.OrderBy(c => Math.Abs(c - hz)).First();
+        SetMonitor(exact);
+        _freqDisplay.Hz = exact;
+        _waterfall.ShowAround(exact, 300_000);
+        _statusText.Text = $"Waterfall centred on {ChannelName(exact)}";
+    }
+
     private void SetMonitor(double hz)
     {
         _settings.MonitorHz = hz;
@@ -1103,6 +1118,7 @@ public sealed partial class MainForm
     {
         using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate, DongleCountForPlan(), _theme);
         form.FccSearchFactory = save => new FccSearchForm(_settings, _theme, save);
+        form.CentreOn = CentreOnChannel;
         form.SaveToSettings = (hz, name) =>
         {
             SetSavedName(hz, name);

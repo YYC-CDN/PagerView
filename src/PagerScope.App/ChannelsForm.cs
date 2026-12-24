@@ -125,6 +125,22 @@ public sealed class ChannelsForm : Form
                 RenameSelected();
             }
         };
+        // Right-click a frequency (MrBungle, 2026-12-23): centre the waterfall on it, look it up, or rename it.
+        var menu = new ContextMenuStrip();
+        var centre = new ToolStripMenuItem("Center the waterfall on this frequency", null, (_, _) => CentreOnSelected()) { Font = new Font(menu.Font, FontStyle.Bold) };
+        menu.Items.Add(centre);
+        menu.Items.Add("Look it up in FCC Search", null, (_, _) => OpenFccSearch());
+        menu.Items.Add("Rename...", null, (_, _) => RenameSelected());
+        menu.Opening += (_, e) =>
+        {
+            _mouseOffBox = false;
+            if (_list.SelectedItems.Count == 0)
+            {
+                e.Cancel = true;
+            }
+            centre.Enabled = CentreOn != null;
+        };
+        _list.ContextMenuStrip = menu;
         _list.KeyDown += (_, e) =>
         {
             _mouseOffBox = false; // Space still ticks the picked rows
@@ -399,6 +415,25 @@ public sealed class ChannelsForm : Form
     public Func<Action<double, string>, Form>? FccSearchFactory { get; set; }
     public Action<double, string>? SaveToSettings { get; set; }
     private Form? _fcc;
+
+    // Set by the main window: makes this frequency the one the waterfall centres on and the meters show.
+    public Action<double>? CentreOn { get; set; }
+
+    private void CentreOnSelected()
+    {
+        if (CentreOn == null || _list.SelectedItems.Count == 0 || _list.SelectedItems[0].Tag is not SavedFrequency sf)
+        {
+            return;
+        }
+        ListViewItem row = _list.SelectedItems[0];
+        // It has to be decoded to be shown, so tick it if it isn't.
+        _mouseOffBox = false;
+        if (!row.Checked)
+        {
+            row.Checked = true;
+        }
+        CentreOn(sf.Hz);
+    }
 
     private void OpenFccSearch()
     {
