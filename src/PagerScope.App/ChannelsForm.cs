@@ -25,6 +25,7 @@ public sealed class ChannelsForm : Form
     private readonly Label _span = new() { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly int _sampleRate;
     private bool _filling;
+    private bool _mouseOffBox;
     // Every row, shown or hidden by "Hide dead licenses" (MrBungle, 2026-12-22).
     private readonly List<ListViewItem> _all = new();
     // Which rows are ticked, kept here because a row's own tick can't be read while it's hidden.
@@ -100,6 +101,22 @@ public sealed class ChannelsForm : Form
                 UpdateSpan();
             }
         };
+        // Windows ticks or unticks a row by itself when you double-click it, so renaming a channel by
+        // double-clicking its name quietly dropped it from (or added it to) the decode list. Only the box
+        // itself (or the Space key) changes a tick now (MrBungle, 2026-12-23).
+        _list.MouseDown += (_, e) =>
+        {
+            ListViewHitTestInfo hit = _list.HitTest(e.Location);
+            _mouseOffBox = hit.Item != null && hit.Location != ListViewHitTestLocations.StateImage;
+        };
+        _list.MouseUp += (_, _) => _mouseOffBox = false;
+        _list.ItemCheck += (_, e) =>
+        {
+            if (_mouseOffBox && !_filling)
+            {
+                e.NewValue = e.CurrentValue;
+            }
+        };
         _list.MouseDoubleClick += (_, e) =>
         {
             ListViewHitTestInfo hit = _list.HitTest(e.Location);
@@ -110,6 +127,7 @@ public sealed class ChannelsForm : Form
         };
         _list.KeyDown += (_, e) =>
         {
+            _mouseOffBox = false; // Space still ticks the picked rows
             if (e.KeyCode == Keys.Delete)
             {
                 e.Handled = true;
