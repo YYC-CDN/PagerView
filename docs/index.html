@@ -206,6 +206,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .why .card{background:var(--panel);border:1px solid var(--line);padding:22px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .three p{margin:6px 0 0;color:var(--body2)}
+img.relimg{display:block;max-width:100%;height:auto;margin:14px 0;border:1px solid var(--line)}
 img.shot{display:block;width:100%;height:auto;margin-top:28px;border:1px solid var(--line)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 /* news */
@@ -421,6 +422,8 @@ const NOTES = "## What's new in 0.10.11\n\n### Phone and tablet view: your pages
     for (const l of lines) {
       if (/^\s*[-*] /.test(l)) { if (!list) { html += '<ul>'; list = true; } html += '<li>' + inline(l.replace(/^\s*[-*] /, '')) + '</li>'; continue; }
       if (list) { html += '</ul>'; list = false; }
+      const im = l.match(/<img\b[^>]*\bsrc="(https:\/\/[^"]+)"[^>]*>/i) || l.match(/!\[[^\]]*\]\((https:\/\/[^)\s]+)\)/);
+      if (im) { const alt = (l.match(/\balt="([^"]*)"/i) || l.match(/!\[([^\]]*)\]/) || [, ''])[1]; html += `<img class="relimg" src="${esc(im[1])}" alt="${esc(alt)}" loading="lazy">`; continue; }
       if (/^#+ /.test(l)) html += '<h3>' + inline(l.replace(/^#+ /, '')) + '</h3>';
       else if (l.trim()) html += '<p>' + inline(l) + '</p>';
     }
