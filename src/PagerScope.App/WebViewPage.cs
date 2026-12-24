@@ -46,6 +46,8 @@ main{flex-grow:1;display:flex;gap:16px;padding:0 16px 16px;min-height:0}
 #listFav,#listAll{display:flex;flex-direction:column;gap:10px}
 .col h2{display:none;margin:4px 0 0;font-size:13px;letter-spacing:.05em;color:#93a1b0;font-weight:600}
 .page{background:#171d24;border:1px solid #29323c;border-radius:12px;padding:12px 14px;text-align:left;color:#e6edf3;font:inherit;width:100%}
+.page{cursor:pointer}
+.msg a{color:#7cc4ff;text-decoration:underline}
 .page.open{border-color:#1f9d55}
 .page.new{animation:glow 3s ease-out}
 @keyframes glow{from{border-color:#4fd08a;background:#18301f}to{border-color:#29323c;background:#171d24}}
@@ -98,6 +100,26 @@ function el(tag, cls, text) {
   return e;
 }
 
+// Web links in a page become tappable. Only http(s) links, and they open in a new tab.
+function linkify(box, text) {
+  const re = /\b(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+  let last = 0, m;
+  while ((m = re.exec(text)) !== null) {
+    let url = m[0].replace(/[).,;:!?]+$/, "");
+    if (m.index > last) box.append(document.createTextNode(text.slice(last, m.index)));
+    const a = el("a", "", url);
+    a.href = /^https?:/i.test(url) ? url : "https://" + url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.addEventListener("click", e => e.stopPropagation());
+    box.append(a);
+    last = m.index + url.length;
+    re.lastIndex = last;
+  }
+  if (last < text.length) box.append(document.createTextNode(text.slice(last)));
+  return box;
+}
+
 function setTab(t) {
   tab = t;
   $("tabFav").classList.toggle("on", t === "fav");
@@ -122,11 +144,13 @@ function renderList(box, pages) {
       const hay = (p.text + " " + p.c + " " + p.cap).toLowerCase();
       if (!words.every(w => hay.includes(w))) continue;
     }
-    const b = el("button", "page" + (openId === p.id ? " open" : ""));
+    const b = el("div", "page" + (openId === p.id ? " open" : ""));
+    b.setAttribute("role", "button");
+    b.tabIndex = 0;
     if (!first && !seen.has(p.id)) b.classList.add("new");
     const top = el("div", "top");
     top.append(el("span", "carrier", p.c), el("span", "", p.t));
-    b.append(top, el("div", "msg", p.text), el("div", "more", "Capcode " + p.cap + "  ·  " + p.mhz + " MHz  ·  " + p.d));
+    b.append(top, linkify(el("div", "msg"), p.text), el("div", "more", "Capcode " + p.cap + "  ·  " + p.mhz + " MHz  ·  " + p.d));
     b.addEventListener("click", () => { openId = openId === p.id ? null : p.id; render(); });
     box.append(b);
     if (++shown >= 300) break;

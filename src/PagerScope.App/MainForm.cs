@@ -866,6 +866,8 @@ public sealed partial class MainForm : Form
         _settingShortcuts[Keys.Control | Keys.Oemcomma] = () => ShowSettings(null);
         // FCC Search is a top-level item between Settings and Help (MrBungle, 2026-12-21: a major feature). Ctrl+Shift+F too.
         _menu.Items.Add(new ToolStripMenuItem("F&CC Search", null, (_, _) => ShowFccSearch()) { ToolTipText = "Look up paging licenses by frequency, callsign or name (Ctrl+Shift+F)" });
+        // MrBungle, 2026-12-23: the phone and tablet view is a headline feature, so it's on the menu bar too.
+        _menu.Items.Add(new ToolStripMenuItem("&Phone / Tablet", null, (_, _) => ShowWebViewWindow()) { ToolTipText = "See live pages on a phone or iPad on your home Wi-Fi" });
         _settingShortcuts[Keys.Control | Keys.Shift | Keys.F] = ShowFccSearch;
         _menu.Items.Add(help);
         BuildTouch();

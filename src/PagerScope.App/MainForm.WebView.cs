@@ -43,6 +43,10 @@ public sealed partial class MainForm
     {
         _settings.WebViewEnabled = on;
         _settings.Save();
+        if (_settingsForm is { IsDisposed: false } sf)
+        {
+            BeginInvoke(sf.RefreshAll);
+        }
         if (on)
         {
             StartWebView(quiet: false);
@@ -203,23 +207,26 @@ public sealed partial class MainForm
             MinimizeBox = false,
             ShowInTaskbar = false,
             Font = new Font("Segoe UI", 10f),
-            ClientSize = new Size(460, 600),
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(12),
         };
-        var on = new CheckBox { Text = "Show pages on a phone or tablet on my home Wi-Fi", AutoSize = true, Location = new Point(16, 14), Checked = _settings.WebViewEnabled };
-        var picture = new PictureBox { Location = new Point(80, 48), Size = new Size(300, 300), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White };
-        var link = new TextBox { Location = new Point(16, 360), Width = 428, ReadOnly = true, BorderStyle = BorderStyle.FixedSingle };
-        var help = new Label
-        {
-            Location = new Point(16, 394),
-            Size = new Size(428, 150),
-            Text = "Point your phone or iPad camera at the code and tap the link. In Safari, Share > Add to Home Screen " +
-                   "makes it open full screen like an app.\n\nThe page is read-only and only works on your home network while " +
-                   "PagerView is running. The first time, Windows may ask whether PagerView can use the network: allow it on " +
-                   "private networks.\n\nMake a new link stops old links from working (for example after showing it to someone).",
-        };
-        var copy = new Button { Text = "Copy link", AutoSize = true, Location = new Point(16, 556) };
-        var renew = new Button { Text = "Make a new link", AutoSize = true, Location = new Point(110, 556) };
-        var close = new Button { Text = "Close", Width = 90, Location = new Point(354, 556), DialogResult = DialogResult.Cancel };
+        // Everything stacks top to bottom and the window grows to fit, so no text is cut off at any Windows text size.
+        int width = LogicalToDeviceUnits(440);
+        var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
+        var on = new CheckBox { Text = "Show pages on a phone or tablet on my home Wi-Fi", AutoSize = true, Checked = _settings.WebViewEnabled, Margin = new Padding(0, 0, 0, 8) };
+        int qr = LogicalToDeviceUnits(280);
+        var picture = new PictureBox { Size = new Size(qr, qr), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, Margin = new Padding((width - qr) / 2, 0, 0, 8) };
+        var link = new TextBox { Width = width, ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8) };
+        Label Para(string text) => new() { Text = text, AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, 0, 0, 8) };
+        var help1 = Para("Point your phone or iPad camera at the code and tap the link. In Safari, Share > Add to Home Screen makes it open full screen like an app.");
+        var help2 = Para("The page is read-only and only works on your home network while PagerView is running. The first time, Windows may ask whether PagerView can use the network: allow it on private networks.");
+        var help3 = Para("Make a new link stops old links from working (for example after showing it to someone).");
+        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
+        var copy = new Button { Text = "Copy link", AutoSize = true };
+        var renew = new Button { Text = "Make a new link", AutoSize = true };
+        var close = new Button { Text = "Close", AutoSize = true, MinimumSize = new Size(LogicalToDeviceUnits(90), 0), DialogResult = DialogResult.Cancel };
+        buttons.Controls.AddRange(new Control[] { copy, renew, close });
         void Refresh()
         {
             bool live = _web != null;
@@ -245,7 +252,8 @@ public sealed partial class MainForm
         };
         close.Click += (_, _) => form.Close();
         form.CancelButton = close;
-        form.Controls.AddRange(new Control[] { on, picture, link, help, copy, renew, close });
+        stack.Controls.AddRange(new Control[] { on, picture, link, help1, help2, help3, buttons });
+        form.Controls.Add(stack);
         _theme.Apply(form);
         picture.BackColor = Color.White;
         Refresh();
