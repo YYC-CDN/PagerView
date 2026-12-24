@@ -21,8 +21,11 @@ public sealed class FragmentJoiner
 
     private readonly Dictionary<long, Partial> _open = new();
 
-    // How long to wait for the next fragment (FLEX frames are 1.875 s apart; a busy system may skip a few).
-    public double TimeoutSeconds { get; set; } = 30;
+    // How long to wait for the next fragment. FLEX frames are 1.875 s apart, but a pager only wakes for some
+    // of them, so the carrier often sends the rest of a long page about 60 s (32 frames) later. With the old
+    // 30 s wait, a week of MrBungle's logs had 55 pages split in two that way (gaps 33-64 s, mostly 60-62 s);
+    // 75 s joins nearly all of them (MrBungle, 2026-12-23).
+    public double TimeoutSeconds { get; set; } = 75;
 
     public event Action<PagerMessage>? MessageReady;
 
