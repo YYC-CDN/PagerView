@@ -954,18 +954,18 @@ public sealed partial class MainForm : Form
         _theme.ApplyItems(_inputMenu.DropDownItems);
     }
 
+    // Rewritten 2026-12-23 for the current window (Channels button, FCC Search, Settings).
     private const string SetupHelp =
-        "WITH AN RTL-SDR DONGLE (no SDR# or audio cable needed)\n" +
-        "1. Close SDR# (only one program can use a dongle at a time). The USB driver SDR# uses (Zadig / WinUSB) is all PagerView needs.\n" +
-        "2. Input menu > pick the dongle, then Start (or F5).\n" +
-        "3. Click a FLEX signal on the waterfall to tune it (or drag the red tuning line). It turns green when FLEX frames are received.\n" +
-        "   Right-click the waterfall to decode extra channels at the same time. Mouse wheel zooms, dragging pans.\n" +
-        "4. Gain: start with Auto. If the ADC bar says overload, lower the gain. Bias-T powers an LNA or active antenna.\n" +
-        "5. Floor and Range set the waterfall colours. The Signal bar shows the tuned channel's signal-to-noise ratio.\n\n" +
-        "WITH SDR# AUDIO (sound card input)\n" +
-        "1. Send SDR# audio to a virtual cable (for example VB-Audio). NFM, bandwidth 16-25 kHz, squelch off, UNTICK \"Filter Audio\".\n" +
-        "2. Input menu > the cable (\"CABLE Output\"), then Start. Aim for 50-80% on the Signal bar; no Clipping on the monitor.\n\n" +
-        "If pages are being missed: File > Record what PagerView hears, let it run through some traffic, and send the file.";
+        "1. Plug in your RTL-SDR dongle. It needs the WinUSB driver (Zadig), the same one SDR# uses. Close SDR# first:\n" +
+        "    only one program can use a dongle at a time.\n\n" +
+        "2. Press Start (F5). The waterfall shows what the dongle hears.\n\n" +
+        "3. Pick what to decode: press Channels (Ctrl+K), add your pager frequencies and tick them. Every ticked\n" +
+        "    channel is decoded at the same time. Don't know your frequencies? FCC Search lists the paging licenses\n" +
+        "    near you, and Radio > Decode everything listens to every channel your dongles cover.\n\n" +
+        "4. Pages appear in the top list. Right-click a page to make a favorite or ignore rule; favorites also show in\n" +
+        "    the lower list. Search history (Ctrl+H) finds older pages.\n\n" +
+        "5. Everything else (gain, Bias-T for an LNA, alerts, themes, backups) is in Settings.\n\n" +
+        "More help and the FAQ: pagerview.com";
 
     private void LoadFilters()
     {
