@@ -28,6 +28,12 @@ public sealed class AppSettings
     public bool QuietWarnEmail { get; set; }
     public bool CarrierQuietWarn { get; set; } = true;
     public bool CarrierQuietEmail { get; set; }
+
+    // Phone and tablet view (0.10.11): a read-only web page on the home network.
+    public bool WebViewEnabled { get; set; }
+    public int WebViewPort { get; set; } = 8765;
+    // Secret part of the link (in the QR code) so other devices on the network can't just browse to it.
+    public string WebViewKey { get; set; } = "";
     // 0.10.10: Radio > FCC license search. Past searches, the state filter, active-only, and an optional
     // "lat, lon" to measure distance from (kept only in this settings file).
     public List<string> FccHistory { get; set; } = new();

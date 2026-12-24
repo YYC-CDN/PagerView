@@ -686,6 +686,7 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(new ToolStripMenuItem("Find in the lists...", null, (_, _) => ShowFind(), Keys.Control | Keys.F) { AutoToolTip = false, ToolTipText = "Jump to a page on screen by words, capcode, label or frequency. F3 finds the next one." });
         view.DropDownItems.Add(new ToolStripMenuItem("Find next", null, (_, _) => FindAgain(+1), Keys.F3));
         view.DropDownItems.Add(new ToolStripMenuItem("Find previous", null, (_, _) => FindAgain(-1), Keys.Shift | Keys.F3));
+        view.DropDownItems.Add(new ToolStripMenuItem("Phone and tablet view...", null, (_, _) => ShowWebViewWindow()) { AutoToolTip = false, ToolTipText = "See live pages on a phone or iPad on your home Wi-Fi: scan the QR code." });
         view.DropDownItems.Add(new ToolStripMenuItem("Search history...", null, (_, _) => ShowHistory(), Keys.Control | Keys.H) { AutoToolTip = false, ToolTipText = "Search every logged page by words, capcode, frequency and date, and export to CSV." });
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
@@ -814,6 +815,7 @@ public sealed partial class MainForm : Form
         }
         folders.DropDown.ShowItemToolTips = true;
         help.DropDownItems.Add(folders);
+        InitWebView();
         AddSetting("General", new SettingHeading("PagerView's folders"));
         for (int row = 0; row < folderList.Length; row += 3)
         {
@@ -1951,6 +1953,7 @@ public sealed partial class MainForm : Form
     private void OnTimer()
     {
         UpdateTitle();
+        UpdateWebView();
         _channelsButtonRefresh?.Invoke();
         CheckDongleStalls();
         CheckQuiet();
