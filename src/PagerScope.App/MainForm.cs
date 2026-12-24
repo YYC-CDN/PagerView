@@ -683,6 +683,9 @@ public sealed partial class MainForm : Form
         AddSetting("Display", SettingToggle.From(_autoScroll));
         view.DropDown.ShowItemToolTips = true;
         view.DropDownItems.Add(new ToolStripMenuItem("Statistics...", null, (_, _) => ShowStatistics(), Keys.Control | Keys.T));
+        view.DropDownItems.Add(new ToolStripMenuItem("Find in the lists...", null, (_, _) => ShowFind(), Keys.Control | Keys.F) { AutoToolTip = false, ToolTipText = "Jump to a page on screen by words, capcode, label or frequency. F3 finds the next one." });
+        view.DropDownItems.Add(new ToolStripMenuItem("Find next", null, (_, _) => FindAgain(+1), Keys.F3));
+        view.DropDownItems.Add(new ToolStripMenuItem("Find previous", null, (_, _) => FindAgain(-1), Keys.Shift | Keys.F3));
         view.DropDownItems.Add(new ToolStripMenuItem("Search history...", null, (_, _) => ShowHistory(), Keys.Control | Keys.H) { AutoToolTip = false, ToolTipText = "Search every logged page by words, capcode, frequency and date, and export to CSV." });
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
