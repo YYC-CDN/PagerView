@@ -141,7 +141,10 @@ public sealed partial class MainForm
         }
         var sb = new StringBuilder();
         sb.Append(",\"running\":").Append(_running ? "true" : "false");
-        sb.Append(",\"today\":").Append(today);
+        // Same number as Statistics (every page decoded today, kept across restarts), not just the pages in memory.
+        PageStats.Data sd = Stats.D;
+        int decodedToday = sd.Day == DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ? sd.PagesByHour.Sum() : today;
+        sb.Append(",\"today\":").Append(Math.Max(decodedToday, today));
         sb.Append(",\"last\":").Append(WebView.Json(last?.ToString("h:mm tt") ?? ""));
         AppendPages(sb, "fav", fav);
         AppendPages(sb, "all", all);
