@@ -406,17 +406,25 @@ public sealed class ChannelsForm : Form
         {
             return;
         }
-        if (_fcc != null && !_fcc.IsDisposed)
+        // The frequency picked in the list goes straight into the search.
+        string? mhz = _list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Text : null;
+        if (_fcc == null || _fcc.IsDisposed)
+        {
+            _fcc = FccSearchFactory((hz, name) =>
+            {
+                SaveToSettings?.Invoke(hz, name);
+                ShowSaved(hz, name);
+            });
+            _fcc.Show(this);
+        }
+        else
         {
             _fcc.Activate();
-            return;
         }
-        _fcc = FccSearchFactory((hz, name) =>
+        if (mhz != null && _fcc is FccSearchForm f)
         {
-            SaveToSettings?.Invoke(hz, name);
-            ShowSaved(hz, name);
-        });
-        _fcc.Show(this);
+            f.SearchFor(mhz);
+        }
     }
 
     // A frequency FCC Search just saved: rename its row, or add it (unticked) if it's new.

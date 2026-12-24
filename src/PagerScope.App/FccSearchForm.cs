@@ -334,6 +334,13 @@ public sealed class FccSearchForm : Form
     private static readonly Regex CallsignLike = new(@"^[A-Z]{1,3}[0-9][A-Z0-9]{0,4}$|^[A-Z]{3,4}[0-9]{2,3}$", RegexOptions.Compiled);
     private static readonly Regex Range = new(@"^\s*(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*$", RegexOptions.Compiled);
 
+    // Fills the search box and searches, e.g. for the frequency picked in Channels to decode (MrBungle, 2026-12-23).
+    public void SearchFor(string query)
+    {
+        _query.Text = query;
+        RunSearch(remember: true);
+    }
+
     private void RunSearch(bool remember)
     {
         string q = _query.Text.Trim();
