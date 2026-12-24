@@ -17,7 +17,7 @@ modern program for watching pager traffic, with the favorites and ignore rules P
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
 **New in 0.10.11:**
-- **Phone and tablet view.** Watch live pages on your phone or iPad over your home Wi-Fi. Scan a QR code and you're in, with nothing to install.
+- **Phone and tablet view.** Watch live pages on an iPhone, iPad or Android over your home Wi-Fi. Scan a QR code and you're in, with nothing to install.
 - **Better FLEX decoding.** PagerView now uses FLEX's own hidden checksums to repair damaged text pages, and to stop trusting guesses that don't add up.
 - **FCC Search, front and centre.** Find out who owns a paging frequency, where it transmits from and whether the license is still alive, straight from the FCC's own database. It now has its own button on the main window.
 
@@ -58,7 +58,7 @@ Each RTL-SDR covers about 2 MHz; the combined waterfall shows them side by side.
 
 ## Features
 
-### Phone and tablet view (new in 0.10.11)
+### Phone and tablet view: your pages on an iPhone, iPad or Android (new in 0.10.11)
 - **Your pages on any phone, iPad or other PC at home.** Open **Phone / Tablet** on the menu bar and scan the QR code with the camera. There's no app to install: it opens in the browser.
 - **Live:** new pages appear within a couple of seconds and glow briefly. On a tablet in landscape, Favorites are on the left and All pages on the right. On a phone they're two tabs.
 - **Tap a page** to read all of it with its capcode and frequency. Links in pages can be tapped, and a search box filters what's on screen.
