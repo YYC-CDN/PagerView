@@ -34,6 +34,8 @@ public sealed class PageStats
         public Dictionary<string, int> FreqDay { get; set; } = new();
         public Dictionary<string, int> FreqHour { get; set; } = new();
         public Dictionary<string, int> FreqShown { get; set; } = new();
+        // Text (alpha) pages per frequency today: [clean as received, repaired by the decoder, still damaged] (0.10.11).
+        public Dictionary<string, int[]> FreqText { get; set; } = new();
     }
 
     public static string FreqKey(double hz) => ((long)Math.Round(hz / 100.0) * 100).ToString(CultureInfo.InvariantCulture);
@@ -114,6 +116,15 @@ public sealed class PageStats
             if (hidden == null)
             {
                 Bump(D.FreqShown, fk);
+            }
+            if (m.Type == PageType.Alpha)
+            {
+                D.FreqText ??= new();
+                if (!D.FreqText.TryGetValue(fk, out int[]? q) || q.Length != 3)
+                {
+                    D.FreqText[fk] = q = new int[3];
+                }
+                q[m.HasErrors ? 2 : m.RepairedWords > 0 ? 1 : 0]++;
             }
         }
         if (m.HasErrors)

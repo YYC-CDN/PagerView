@@ -101,7 +101,7 @@ public sealed class StatisticsForm : Form
         var chartTitle = new Label { Text = "Pages per hour today", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
 
         // Frequencies today, busiest first, beside the hourly chart.
-        foreach (var (head, weight, right) in new[] { ("Frequency", 95, false), ("Name", 320, false), ("This hour", 60, true), ("Today", 60, true), ("Shown", 60, true), ("Share", 55, true) })
+        foreach (var (head, weight, right) in new[] { ("Frequency", 95, false), ("Name", 320, false), ("This hour", 60, true), ("Today", 60, true), ("Shown", 60, true), ("Share", 55, true), ("Text clean", 110, true) })
         {
             var col = new DataGridViewTextBoxColumn { HeaderText = head, FillWeight = weight, SortMode = DataGridViewColumnSortMode.NotSortable };
             if (right)
@@ -111,7 +111,9 @@ public sealed class StatisticsForm : Form
             _freqGrid.Columns.Add(col);
         }
         var tip2 = Tips.Fast();
-        tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.");
+        tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.\n" +
+            "Text clean = text pages today that came through whole (repaired ones included), and how many of those the decoder had to repair. " +
+            "A low figure means a weak signal: try the antenna, LNA or a different spot.");
         var freqTitle = new Label { Text = "Frequencies today (busiest first)", Dock = DockStyle.Top, Height = 22, Padding = new Padding(6, 4, 0, 0) };
         // Wider, and the divider can be dragged, so long frequency names fit (MrBungle, 2026-12-22).
         var freqPanel = new Panel { Dock = DockStyle.Right, Width = 760, Padding = new Padding(4, 0, 6, 6) };
@@ -222,6 +224,9 @@ public sealed class StatisticsForm : Form
             SetText(_freqGrid.Rows[i].Cells[3], t.ToString("N0"));
             SetText(_freqGrid.Rows[i].Cells[4], sh == 0 ? "-" : sh.ToString("N0"));
             SetText(_freqGrid.Rows[i].Cells[5], total == 0 ? "-" : (100.0 * t / total).ToString("0") + "%");
+            int[] tx = d.FreqText != null && d.FreqText.TryGetValue(key, out int[]? q) && q.Length == 3 ? q : new int[3];
+            int all = tx[0] + tx[1] + tx[2];
+            SetText(_freqGrid.Rows[i].Cells[6], all == 0 ? "-" : $"{100.0 * (tx[0] + tx[1]) / all:0}%" + (tx[1] > 0 ? $" ({tx[1]} fixed)" : ""));
             _bold ??= new Font(_freqGrid.Font, FontStyle.Bold);
             Font? want = i == 0 ? _bold : null;
             if (_freqGrid.Rows[i].DefaultCellStyle.Font != want)
