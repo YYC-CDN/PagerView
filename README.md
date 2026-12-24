@@ -235,7 +235,7 @@ Built by a radio hobbyist in Canada.
 
 ## License
 
-Copyright © 2026 MrBungle. Not the band—me. Though the band powers this project.
+Copyright © 2026 MrBungle. Not the band—me. Though the band powers this project along with heavy crushing riffs that involve being tuned down and Open E.
 
 PagerView is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License version 3](LICENSE) (or, at your option, any later version).
