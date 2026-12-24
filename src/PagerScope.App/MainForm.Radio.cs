@@ -355,6 +355,11 @@ public sealed partial class MainForm
         tips.SetToolTip(channels, "Pick which frequencies to decode, and add, rename or delete them (Ctrl+K)");
         channels.Click += (_, _) => PickChannels();
         strip.Controls.Add(channels);
+        // MrBungle, 2026-12-23: FCC Search is a headline feature, so it gets its own button too.
+        var fcc = new Button { Text = "FCC Search", AutoSize = true, Height = 24, Margin = new Padding(4, 8, 0, 0), Padding = new Padding(6, 0, 6, 0) };
+        tips.SetToolTip(fcc, "Who owns a paging frequency, where it transmits from, and whether the license is still active (Ctrl+Shift+F)");
+        fcc.Click += (_, _) => ShowFccSearch();
+        strip.Controls.Add(fcc);
         // Shown when more than one dongle is running: picks the dongle the waterfall and meters show.
         tips.SetToolTip(_dongleView, "Which dongle the waterfall, gain slider and meters show");
         _dongleView.SelectedIndexChanged += (_, _) => OnDongleViewPicked();
