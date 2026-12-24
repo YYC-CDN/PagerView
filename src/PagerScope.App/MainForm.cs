@@ -1329,8 +1329,8 @@ public sealed partial class MainForm : Form
         _showLabel.Checked = _settings.ShowLabel;
         _showHidden.Checked = _settings.ShowHidden;
         _showScope.Checked = _settings.ShowScope;
-        // The waterfall is always shown when PagerView opens (MrBungle, 2026-12-11); View > Show the waterfall hides it for this session.
-        _showRadio.Checked = true;
+        // F9 / View > Show the waterfall is remembered across restarts (MrBungle, 2026-12-23; it used to always come back).
+        _showRadio.Checked = _settings.ShowRadio;
         _showFrequency.Checked = _settings.ShowFrequency;
         _showFreqName.Checked = _settings.ShowFrequencyName;
         _log.Folder = _settings.LogFolder;

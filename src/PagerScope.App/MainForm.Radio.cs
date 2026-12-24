@@ -217,7 +217,15 @@ public sealed partial class MainForm
             v.ChannelMonitorRequested += SetMonitor;
             v.TuneRequested += Tune;
         }
-        _showRadio.CheckedChanged += (_, _) => UpdateRadioVisibility();
+        _showRadio.CheckedChanged += (_, _) =>
+        {
+            UpdateRadioVisibility();
+            if (_settings.ShowRadio != _showRadio.Checked)
+            {
+                _settings.ShowRadio = _showRadio.Checked;
+                _settings.Save();
+            }
+        };
         UpdateMarkers();
     }
 
