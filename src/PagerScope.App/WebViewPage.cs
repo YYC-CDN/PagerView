@@ -30,8 +30,11 @@ header{background:#0a0e12;border-bottom:1px solid #29323c;padding:12px 16px;disp
 .dot{width:9px;height:9px;border-radius:50%;background:currentColor}
 .sub{font-size:14px;color:#93a1b0;width:100%;display:flex;gap:16px}
 .sub b{color:#e6edf3}
-#chans{display:flex;gap:8px;padding:10px 16px;overflow-x:auto;border-bottom:1px solid #29323c;-webkit-overflow-scrolling:touch}
-.chan{flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 12px;border-radius:10px;font-size:14px;background:#171d24;color:#e6edf3;border:1px solid transparent;font:inherit;font-size:14px}
+#chans{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid #29323c;max-height:30vh;overflow-y:auto}
+header,#chans,.bar,.find,footer,#lost{flex-shrink:0}
+html,body{overflow-x:hidden}
+.page,.msg,.top{min-width:0;max-width:100%}
+.chan{flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 10px;border-radius:10px;font-size:14px;background:#171d24;color:#e6edf3;border:1px solid transparent;font:inherit;font-size:14px}
 .chan.on{border-color:#7cc4ff;background:#132233}
 .chan .n{font-weight:600}
 .chan .dot{color:#4fd08a}
@@ -166,12 +169,21 @@ function render() {
   $("last").textContent = data.last || "-";
   const cb = $("chans");
   cb.replaceChildren();
-  for (const c of data.channels) {
+  // Busiest first; channels with nothing in the last hour (and not flagged quiet) fold into one "+N idle" chip.
+  const busy = data.channels.filter(c => c.count > 0 || c.quiet || c.f === chan).sort((a, b) => b.count - a.count);
+  const idle = data.channels.length - busy.length;
+  for (const c of busy) {
     const b = el("button", "chan" + (c.quiet ? " quiet" : "") + (chan === c.f ? " on" : ""));
     b.append(el("span", "dot"), el("span", "", c.name), el("span", "n", c.quiet ? c.count + " · quiet" : String(c.count)));
     b.title = "Pages in the last hour. Tap to show only this channel.";
     b.addEventListener("click", () => { chan = chan === c.f ? null : c.f; render(); });
     cb.append(b);
+  }
+  if (idle > 0) {
+    const i = el("span", "chan", "+" + idle + " idle");
+    i.style.color = "#93a1b0";
+    i.title = "Channels with no pages in the last hour";
+    cb.append(i);
   }
   renderList($("listFav"), data.fav);
   renderList($("listAll"), data.all);
