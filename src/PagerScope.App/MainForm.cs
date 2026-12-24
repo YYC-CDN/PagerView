@@ -793,6 +793,33 @@ public sealed partial class MainForm : Form
         help.DropDownItems.Add("PagerView on GitHub (news, issues, source)", null, (_, _) => OpenUrl("https://github.com/" + Updater.Repo));
         // MrBungle, 2026-12-22: handy for finding which tower a paging frequency comes from.
         help.DropDownItems.Add("AntennaSearch.com (find towers and antennas near you)", null, (_, _) => OpenUrl("https://www.antennasearch.com/"));
+        // MrBungle, 2026-12-23: one click to each folder PagerView keeps files in.
+        var folders = new ToolStripMenuItem("PagerView's folders");
+        string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PagerView");
+        var folderList = new (string, Func<string>)[]
+        {
+            ("Program (PagerView.exe)", () => AppContext.BaseDirectory.TrimEnd('\\')),
+            ("Settings, favorites and rules", () => appData),
+            ("Page logs", () => _log.Folder),
+            ("Recordings", () => Path.Combine(_log.Folder, "recordings")),
+            ("Backups", () => Backup.BackupFolder),
+            ("FCC license data", () => FccData.Folder),
+        };
+        foreach ((string label, Func<string> path) in folderList)
+        {
+            var item = new ToolStripMenuItem(label) { AutoToolTip = false };
+            item.Click += (_, _) => OpenFolder(path());
+            folders.DropDownItems.Add(item);
+            folders.DropDownOpening += (_, _) => item.ToolTipText = path();
+        }
+        folders.DropDown.ShowItemToolTips = true;
+        help.DropDownItems.Add(folders);
+        AddSetting("General", new SettingHeading("PagerView's folders"));
+        for (int row = 0; row < folderList.Length; row += 3)
+        {
+            AddSetting("General", new SettingButtons("", null, folderList.Skip(row).Take(3)
+                .Select(f => ((Func<string>)(() => f.Item1), (Action)(() => OpenFolder(f.Item2())))).ToArray()));
+        }
         help.DropDownItems.Add(new ToolStripSeparator());
         var diag = new ToolStripMenuItem("Write a troubleshooting log") { CheckOnClick = true };
         diag.CheckedChanged += (_, _) =>
@@ -2701,6 +2728,19 @@ public sealed partial class MainForm : Form
         catch (Exception ex)
         {
             MessageBox.Show(this, "Could not open " + url + "\n" + ex.Message, Text);
+        }
+    }
+
+    private void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not open " + folder + "\n" + ex.Message, Text);
         }
     }
 
