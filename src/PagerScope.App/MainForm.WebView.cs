@@ -143,19 +143,6 @@ public sealed partial class MainForm
         sb.Append(",\"running\":").Append(_running ? "true" : "false");
         sb.Append(",\"today\":").Append(today);
         sb.Append(",\"last\":").Append(WebView.Json(last?.ToString("h:mm tt") ?? ""));
-        sb.Append(",\"channels\":[");
-        DateTime hourAgo = DateTime.UtcNow.AddHours(-1);
-        bool firstCh = true;
-        foreach (double hz in _settings.Channels.OrderBy(h => h))
-        {
-            long k = ChannelKey(hz);
-            int count = _carrierPages.TryGetValue(k, out Queue<DateTime>? q) ? q.Count(t => t >= hourAgo) : 0;
-            if (!firstCh) sb.Append(',');
-            firstCh = false;
-            sb.Append("{\"f\":").Append(WebView.Json(k.ToString())).Append(",\"name\":").Append(WebView.Json(ChannelName(hz)))
-              .Append(",\"count\":").Append(count).Append(",\"quiet\":").Append(_carrierQuiet.Contains(k) ? "true" : "false").Append('}');
-        }
-        sb.Append(']');
         AppendPages(sb, "fav", fav);
         AppendPages(sb, "all", all);
         string body = sb.ToString();
