@@ -39,6 +39,58 @@ public sealed class FccSearchForm : Form
     private readonly Label _empty = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false, Font = new Font("Segoe UI", 10f) };
     private List<(FccRecord Rec, double Miles)> _shown = new();
 
+    // MrBungle, 2026-12-23: a faint transmitter tower sending out waves fills the empty window,
+    // above the "Type a frequency..." hint. Drawn, not an image, so it stays sharp at any size.
+    private static void DrawTower(Graphics g, Rectangle area)
+    {
+        int room = area.Height / 2 - 30; // space above the centred hint text
+        if (room < 80 || area.Width < 160)
+        {
+            return;
+        }
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float h = Math.Min((room - 10) / 1.32f, 260); // the outer wave reaches 0.3 h above the tower
+        float cx = area.Width / 2f;
+        float top = area.Height / 2f - 30 - h;
+        float baseY = top + h;
+        float half = h * 0.22f;
+        Color c = Color.FromArgb(102, 0x4F, 0xD0, 0x8A); // PagerView green, 40%
+        using var pen = new Pen(c, Math.Max(2f, h / 110f)) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
+        using var thin = new Pen(c, Math.Max(1.2f, h / 200f));
+        float mastTop = top + h * 0.18f;
+        // Legs of the lattice tower.
+        g.DrawLine(pen, cx - half, baseY, cx, mastTop);
+        g.DrawLine(pen, cx + half, baseY, cx, mastTop);
+        // Cross bracing.
+        int bays = 5;
+        for (int i = 0; i < bays; i++)
+        {
+            float y0 = baseY - (baseY - mastTop) * i / bays;
+            float y1 = baseY - (baseY - mastTop) * (i + 1) / bays;
+            float w0 = half * (1 - (float)i / bays);
+            float w1 = half * (1 - (float)(i + 1) / bays);
+            g.DrawLine(thin, cx - w0, y0, cx + w1, y1);
+            g.DrawLine(thin, cx + w0, y0, cx - w1, y1);
+            g.DrawLine(thin, cx - w1, y1, cx + w1, y1);
+        }
+        // Antenna whip and the beacon at the top.
+        g.DrawLine(pen, cx, mastTop, cx, top + h * 0.04f);
+        float r = Math.Max(3f, h / 40f);
+        using (var dot = new SolidBrush(c))
+        {
+            g.FillEllipse(dot, cx - r, top + h * 0.04f - r, 2 * r, 2 * r);
+        }
+        // Radio waves on both sides.
+        float wy = top + h * 0.04f;
+        for (int i = 1; i <= 3; i++)
+        {
+            float rr = h * 0.1f * i;
+            using var wave = new Pen(Color.FromArgb(102 - 22 * (i - 1), c), pen.Width);
+            g.DrawArc(wave, cx - rr, wy - rr, 2 * rr, 2 * rr, -40, 80);
+            g.DrawArc(wave, cx - rr, wy - rr, 2 * rr, 2 * rr, 140, 80);
+        }
+    }
+
     public FccSearchForm(AppSettings settings, Theme theme, Action<double, string> saveFrequency)
     {
         _settings = settings;
@@ -162,6 +214,7 @@ public sealed class FccSearchForm : Form
         gridHost.Controls.Add(_grid);
         gridHost.Controls.Add(_empty);
         _empty.BringToFront();
+        _empty.Paint += (_, e) => DrawTower(e.Graphics, _empty.ClientRectangle);
 
         Controls.Add(gridHost);
         Controls.Add(_status);
