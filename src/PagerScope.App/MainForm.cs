@@ -1951,6 +1951,7 @@ public sealed partial class MainForm : Form
     private void OnTimer()
     {
         UpdateTitle();
+        _channelsButtonRefresh?.Invoke();
         CheckDongleStalls();
         CheckQuiet();
         CheckCarrierQuiet();

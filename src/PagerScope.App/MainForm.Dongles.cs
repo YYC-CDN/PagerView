@@ -1089,6 +1089,18 @@ public sealed partial class MainForm
     // Tick saved frequencies to decode them all at once; wide sets are split across the dongles.
     private void PickChannels()
     {
+        try
+        {
+            PickChannelsCore();
+        }
+        finally
+        {
+            _channelsButtonRefresh?.Invoke();
+        }
+    }
+
+    private void PickChannelsCore()
+    {
         using var form = new ChannelsForm(_settings.SavedFrequencies, _settings.Channels, _settings.SdrSampleRate, DongleCountForPlan(), _theme);
         form.FccSearchFactory = save => new FccSearchForm(_settings, _theme, save);
         form.SaveToSettings = (hz, name) =>

@@ -323,14 +323,8 @@ public sealed partial class MainForm
         _freqDisplay.Margin = new Padding(0, 0, 4, 0);
         _freqDisplay.FrequencyEntered += hz => Tune(hz);
         strip.Controls.Add(_freqDisplay);
-        var save = new Button { Text = "+", Width = 26, Height = 24, Margin = new Padding(2, 8, 0, 0), Padding = new Padding(0) };
-        var delete = new Button { Text = "\u00d7", Width = 26, Height = 24, Margin = new Padding(2, 8, 0, 0), Padding = new Padding(0) };
         var tips = Tips.Fast();
         tips.SetToolTip(_freqDisplay, "Mouse wheel over a digit to step it, or click and type a frequency then Enter");
-        tips.SetToolTip(save, "Save this frequency");
-        tips.SetToolTip(delete, "Delete the selected saved frequency");
-        save.Click += (_, _) => SaveFrequency();
-        delete.Click += (_, _) => DeleteSavedFrequency();
         _savedFreqs.Margin = new Padding(2, 9, 0, 0);
         _savedFreqs.Width = 240;
         // The drop-down list is as wide as the longest saved name, so labels aren't cut off.
@@ -343,11 +337,22 @@ public sealed partial class MainForm
             }
             _savedFreqs.DropDownWidth = Math.Min(widest, 600);
         };
-        strip.Controls.Add(_savedFreqs);
-        strip.Controls.Add(save);
-        strip.Controls.Add(delete);
-        var channels = new Button { Text = "Channels...", AutoSize = true, Height = 24, Margin = new Padding(8, 8, 0, 0) };
-        tips.SetToolTip(channels, "Pick which saved frequencies to decode at the same time (Ctrl+K)");
+        // MrBungle, 2026-12-23: the Saved frequencies box and its + / x buttons are gone from the strip.
+        // Everything is decoded at once, so the Channels button is the main control; saving, renaming
+        // and deleting frequencies happen in the Channels window. (The box still exists, unseen, for old code paths.)
+        var channels = new Button { AutoSize = true, Height = 24, Margin = new Padding(8, 8, 0, 0), Font = new Font(Font, FontStyle.Bold), Padding = new Padding(6, 0, 6, 0) };
+        void ShowCount()
+        {
+            int n = _settings.Channels.Count;
+            string text = n == 0 ? "Channels: none ticked" : $"Channels: {n} decoding";
+            if (channels.Text != text)
+            {
+                channels.Text = text;
+            }
+        }
+        ShowCount();
+        _channelsButtonRefresh = ShowCount;
+        tips.SetToolTip(channels, "Pick which frequencies to decode, and add, rename or delete them (Ctrl+K)");
         channels.Click += (_, _) => PickChannels();
         strip.Controls.Add(channels);
         // Shown when more than one dongle is running: picks the dongle the waterfall and meters show.
@@ -359,6 +364,7 @@ public sealed partial class MainForm
     }
 
     private FlowLayoutPanel? _freqStrip;
+    private Action? _channelsButtonRefresh;
 
     // Radio menu: the settings that used to crowd the left-hand box.
     private EventHandler? _autoGainMenuSync;
@@ -451,8 +457,7 @@ public sealed partial class MainForm
         radio.DropDownItems.Add(new ToolStripSeparator());
         radio.DropDownItems.Add(new ToolStripMenuItem("Go to frequency...", null, (_, _) => GoToFrequency(), Keys.Control | Keys.G));
         radio.DropDownItems.Add("Save this frequency...", null, (_, _) => SaveFrequency());
-        radio.DropDownItems.Add("Rename the selected saved frequency...", null, (_, _) => RenameSavedFrequency());
-        radio.DropDownItems.Add("Delete the selected saved frequency", null, (_, _) => DeleteSavedFrequency());
+        radio.DropDownItems.Add("Rename or delete saved frequencies...", null, (_, _) => PickChannels());
         radio.DropDownItems.Add(new ToolStripSeparator());
         AddSetting("Radio", new SettingHeading("Dongle"));
         AddSetting("Radio", new SettingToggle("Restart a dongle that stops sending data",
