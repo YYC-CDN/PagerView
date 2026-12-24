@@ -683,6 +683,7 @@ public sealed partial class MainForm : Form
         AddSetting("Display", SettingToggle.From(_autoScroll));
         view.DropDown.ShowItemToolTips = true;
         view.DropDownItems.Add(new ToolStripMenuItem("Statistics...", null, (_, _) => ShowStatistics(), Keys.Control | Keys.T));
+        view.DropDownItems.Add(new ToolStripMenuItem("Search history...", null, (_, _) => ShowHistory(), Keys.Control | Keys.H) { AutoToolTip = false, ToolTipText = "Search every logged page by words, capcode, frequency and date, and export to CSV." });
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("Clear the messages list (top)", null, (_, _) => ClearList(favorites: false), Keys.Control | Keys.Delete));
         view.DropDownItems.Add("Clear the favorites list (bottom)", null, (_, _) => ClearList(favorites: true));
@@ -2725,6 +2726,21 @@ public sealed partial class MainForm : Form
         _statsForm = new StatisticsForm(Stats, _theme, _settings, _log.Folder,
             hz => _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name))?.Name ?? "");
         _statsForm.Show(this);
+    }
+
+    // View > Search history... (Ctrl+H): searches the daily page logs.
+    private HistoryForm? _historyForm;
+
+    private void ShowHistory()
+    {
+        if (_historyForm is { IsDisposed: false })
+        {
+            _historyForm.Activate();
+            return;
+        }
+        _historyForm = new HistoryForm(_log.Folder, _theme, _settings.SavedFrequencies,
+            hz => _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name))?.Name ?? "");
+        _historyForm.Show(this);
     }
 
     private bool _closing;
