@@ -715,14 +715,18 @@ public sealed partial class MainForm : Form
         excl.Click += (_, _) => SetFavoriteSound("");
         sound.DropDownItems.Add(disamb);
         sound.DropDownItems.Add(excl);
-        sound.DropDownItems.Add("Choose a .wav file...", null, (_, _) =>
+        var pickWin = new ToolStripMenuItem("Pick a Windows sound...", null, (_, _) => PickWindowsSound());
+        sound.DropDownItems.Add(pickWin);
+        var chooseWav = new ToolStripMenuItem("Choose a .wav file of your own...");
+        sound.DropDownItems.Add(chooseWav);
+        chooseWav.Click += (_, _) =>
         {
-            using var dlg = new OpenFileDialog { Filter = "Sound files (*.wav)|*.wav", InitialDirectory = @"C:\Windows\Media" };
+            using var dlg = new OpenFileDialog { Filter = "Sound files (*.wav)|*.wav", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) };
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
                 SetFavoriteSound(dlg.FileName);
             }
-        });
+        };
         sound.DropDownItems.Add(new ToolStripSeparator());
         sound.DropDownItems.Add("Play it", null, (_, _) => PlayFavoriteSound());
         sound.DropDownOpening += (_, _) =>
@@ -730,20 +734,28 @@ public sealed partial class MainForm : Form
             disamb.Enabled = File.Exists(DisambiguationWav);
             disamb.Checked = string.Equals(_settings.FavoriteSound, DisambiguationWav, StringComparison.OrdinalIgnoreCase) && disamb.Enabled;
             excl.Checked = !disamb.Checked && (_settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound));
+            bool other = !disamb.Checked && !excl.Checked;
+            bool inWindows = _settings.FavoriteSound.StartsWith(WindowsMedia + "\\", StringComparison.OrdinalIgnoreCase);
+            pickWin.Checked = other && inWindows;
+            chooseWav.Checked = other && !inWindows;
+            pickWin.Text = pickWin.Checked ? $"Pick a Windows sound... ({Path.GetFileNameWithoutExtension(_settings.FavoriteSound)})" : "Pick a Windows sound...";
         };
-        AddSetting("Alerts", new SettingChoice("Favorite sound", null, new[] { "Speech Disambiguation (Windows)", "Windows exclamation", "A .wav file of your own..." },
+        AddSetting("Alerts", new SettingChoice("Favorite sound", null, new[] { "Speech Disambiguation (Windows)", "Windows exclamation", "Another Windows sound...", "A .wav file of your own..." },
             () => string.Equals(_settings.FavoriteSound, DisambiguationWav, StringComparison.OrdinalIgnoreCase) && File.Exists(DisambiguationWav) ? 0
-                : _settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound) ? 1 : 2,
+                : _settings.FavoriteSound.Length == 0 || !File.Exists(_settings.FavoriteSound) ? 1
+                : _settings.FavoriteSound.StartsWith(WindowsMedia + "\\", StringComparison.OrdinalIgnoreCase) ? 2 : 3,
             i =>
             {
                 if (i == 0) SetFavoriteSound(DisambiguationWav);
                 else if (i == 1) SetFavoriteSound("");
-                else sound.DropDownItems[2].PerformClick();
+                else if (i == 2) PickWindowsSound();
+                else chooseWav.PerformClick();
             }));
         AddSetting("Alerts", new SettingButtons("", null, new (Func<string>, Action)[]
         {
             (() => "Play it", PlayFavoriteSound),
-            (() => "Choose a .wav file...", () => sound.DropDownItems[2].PerformClick()),
+            (() => "Pick a Windows sound...", PickWindowsSound),
+            (() => "Choose a .wav file...", () => chooseWav.PerformClick()),
         }));
         AddSetting("Alerts", new SettingHeading("Nothing decoded"));
         int[] quietSteps = { 0, 15, 30, 60, 120 };
