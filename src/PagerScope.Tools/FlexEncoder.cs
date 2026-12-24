@@ -53,12 +53,20 @@ public static class FlexEncoder
                 {
                     chars.Add(0x03);
                 }
+                // S: the characters (fill left out) add up to 127. K: header and body add up to 1023.
+                chars[0] = (127 - chars.Skip(1).Where(ch => ch != 0 && ch != 3).Sum()) & 127;
                 int start = next;
                 words[next++] = (3u << 11); // header: fragment 3 (complete), not continued
                 for (int k = 0; k < chars.Count; k += 3)
                 {
                     words[next++] = (uint)(chars[k] | chars[k + 1] << 7 | chars[k + 2] << 14);
                 }
+                uint rest = 0;
+                for (int w = start; w < next; w++)
+                {
+                    rest += AlphaCheck.Contribution(words[w], w == start);
+                }
+                words[start] |= (1023u - rest) & 1023u;
                 int length = next - start;
                 vector = WithChecksum((5u << 4) | ((uint)start << 7) | ((uint)length << 14));
             }

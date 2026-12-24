@@ -405,7 +405,7 @@ public sealed class FlexDecoder
             }
             uint viw = value[j];
             int type = (int)((viw >> 4) & 7);
-            var ctx = new PageContext(value, ok, fixedBits, repaired, j, longAddress, protocol, capcode, name);
+            var ctx = new PageContext(value, ok, fixedBits, repaired, j, longAddress, protocol, capcode, name, tx, _phaseRel[index]);
             switch (type)
             {
                 case 5:
@@ -433,7 +433,7 @@ public sealed class FlexDecoder
         }
     }
 
-    private readonly record struct PageContext(uint[] Value, bool[] Ok, int[] FixedBits, bool[] Repaired, int Vector, bool LongAddress, string Protocol, long Capcode, char Phase);
+    private readonly record struct PageContext(uint[] Value, bool[] Ok, int[] FixedBits, bool[] Repaired, int Vector, bool LongAddress, string Protocol, long Capcode, char Phase, uint[] Tx, float[][] Rel);
 
     private void EmitAlpha(PageContext c, uint viw, bool secure)
     {
@@ -447,6 +447,10 @@ public sealed class FlexDecoder
         if (length < 1 || end >= PhaseWords || headerIndex >= PhaseWords || end < first - 1)
         {
             return;
+        }
+        if (ChecksumRepair && !secure)
+        {
+            CheckAlpha(c, headerIndex, first, end);
         }
         uint header = c.Value[headerIndex];
         int fragment = (int)((header >> 11) & 3);
@@ -488,6 +492,19 @@ public sealed class FlexDecoder
         }
         string flag = continued == 1 ? "F" : fragment == 3 ? "K" : "C";
         Emit(c, secure ? PageType.Binary : PageType.Alpha, TextUtil.TrimTrailingControl(sb.ToString()), errors, fixedBits, "frag " + flag, secure ? -1 : fragment, continued == 1, soft);
+    }
+
+    // Checksum-checked repair of an alpha fragment (see AlphaCheck). PAGERSCOPE_KCHECK=0 turns it off for tests.
+    public static bool ChecksumRepair = Environment.GetEnvironmentVariable("PAGERSCOPE_KCHECK") != "0";
+
+    private static void CheckAlpha(PageContext c, int headerIndex, int first, int end)
+    {
+        var idx = new List<int> { headerIndex };
+        for (int w = first; w <= end; w++)
+        {
+            idx.Add(w);
+        }
+        AlphaCheck.Repair(idx, c.Tx, c.Rel, c.Value, c.Ok, c.Repaired, c.FixedBits);
     }
 
     private void EmitNumeric(PageContext c, uint viw, bool numbered)

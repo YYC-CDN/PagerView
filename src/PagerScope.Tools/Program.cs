@@ -53,6 +53,7 @@ switch (args[0])
         }
         Console.Error.WriteLine($"{count} messages before flush");
         hub.Flush();
+        Console.Error.WriteLine($"K check: matched {AlphaCheck.Matched}, repaired {AlphaCheck.Repaired}, failed {AlphaCheck.Failed}, ambiguous {AlphaCheck.Ambiguous}, skipped {AlphaCheck.Skipped}");
         Console.Error.WriteLine($"{count} messages from {samples.Length / (double)rate:F1} s at {rate} Hz");
         return 0;
     }
@@ -236,6 +237,13 @@ switch (args[0])
         Console.WriteLine($"{flagged} of {total} flagged");
         return 0;
     }
+    case "kstress":
+        foreach (string sg in args[1].Split(','))
+        {
+            AlphaCheck.Matched = AlphaCheck.Repaired = AlphaCheck.RepairedTwoBit = AlphaCheck.Failed = AlphaCheck.Ambiguous = AlphaCheck.Skipped = 0;
+            KStress.Run(int.Parse(Opt("--count", "3000")), double.Parse(sg, CultureInfo.InvariantCulture), int.Parse(Opt("--seed", "1")));
+        }
+        return 0;
     case "selftest":
         return SelfTest.Run();
     default:
