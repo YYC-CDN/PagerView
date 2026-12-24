@@ -601,7 +601,10 @@ public sealed partial class MainForm
     }
 
     // Look up paging licenses by frequency, callsign or name in the FCC's own database (downloaded on request).
-    private void ShowFccSearch()
+    private void ShowFccSearch() => ShowFccSearch(null, null);
+
+    // query: search for it as soon as the window is up (Statistics right-click, MrBungle 2026-12-24).
+    private void ShowFccSearch(string? query, IWin32Window? owner)
     {
         using var form = new FccSearchForm(_settings, _theme, (hz, name) =>
         {
@@ -611,7 +614,11 @@ public sealed partial class MainForm
             RefreshFreqCells();
             _statusText.Text = $"Saved {hz / 1e6:0.0000} MHz as {name}";
         });
-        form.ShowDialog(this);
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            form.Shown += (_, _) => form.SearchFor(query);
+        }
+        form.ShowDialog(owner ?? this);
     }
 
     private void DeleteSavedFrequency()

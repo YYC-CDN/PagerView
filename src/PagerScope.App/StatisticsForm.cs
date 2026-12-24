@@ -44,6 +44,9 @@ public sealed class StatisticsForm : Form
     // The frequency picked in the table, or null for all of them: the chart shows just that one (MrBungle, 2026-12-23).
     // Click a row to pick it, click it again to go back to all frequencies.
     private string? PickedFreqKey;
+
+    // Right-click a frequency > Look it up in FCC Search (MrBungle, 2026-12-24). Gets the MHz text, e.g. "929.9375".
+    public Action<string>? FccLookup { get; set; }
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
 
     public StatisticsForm(PageStats stats, Theme theme, AppSettings settings, string logFolder, Func<double, string> nameOf)
@@ -126,6 +129,25 @@ public sealed class StatisticsForm : Form
             PickedFreqKey = key == PickedFreqKey ? null : key;
             ShowPicked();
             _chart.Invalidate();
+        };
+        var freqMenu = new ContextMenuStrip();
+        var lookUp = new ToolStripMenuItem("Look it up in FCC Search", null, (_, _) =>
+        {
+            if (_freqGrid.CurrentRow is DataGridViewRow r && r.Cells[0].Value is string mhz && mhz.Length > 0)
+            {
+                FccLookup?.Invoke(mhz);
+            }
+        }) { Font = new Font(freqMenu.Font, FontStyle.Bold) };
+        freqMenu.Items.Add(lookUp);
+        freqMenu.Opening += (_, e) => e.Cancel = FccLookup == null || _freqGrid.CurrentRow == null;
+        _freqGrid.ContextMenuStrip = freqMenu;
+        // Right-click picks the row under the mouse first, so the menu acts on that frequency.
+        _freqGrid.CellMouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
+            {
+                _freqGrid.CurrentCell = _freqGrid.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
+            }
         };
         var tip2 = Tips.Fast();
         tip2.SetToolTip(_freqGrid, "Today = every page decoded on that frequency, shown or hidden. Shown = pages that made it to your list.\n" +

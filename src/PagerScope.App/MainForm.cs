@@ -2799,6 +2799,8 @@ public sealed partial class MainForm : Form
         }
         _statsForm = new StatisticsForm(Stats, _theme, _settings, _log.Folder,
             hz => _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name))?.Name ?? "");
+        StatisticsForm stats = _statsForm;
+        stats.FccLookup = mhz => ShowFccSearch(mhz, stats);
         _statsForm.Show(this);
     }
 
