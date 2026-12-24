@@ -2019,6 +2019,7 @@ public sealed partial class MainForm : Form
         UpdateWebView();
         _channelsButtonRefresh?.Invoke();
         CheckDongleStalls();
+        CheckOverload();
         CheckQuiet();
         CheckCarrierQuiet();
         _stats?.Roll(DateTime.Now);

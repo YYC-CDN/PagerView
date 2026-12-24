@@ -472,6 +472,11 @@ public sealed partial class MainForm
             + "plugging it back in, and keeps trying if it doesn't come back. Each restart is noted in Documents\\PagerView\\dongle-log.txt.",
             () => _settings.RecoverDongles, v => { _settings.RecoverDongles = v; _settings.Save(); }));
         AddSetting("Radio", SettingToggle.From(_autoGain, "The dongle's own gain control. Untick to set the gain with the Gain slider."));
+        AddSetting("Radio", new SettingToggle("Turn the gain down when the dongle is overloaded",
+            "Very close to a strong transmitter the ADC bar goes red (overload) and pages get garbled. When it stays red for 3 seconds, "
+            + "PagerView lowers that dongle's gain one step (switching Auto gain to a fixed gain first) until it's out of the red. "
+            + "Each change is noted in Documents\\PagerView\\dongle-log.txt.",
+            () => _settings.OverloadBackoff, v => { _settings.OverloadBackoff = v; _settings.Save(); }));
         var digitalAgc = new ToolStripMenuItem("Extra digital gain (RTL AGC)")
         {
             CheckOnClick = true,

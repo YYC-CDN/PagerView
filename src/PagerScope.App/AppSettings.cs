@@ -22,6 +22,8 @@ public sealed class AppSettings
     public bool TidyEmailPages { get; set; } = true;
     // 0.10.8: restart the radio when a dongle stops sending samples (PDW 5.5.3-style receiver recovery). On by default.
     public bool RecoverDongles { get; set; } = true;
+    // 0.10.12: lower a dongle's gain a step at a time while its ADC stays in the red (overload). On by default.
+    public bool OverloadBackoff { get; set; } = true;
     // 0.10.10: warn when nothing at all has been decoded for this many minutes while listening (0 = off), e.g. a dead
     // antenna or LNA, which still sends noise so receiver recovery can't see it. Optionally as an email/text alert too.
     public int QuietWarnMinutes { get; set; } = 30;
