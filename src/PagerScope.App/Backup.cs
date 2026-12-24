@@ -19,7 +19,7 @@ internal static class Backup
     private const string ExternalRules = "rules-file.ini";
     private const string Marker = "pagerview-backup.txt";
 
-    public static string DefaultName(string what = "backup") => $"PagerView-{what}-{DateTime.Now:yyyy-MM-dd-HHmm}.zip";
+    public static string DefaultName(string what = "manual") => $"PagerView-{what}-{DateTime.Now:yyyy-MM-dd-HHmm}.zip";
 
     // Returns how many files went in.
     public static int Create(string zipPath, string filtersPath)
