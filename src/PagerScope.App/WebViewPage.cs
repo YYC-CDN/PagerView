@@ -58,6 +58,15 @@ main{flex-grow:1;display:flex;gap:16px;padding:0 16px 16px;min-height:0}
 .empty{color:#93a1b0;font-size:15px;padding:24px 0;text-align:center}
 footer{padding:8px 16px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:#93a1b0;text-align:center;border-top:1px solid #29323c}
 #lost{display:none;background:#5a2a12;color:#fff;text-align:center;padding:8px;font-size:14px}
+/* Phones: the whole page scrolls like a normal web page, so Safari can slide its toolbar away and the pages fill
+   the screen to the bottom (MrBungle, 2026-12-24: a fixed-height layout left an empty strip in iPhone Safari). */
+@media (max-width:899px){
+  html,body{height:auto;overflow-x:clip}
+  body{height:auto;min-height:100vh;min-height:100dvh}
+  header{position:sticky;top:0;z-index:5;padding-top:calc(12px + env(safe-area-inset-top));margin-top:calc(-1 * env(safe-area-inset-top))}
+  main{flex-grow:1;display:block}
+  .col{overflow:visible}
+}
 @media (min-width:900px){
   .bar{display:none}
   .col h2{display:block}
