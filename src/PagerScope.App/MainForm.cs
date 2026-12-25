@@ -1878,7 +1878,7 @@ public sealed partial class MainForm : Form
         {
             Cursor = Cursors.WaitCursor;
             List<FavoritesReport.Item> items = FavoritesReport.Collect(_log.Folder, form.From, form.To, _filters, _settings.UseIgnoreRules, SamePageWindow);
-            string html = FavoritesReport.Html(items, form.RangeName, form.From, form.To, form.Grouped, _theme == Theme.Dark, ReportFreqName);
+            string html = FavoritesReport.Html(items, form.RangeName, form.From, form.To, form.Grouped, dark: true, ReportFreqName);
             string folder = Path.Combine(_log.Folder, "reports");
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, $"favorites-{DateTime.Now:yyyy-MM-dd-HHmmss}.html");
