@@ -103,7 +103,9 @@ public static class FavoritesReport
           .Append($".pg{{background:{card};border:1px solid {line};border-radius:6px;padding:8px 12px;margin:6px 0}}")
           .Append($".meta{{color:{muted};font-size:14px}} .meta b{{color:{fg};font-weight:600}} .x{{color:{accent};font-weight:600}}")
           .Append(".txt{font-size:17px;white-space:pre-wrap;word-break:break-word;margin-top:2px} .dmg{color:#d9822b}")
-          .Append($"a{{color:{accent}}} @media print{{body{{background:#fff;color:#000}} .pg{{background:#fff}}}}")
+          .Append($"a{{color:{accent}}} @media print{{body{{background:#fff;color:#000}} .pg{{background:#fff}} .top{{display:none!important}}}}")
+          // Back-to-top button, bottom right, shown once the page is scrolled (MrBungle, 2026-12-24).
+          .Append($".top{{position:fixed;right:24px;bottom:24px;display:none;align-items:center;gap:6px;padding:10px 16px;border-radius:24px;background:{accent};color:{bg};font-weight:700;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.4)}} .top:hover{{filter:brightness(1.1)}} .top.on{{display:flex}}")
           .Append("</style></head><body>");
         sb.Append("<h1>Favorites report: ").Append(E(rangeName)).Append("</h1><div class=\"sub\">")
           .Append(E(from.ToString("ddd yyyy-MM-dd HH:mm"))).Append(" to ").Append(E(to.AddSeconds(-1).ToString("ddd yyyy-MM-dd HH:mm")))
@@ -142,6 +144,8 @@ public static class FavoritesReport
                 Page(sb, it, showGroup: true, freqName);
             }
         }
+        sb.Append("<a class=\"top\" href=\"#\" title=\"Back to the top\" onclick=\"window.scrollTo({top:0,behavior:'smooth'});return false\">&#8593; Top</a>")
+          .Append("<script>var t=document.querySelector('.top');function f(){t.classList.toggle('on',window.scrollY>400)}window.addEventListener('scroll',f);f();</script>");
         sb.Append("</body></html>");
         return sb.ToString();
     }
