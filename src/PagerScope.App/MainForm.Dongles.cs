@@ -1019,13 +1019,19 @@ public sealed partial class MainForm
         }
         // A channel within 1 kHz is the same channel: replace it with the exact frequency asked for, so typing
         // 931.2125 over a channel a double-click put at 931.2120 really moves it there.
-        _settings.Channels.RemoveAll(c => Math.Abs(c - old) < 1000 || Math.Abs(c - hz) < 1000);
+        // MrBungle, 2026-12-24: a click on the waterfall (or a scroll on the frequency digits) used to drop the channel
+        // that was shown before, so one stray click swapped 929.9375 for 929.9500. A saved frequency is never dropped
+        // now: only a channel that was just tuned to and never saved gives way.
+        bool oldIsSaved = _settings.SavedFrequencies.Any(f => Math.Abs(f.Hz - old) < 1000);
+        _settings.Channels.RemoveAll(c => (!oldIsSaved && Math.Abs(c - old) < 1000) || Math.Abs(c - hz) < 1000);
         _settings.Channels.Add(hz);
         _settings.Channels.Sort();
         _settings.MonitorHz = hz;
         SyncRadios();
         SetMonitor(hz);
-        _statusText.Text = $"Tuned to {hz / 1e6:0.0000} MHz";
+        _statusText.Text = oldIsSaved && Math.Abs(old - hz) >= 1000
+            ? $"Tuned to {hz / 1e6:0.0000} MHz ({ChannelName(old)} keeps decoding; remove channels in Channels)"
+            : $"Tuned to {hz / 1e6:0.0000} MHz";
     }
 
     // Channels window > right-click > Center the waterfall on this frequency. Unlike Tune, this never drops
