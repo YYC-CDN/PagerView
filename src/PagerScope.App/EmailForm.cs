@@ -17,7 +17,7 @@ public sealed class EmailForm : Form
     private readonly TextBox _password = new() { Width = 260, UseSystemPasswordChar = true };
     private readonly TextBox _from = new() { Width = 260 };
     private readonly TextBox _to = new() { Width = 360 };
-    private readonly CheckBox _short = new() { Text = "Short message for text-message addresses (one SMS, 160 characters)", AutoSize = true };
+    private readonly CheckBox _short = new() { Text = "Short message (160 characters) for text-message addresses like @tmomail.net", AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(520, 0) };
     private readonly bool _hadPassword;
 
@@ -114,8 +114,17 @@ public sealed class EmailForm : Form
             try
             {
                 var m = new PagerMessage { Capcode = 1234567, Type = PageType.Alpha, Text = "This is a PagerView test alert." };
-                (string subject, string body) = EmailAlerts.Compose(m, new FilterRule { Label = "Test" }, "", Result.ShortForTexts, Result.TidyText);
-                await EmailAlerts.SendNowAsync(Result, subject, body);
+                (string textTo, string mailTo) = EmailAlerts.SplitRecipients(Result);
+                if (textTo.Length > 0)
+                {
+                    (string ss, string sb) = EmailAlerts.Compose(m, new FilterRule { Label = "Test" }, "", true, Result.TidyText);
+                    await EmailAlerts.SendNowAsync(Result, ss, sb, textTo);
+                }
+                if (mailTo.Length > 0)
+                {
+                    (string subject, string body) = EmailAlerts.Compose(m, new FilterRule { Label = "Test" }, "", false, Result.TidyText);
+                    await EmailAlerts.SendNowAsync(Result, subject, body, mailTo);
+                }
                 _status.Text = "The mail server accepted the test for " + Result.To.Trim() + ". It can take a minute to arrive. " +
                                "If an email-to-text address never shows up, the carrier dropped it: try your own email address too.";
                 EmailAlerts.Log("TEST accepted by server for " + Result.To.Trim());

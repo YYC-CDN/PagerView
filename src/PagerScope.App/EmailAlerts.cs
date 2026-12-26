@@ -71,7 +71,7 @@ public sealed class EmailSettings
 public sealed class EmailAlerts : IDisposable
 {
     private readonly Func<EmailSettings> _settings;
-    private readonly Channel<(string Subject, string Body)> _queue = Channel.CreateBounded<(string, string)>(
+    private readonly Channel<(string Subject, string Body, string To)> _queue = Channel.CreateBounded<(string, string, string)>(
         new BoundedChannelOptions(20) { FullMode = BoundedChannelFullMode.DropOldest });
     private readonly Dictionary<string, DateTime> _lastSent = new();
     private readonly Queue<DateTime> _recentSends = new();
@@ -120,8 +120,42 @@ public sealed class EmailAlerts : IDisposable
                 _lastSent.Remove(old);
             }
         }
-        (string subject, string body) = Compose(m, rule, freqName, s.ShortForTexts, s.TidyText);
-        _queue.Writer.TryWrite((subject, body));
+        // MrBungle, 2026-12-26: the short one-SMS form only goes to carrier text addresses (@tmomail.net etc.);
+        // ordinary email addresses always get the whole page, even with "Short message" ticked.
+        (string textTo, string mailTo) = SplitRecipients(s);
+        if (textTo.Length > 0)
+        {
+            (string ss, string sb) = Compose(m, rule, freqName, true, s.TidyText);
+            _queue.Writer.TryWrite((ss, sb, textTo));
+        }
+        if (mailTo.Length > 0)
+        {
+            (string subject, string body) = Compose(m, rule, freqName, false, s.TidyText);
+            _queue.Writer.TryWrite((subject, body, mailTo));
+        }
+    }
+
+    // Carrier email-to-text gateways: these show subject and body squeezed into one SMS.
+    private static readonly string[] TextGateways =
+    {
+        "tmomail.net", "vtext.com", "vzwpix.com", "txt.att.net", "mms.att.net", "messaging.sprintpcs.com", "pm.sprint.com",
+        "mymetropcs.com", "sms.myboostmobile.com", "myboostmobile.com", "sms.cricketwireless.net", "mms.cricketwireless.net",
+        "email.uscc.net", "msg.fi.google.com", "text.republicwireless.com", "vmobl.com", "mmst5.tracfone.com", "message.ting.com",
+        "txt.bell.ca", "pcs.rogers.com", "msg.telus.com", "txt.freedommobile.ca",
+    };
+
+    public static bool IsTextAddress(string address)
+    {
+        int at = address.LastIndexOf('@');
+        return at >= 0 && TextGateways.Contains(address[(at + 1)..].Trim().ToLowerInvariant());
+    }
+
+    // (text-message addresses that get the short form, everyone else). With "Short message" unticked everyone gets the whole page.
+    public static (string TextTo, string MailTo) SplitRecipients(EmailSettings s)
+    {
+        var all = s.To.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
+        var texts = s.ShortForTexts ? all.Where(IsTextAddress).ToList() : new List<string>();
+        return (string.Join(",", texts), string.Join(",", all.Except(texts)));
     }
 
     // A plain alert that isn't a page, e.g. "nothing decoded for 30 minutes" (0.10.10). Uses the same email settings.
@@ -132,7 +166,15 @@ public sealed class EmailAlerts : IDisposable
         {
             return;
         }
-        _queue.Writer.TryWrite((s.ShortForTexts ? "" : subject, s.ShortForTexts ? (body.Length > 160 ? body.Substring(0, 157) + "..." : body) : body + "\n-- sent by PagerView"));
+        (string textTo, string mailTo) = SplitRecipients(s);
+        if (textTo.Length > 0)
+        {
+            _queue.Writer.TryWrite(("", body.Length > 160 ? body.Substring(0, 157) + "..." : body, textTo));
+        }
+        if (mailTo.Length > 0)
+        {
+            _queue.Writer.TryWrite((subject, body + "\n-- sent by PagerView", mailTo));
+        }
     }
 
     public static (string Subject, string Body) Compose(PagerMessage m, FilterRule? rule, string freqName, bool shortForm, bool tidy = true)
@@ -155,10 +197,10 @@ public sealed class EmailAlerts : IDisposable
     }
 
     // Sends right away (Send test button). Throws with the server's reason on failure.
-    public static async Task SendNowAsync(EmailSettings s, string subject, string body)
+    public static async Task SendNowAsync(EmailSettings s, string subject, string body, string? toOverride = null)
     {
         string from = s.From.Trim().Length > 0 ? s.From.Trim() : s.User.Trim();
-        var to = s.To.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
+        var to = (toOverride ?? s.To).Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
         var transcript = new List<string>();
         try
         {
@@ -211,7 +253,7 @@ public sealed class EmailAlerts : IDisposable
     {
         try
         {
-            await foreach ((string subject, string body) in _queue.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
+            await foreach ((string subject, string body, string toList) in _queue.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
             {
                 EmailSettings s = _settings().Clone();
                 string what = (subject.Length > 0 ? subject : body.Length > 40 ? body.Substring(0, 40) : body).Replace('\n', ' ');
@@ -225,17 +267,17 @@ public sealed class EmailAlerts : IDisposable
                     }
                     try
                     {
-                        await SendNowAsync(s, subject, body).ConfigureAwait(false);
+                        await SendNowAsync(s, subject, body, toList).ConfigureAwait(false);
                         SentCount++;
                         LastStatus = $"Email alert sent {DateTime.Now:HH:mm:ss}";
-                        Log($"SENT to {s.To.Trim()}: {what}" + (attempt > 0 ? $" (try {attempt + 1})" : ""));
+                        Log($"SENT to {toList}: {what}" + (attempt > 0 ? $" (try {attempt + 1})" : ""));
                         break;
                     }
                     catch (Exception ex)
                     {
                         bool last = attempt == waits.Length - 1;
                         LastStatus = "Email alert failed: " + Reason(ex);
-                        Log($"{(last ? "FAILED" : "retrying")} to {s.To.Trim()}: {what} -- {Reason(ex)}");
+                        Log($"{(last ? "FAILED" : "retrying")} to {toList}: {what} -- {Reason(ex)}");
                     }
                 }
             }
