@@ -24,7 +24,7 @@ public sealed class EmailSettings
     public string From { get; set; } = "";
     public string To { get; set; } = "";
 
-    // Text-message addresses show the subject and body squeezed into one SMS: keep it short.
+    // No longer used (2026-12-26, MrBungle: phones join long texts). Kept so old settings files still load.
     public bool ShortForTexts { get; set; }
     // 0.10.8: strip <https://...> links and the Google Voice footer from email pages before sending (MrBungle 2026-12-15).
     public bool TidyText { get; set; } = true;
@@ -120,8 +120,8 @@ public sealed class EmailAlerts : IDisposable
                 _lastSent.Remove(old);
             }
         }
-        // MrBungle, 2026-12-26: the short one-SMS form only goes to carrier text addresses (@tmomail.net etc.);
-        // ordinary email addresses always get the whole page, even with "Short message" ticked.
+        // MrBungle, 2026-12-26: carrier text addresses (@tmomail.net etc.) get the page without a subject line;
+        // ordinary email addresses get subject, page and details. Nobody's page is cut short.
         (string textTo, string mailTo) = SplitRecipients(s);
         if (textTo.Length > 0)
         {
@@ -150,11 +150,11 @@ public sealed class EmailAlerts : IDisposable
         return at >= 0 && TextGateways.Contains(address[(at + 1)..].Trim().ToLowerInvariant());
     }
 
-    // (text-message addresses that get the short form, everyone else). With "Short message" unticked everyone gets the whole page.
+    // (text-message addresses, everyone else).
     public static (string TextTo, string MailTo) SplitRecipients(EmailSettings s)
     {
         var all = s.To.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
-        var texts = s.ShortForTexts ? all.Where(IsTextAddress).ToList() : new List<string>();
+        var texts = all.Where(IsTextAddress).ToList();
         return (string.Join(",", texts), string.Join(",", all.Except(texts)));
     }
 
@@ -169,7 +169,7 @@ public sealed class EmailAlerts : IDisposable
         (string textTo, string mailTo) = SplitRecipients(s);
         if (textTo.Length > 0)
         {
-            _queue.Writer.TryWrite(("", body.Length > 160 ? body.Substring(0, 157) + "..." : body, textTo));
+            _queue.Writer.TryWrite(("", body, textTo));
         }
         if (mailTo.Length > 0)
         {
@@ -183,9 +183,9 @@ public sealed class EmailAlerts : IDisposable
         string label = rule?.Label.Trim() ?? "";
         if (shortForm)
         {
-            // One SMS: no subject, "label capcode: text", cut to 160 characters.
+            // Text-message address: no subject (gateways squeeze it into the text), "label capcode: text", the whole page.
             string sms = $"{(label.Length > 0 ? label + " " : "")}{m.CapcodeText}: {text.Replace('\n', ' ')}";
-            return ("", sms.Length > 160 ? sms.Substring(0, 157) + "..." : sms);
+            return ("", sms);
         }
         string subject = $"PagerView: {(label.Length > 0 ? label : m.CapcodeText)}";
         string body = text + "\n\n" +

@@ -17,7 +17,6 @@ public sealed class EmailForm : Form
     private readonly TextBox _password = new() { Width = 260, UseSystemPasswordChar = true };
     private readonly TextBox _from = new() { Width = 260 };
     private readonly TextBox _to = new() { Width = 360 };
-    private readonly CheckBox _short = new() { Text = "Short message (160 characters) for text-message addresses like @tmomail.net", AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(520, 0) };
     private readonly bool _hadPassword;
 
@@ -44,7 +43,6 @@ public sealed class EmailForm : Form
         _password.PlaceholderText = _hadPassword ? "(saved - type to change)" : "";
         _from.Text = current.From;
         _to.Text = current.To;
-        _short.Checked = current.ShortForTexts;
 
         var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
         int row = 0;
@@ -85,7 +83,6 @@ public sealed class EmailForm : Form
         Add("From address:", _from);
         Add("Send to:", _to);
         Wide(new Label { Text = "Several addresses: separate them with commas. From can stay empty (the user name is used).", AutoSize = true, MaximumSize = new Size(520, 0), Margin = new Padding(3, 0, 3, 6) });
-        Wide(_short);
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
         var save = new Button { Text = "Save", AutoSize = true, MinimumSize = new Size(90, 0), DialogResult = DialogResult.OK };
@@ -154,6 +151,5 @@ public sealed class EmailForm : Form
         }
         Result.From = _from.Text.Trim();
         Result.To = _to.Text.Trim();
-        Result.ShortForTexts = _short.Checked;
     }
 }
