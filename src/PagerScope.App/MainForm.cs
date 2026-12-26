@@ -2106,7 +2106,9 @@ public sealed partial class MainForm : Form
             {
                 _log.Write(m, result.Label);
             }
-            if (hidden == null && result.FavoriteRule is FilterRule notifyRule && notifyRule.Notify)
+            // Only email what the Favorites window would show: a damaged page that "Hide damaged pages" keeps off the
+            // screen isn't emailed either (MrBungle, 2026-12-26: garbled Google Voice pages were arriving by email).
+            if (hidden == null && result.FavoriteRule is FilterRule notifyRule && notifyRule.Notify && Passes(entry))
             {
                 if (_alerts == null)
                 {
