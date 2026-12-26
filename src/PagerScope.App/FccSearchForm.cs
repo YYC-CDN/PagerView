@@ -29,6 +29,7 @@ public sealed class FccSearchForm : Form
         MultiSelect = false,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
     };
+    private readonly InstantTips _statusTip = Tips.Fast();
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 24, Padding = new Padding(8, 4, 8, 0), UseMnemonic = false };
     private readonly Button _download = new() { AutoSize = true };
     private readonly Button _locate = new() { Text = "Find me", AutoSize = true };
@@ -530,7 +531,24 @@ public sealed class FccSearchForm : Form
         _status.Text = $"{_shown.Count:N0} result{(_shown.Count == 1 ? "" : "s")} for \"{q}\" ({filters}){more}"
                        + (haveHome ? ", nearest first." : ".")
                        + (haveHome || _home.Text.Trim().Length == 0 ? "" : "  My location isn't readable: type it like 41.2345, -112.0123");
+        // MrBungle, 2026-12-26: Spok's 929.6125/929.6625 showed only cancelled licenses yet were busy. Many 929/931 MHz
+        // paging channels are nationwide licenses whose towers aren't listed with the FCC, so say so when a paging
+        // frequency has no live license with a tower on it.
+        bool pagingFreq = double.TryParse(q, NumberStyles.Float, CultureInfo.InvariantCulture, out double qMhz) && qMhz >= 929 && qMhz < 932;
+        string nationwide = pagingFreq && !FccData.Records.Any(r => match(r) && r.Status == 'A' && !double.IsNaN(r.Lat))
+            ? "No live license with a tower is listed here, but many 929 and 931 MHz paging channels are nationwide licenses whose towers aren't listed with the FCC, so the channel can still be busy (Spok and American Messaging run this way)."
+            : "";
+        if (nationwide.Length > 0)
+        {
+            _status.Text += "  Nationwide channel? Towers often aren't listed.";
+            _statusTip.SetToolTip(_status, nationwide);
+        }
+        else
+        {
+            _statusTip.SetToolTip(_status, "");
+        }
         ShowEmpty(_shown.Count > 0 ? null
+            : nationwide.Length > 0 ? $"No active license with a tower for \"{q}\".\n\n{nationwide}"
             : activeOnly ? $"Nothing found for \"{q}\".\n\nTry fewer digits, another state, or untick Active licenses only."
             : $"Nothing found for \"{q}\".\n\nTry fewer digits or another state.");
     }
