@@ -16,6 +16,11 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
+**New in 0.10.12:**
+- **Strong signals handled for you.** When a dongle overloads, PagerView turns its gain down until it's out of the red.
+- **Whole pages by email.** No more 160-character cut. Text addresses get the page alone, and email gets the full details.
+- **FCC Search from Statistics.** Right-click any frequency to look it up.
+
 **New in 0.10.11:**
 - **Phone and tablet view.** Watch live pages on an iPhone, iPad or Android over your home Wi-Fi. Scan a QR code and you're in, with nothing to install.
 - **Better FLEX decoding.** PagerView now uses FLEX's own hidden checksums to repair damaged text pages, and to stop trusting guesses that don't add up.
