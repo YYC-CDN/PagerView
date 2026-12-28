@@ -6,7 +6,7 @@ using PagerScope.Core;
 
 namespace PagerScope.App;
 
-// Edits the favorite / ignore rules. Changes apply when Save is pressed.
+// Edits the favorite / ignore rules. Save applies the changes and leaves the window open; Close closes it.
 public sealed class FilterEditorForm : Form
 {
     private const string Favorite = "Favorite";
@@ -26,6 +26,10 @@ public sealed class FilterEditorForm : Form
     private readonly TextBox _find = new() { Width = 220, Margin = new Padding(3, 4, 3, 3) };
     private readonly Label _findCount = new() { AutoSize = true, Margin = new Padding(8, 7, 3, 3) };
     private readonly List<Button> _orderButtons = new();
+
+    // Raised after Save has applied the grid to the rule set. MainForm writes it to disk and keeps
+    // the window open so more changes can be made without reopening it (MrBungle, 2026-12-27).
+    public event Action? Saved;
 
     private readonly FilterSet _set;
     private readonly DataGridView _grid = new();
@@ -50,7 +54,8 @@ public sealed class FilterEditorForm : Form
                    "start with ^ for 'page starts with'; tick Exact for 'whole page is exactly this'. A capcode rule with text needs both.\n" +
                    "Works like PDW: the FIRST rule from the top that matches decides (use Move up / Move down). Ignore drops the page, " +
                    "Favorite puts it in the lower pane, Monitor only keeps it in the upper list with its label. New rules go to the top. " +
-                   "Click a column title to sort the list (again to reverse, a third time for rule order); select rows with Shift or Ctrl and press Delete to clean out."
+                   "Click a column title to sort the list (again to reverse, a third time for rule order); select rows with Shift or Ctrl and press Delete to clean out.\n" +
+                   "Save applies your changes and leaves this window open. Close closes it; edits made since the last Save are dropped."
         };
 
         _grid.Dock = DockStyle.Fill;
@@ -134,8 +139,8 @@ public sealed class FilterEditorForm : Form
         }
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6) };
-        var save = new Button { Text = "Save", Width = 90, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", Width = 90, DialogResult = DialogResult.Cancel };
+        var save = new Button { Text = "Save", Width = 90 };
+        var close = new Button { Text = "Close", Width = 90, DialogResult = DialogResult.Cancel };
         var delete = new Button { Text = "Delete selected", AutoSize = true };
         var dedupe = new Button { Text = "Remove duplicates", AutoSize = true };
         dedupe.Click += (_, _) => RemoveDuplicates();
@@ -160,7 +165,7 @@ public sealed class FilterEditorForm : Form
         var down = new Button { Text = "Move down", AutoSize = true };
         up.Click += (_, _) => MoveSelected(-1);
         down.Click += (_, _) => MoveSelected(+1);
-        buttons.Controls.Add(cancel);
+        buttons.Controls.Add(close);
         buttons.Controls.Add(save);
         buttons.Controls.Add(delete);
         buttons.Controls.Add(dedupe);
@@ -181,13 +186,27 @@ public sealed class FilterEditorForm : Form
                 }
             }
         };
-        save.Click += (_, _) => Apply();
+        var savedTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+        savedTimer.Tick += (_, _) =>
+        {
+            savedTimer.Stop();
+            save.Text = "Save";
+        };
+        FormClosed += (_, _) => savedTimer.Dispose();
+        save.Click += (_, _) =>
+        {
+            Apply();
+            Saved?.Invoke();
+            save.Text = "Saved";
+            savedTimer.Stop();
+            savedTimer.Start();
+        };
         Shown += (_, _) => MarkDuplicates();
         // Every column can be resized (MrBungle 2026-12-15: a Fill Label column squeezed Hits / Last hit / Colour and
         // made them impossible to drag wider). Fit the small columns to their contents once, give Label the rest.
         Shown += (_, _) => FitColumns();
         AcceptButton = save;
-        CancelButton = cancel;
+        CancelButton = close;
 
         Controls.Add(_grid);
         Controls.Add(buttons);
@@ -550,6 +569,8 @@ public sealed class FilterEditorForm : Form
                 continue;
             }
             FilterRule r = row.Tag as FilterRule ?? new FilterRule();
+            bool isNew = row.Tag == null;
+            row.Tag = r;
             r.Reject = (row.Cells[0].Value as string) == Ignore;
             r.MonitorOnly = (row.Cells[0].Value as string) == MonitorOnly;
             r.Kind = (row.Cells[1].Value as string) == ByText ? FilterKind.Text : FilterKind.Capcode;
@@ -569,7 +590,7 @@ public sealed class FilterEditorForm : Form
                 text = text.Length == 0 ? capcode : text;
                 capcode = "";
             }
-            if (r.Reject && row.Tag == null)
+            if (r.Reject && isNew)
             {
                 AddedIgnoreRule = true;
             }

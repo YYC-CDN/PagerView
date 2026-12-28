@@ -1091,7 +1091,7 @@ public sealed partial class MainForm : Form
     {
         using var editor = new FilterEditorForm(_filters, newRule, showRule);
         _theme.Apply(editor);
-        if (editor.ShowDialog(this) == DialogResult.OK)
+        editor.Saved += () =>
         {
             SaveFilters();
             // Adding an ignore rule while the rules are switched off would look like it does nothing.
@@ -1100,14 +1100,15 @@ public sealed partial class MainForm : Form
                 _settings.UseIgnoreRules = true;
                 _statusText.Text = "Ignore rules switched back on (Favorites > Use ignore rules).";
             }
-        }
-        else
-        {
-            LoadFiltersQuietly();
-        }
+        };
+        editor.ShowDialog(this);
+        // Save wrote the rules immediately. Reload the saved file when the window closes so edits made
+        // after the last Save are dropped and _filters matches what is on disk.
+        LoadFiltersQuietly();
     }
 
-    // Cancel in the editor may have changed rule objects in place; reload the saved file to undo that.
+    // Closing the editor may have left unsaved edits in its grid (or changed rule objects in place);
+    // reload the saved file so only what was Saved is kept.
     private void LoadFiltersQuietly()
     {
         try
