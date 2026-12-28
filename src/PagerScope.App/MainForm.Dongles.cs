@@ -977,7 +977,10 @@ public sealed partial class MainForm
             {
                 _tip.SetToolTip(_dongleView, "Which dongle the waterfall, gain slider and meters show.\nShowing: " + _viewRadio.Label);
             }
-            _dongleView.Visible = _radios.Count > 1;
+            // Always show which dongle the waterfall, gain slider and meters belong to. A single-item
+            // list is still useful (MrBungle, 2026-12-27: with the 4 channels on one dongle the selector
+            // disappeared). The waterfall labels the single dongle itself too.
+            _dongleView.Visible = _radios.Count > 0;
             if (_viewRadio != null)
             {
                 _dongleView.SelectedIndex = _radios.IndexOf(_viewRadio);
@@ -1220,7 +1223,7 @@ public sealed partial class MainForm
                 sections.Add(new WaterfallControl.Section(low, high, DongleName(r)));
             }
         }
-        else if (_viewRadio != null && _radios.Count > 1)
+        else if (_viewRadio != null)
         {
             Radio r = _viewRadio;
             sections.Add(new WaterfallControl.Section(r.CenterHz - r.Engine.SampleRate / 2, r.CenterHz + r.Engine.SampleRate / 2, DongleName(r)));
