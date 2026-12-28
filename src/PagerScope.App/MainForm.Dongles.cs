@@ -627,7 +627,12 @@ public sealed partial class MainForm
             {
                 _recoveryCount++;
                 _sdrStartedUtc = DateTime.UtcNow;
-                _statusText.Text = $"Recovered at {DateTime.Now:HH:mm:ss} ({why}). " + _statusText.Text;
+                // StartSdr has just put the live "Listening on ..." line in place. Don't repeat the retry
+                // reason here: a retry succeeds while the reason is "waiting for the dongle to come back",
+                // which made the bar claim it was still waiting after it had already reconnected
+                // (MrBungle, 2026-12-27). The reason stays in dongle-log.txt.
+                string back = _radios.Count == 1 ? "Dongle" : "Dongles";
+                _statusText.Text = $"{back} back at {DateTime.Now:HH:mm:ss}. " + _statusText.Text;
                 _recoveryFailures = 0;
             }
             else
