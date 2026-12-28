@@ -1244,7 +1244,7 @@ public sealed partial class MainForm
         }
         double tuned = _settings.Channels.Any(c => Math.Abs(c - _settings.MonitorHz) < 1000) ? _settings.MonitorHz : double.NaN;
         var markers = _settings.Channels
-            .Select(c => new WaterfallControl.Marker(c, synced.Contains(c), Math.Abs(c - _settings.MonitorHz) < 1000))
+            .Select(c => new WaterfallControl.Marker(c, synced.Contains(c), Math.Abs(c - _settings.MonitorHz) < 1000, ChannelName(c)))
             .ToList();
         foreach (WaterfallControl v in Views)
         {

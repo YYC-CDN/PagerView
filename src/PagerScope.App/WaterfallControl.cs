@@ -11,7 +11,7 @@ namespace PagerScope.App;
 // elsewhere pans, the mouse wheel zooms around the pointer, right-click adds or removes extra channels.
 public sealed class WaterfallControl : Control
 {
-    public sealed record Marker(double FrequencyHz, bool Synced, bool Monitored);
+    public sealed record Marker(double FrequencyHz, bool Synced, bool Monitored, string Name = "");
 
     // One control can draw the spectrum, the waterfall, or both; two linked instances with a splitter
     // between them give the SDR#-style layout with a draggable divider.
@@ -56,6 +56,10 @@ public sealed class WaterfallControl : Control
     private bool _moved;
     private float[]? _last;
     private Theme _theme = Theme.Dark;
+    private readonly ToolTip _markerTip = new() { InitialDelay = 150, ReshowDelay = 100, AutoPopDelay = 8000, ShowAlways = true };
+    private string _markerTipText = "";
+    private double _markerTipHz = double.NaN;
+    private bool _markerTipShown;
 
     public WaterfallControl()
     {
@@ -575,9 +579,16 @@ public sealed class WaterfallControl : Control
         Focus();
     }
 
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        HideMarkerTip();
+    }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        HideMarkerTip();
         if (e.Button == MouseButtons.Left)
         {
             _dragStart = e.Location;
@@ -600,6 +611,7 @@ public sealed class WaterfallControl : Control
         base.OnMouseMove(e);
         bool nearLine = !double.IsNaN(TunedHz) && Math.Abs(e.X - XOf(TunedHz)) <= 6;
         Cursor = _draggingLine || nearLine ? Cursors.SizeWE : Cursors.Default;
+        UpdateMarkerTip(e.Location);
         if (_draggingLine && Math.Abs(e.X - _dragStart.X) > 1)
         {
             _moved = true;
@@ -646,6 +658,62 @@ public sealed class WaterfallControl : Control
         }
         _dragging = false;
         _draggingLine = false;
+    }
+
+    // Hovering a channel marker shows its saved name and frequency. The tuned channel is a marker too,
+    // so this works for it as well.
+    private void UpdateMarkerTip(Point at)
+    {
+        if (_dragging || _draggingLine)
+        {
+            HideMarkerTip();
+            return;
+        }
+        Marker? near = null;
+        double best = 7;
+        foreach (Marker m in Markers)
+        {
+            float x = XOf(m.FrequencyHz);
+            if (x < -10 || x > Width + 10)
+            {
+                continue;
+            }
+            double d = Math.Abs(at.X - x);
+            if (d <= best)
+            {
+                best = d;
+                near = m;
+            }
+        }
+        if (near == null)
+        {
+            HideMarkerTip();
+            return;
+        }
+        string mhz = (near.FrequencyHz / 1e6).ToString("0.0000") + " MHz";
+        string name = near.Name.Trim();
+        string text = name.Length == 0 || string.Equals(name, mhz, StringComparison.OrdinalIgnoreCase)
+            ? mhz
+            : name + "\n" + mhz;
+        if (_markerTipShown && _markerTipHz == near.FrequencyHz && _markerTipText == text)
+        {
+            return;
+        }
+        _markerTipHz = near.FrequencyHz;
+        _markerTipText = text;
+        _markerTip.Show(text, this, at.X + 12, at.Y + 16, 8000);
+        _markerTipShown = true;
+    }
+
+    private void HideMarkerTip()
+    {
+        if (_markerTipShown)
+        {
+            _markerTip.Hide(this);
+            _markerTipShown = false;
+        }
+        _markerTipHz = double.NaN;
+        _markerTipText = "";
     }
 
     // Shift held: tune freely in 100 Hz steps, for stations that are not on the 12.5 kHz grid (MrBungle, 2026-12-11).
@@ -775,6 +843,7 @@ public sealed class WaterfallControl : Control
         {
             _fall?.Dispose();
             _fall = null;
+            _markerTip.Dispose();
         }
         base.Dispose(disposing);
     }
