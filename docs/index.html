@@ -231,7 +231,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 <script data-goatcounter="https://damageinc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
-<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>FCC <b>license search</b></span><span>Phone &amp; tablet <b>live view</b></span><span>Latest <b>0.10.12</b></span></div></div>
+<div class="strip"><div class="wrap"><span>FLEX <b>1600 / 3200 / 6400</b></span><span>POCSAG <b>512 / 1200 / 2400</b></span><span>RTL-SDR <b>direct</b></span><span>FCC <b>license search</b></span><span>Phone &amp; tablet <b>live view</b></span><span>Latest <b>0.10.13</b></span></div></div>
 <div class="top"><div class="wrap">
   <img src="img/icon.png" alt=""><span class="name">PagerView</span>
   <nav><a href="#new">New</a><a href="#fcc">FCC Search</a><a href="#phone">Phone view</a><a href="#screens">Screenshots</a><a href="#faq">FAQ</a><a href="#setup">Setup</a><a href="https://github.com/YYC-CDN/PagerView">GitHub</a></nav>
@@ -242,7 +242,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <p class="label">Pager decoder for Windows</p>
   <h1>A pager decoder that runs <em>straight off your RTL-SDR</em></h1>
   <p>FLEX and POCSAG for Windows. No SDR#, no virtual audio cable, no PDW chain. Plug in the dongle, pick your channels, press Start. Then watch the pages on an iPhone, iPad or Android too.</p>
-  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.12</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
+  <div class="cta"><a class="btn go" href="https://github.com/YYC-CDN/PagerView/releases/latest">Download 0.10.13</a><a class="btn" href="https://github.com/YYC-CDN/PagerView">Source on GitHub</a></div>
   <div class="frame"><div class="bar" aria-hidden="true"><img src="img/icon.png" alt=""><span class="t">PagerView - <span id="wfstat">Searching 4 channels</span></span><span class="wb"><span><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="x"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></span></div><div class="menu" aria-hidden="true"><span>File</span><span>View</span><span>Radio</span><span>Favorites</span><span>Settings</span><span>FCC Search</span><span>Phone / Tablet</span><span>Touch mode</span><span>Help</span></div><canvas id="wf" role="img" aria-label="An animated spectrum and waterfall with FLEX pager bursts on four channels, drawn like PagerView"></canvas></div>
   <p class="wfcap">A simulation drawn the way PagerView draws its waterfall (made-up signals). Real screenshots are further down.</p>
 </div></header>
@@ -384,7 +384,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
   <div><p class="label">Setup</p><h2>Five steps, about five minutes</h2><p>No installer and no .NET download. Settings and rules live in your profile, so updates keep them.</p></div>
   <div>
     <ol class="steps">
-      <li><span>Download <b>PagerView-0.10.12-win-x64.zip</b> from the latest release.</span></li>
+      <li><span>Download <b>PagerView-0.10.13-win-x64.zip</b> from the latest release.</span></li>
       <li><span>Right-click the zip and choose <b>Extract All</b>.</span></li>
       <li><span>Plug in the RTL-SDR. First time on this PC? Install the WinUSB driver once with Zadig.</span></li>
       <li><span>Run <b>PagerView.exe</b>.</span></li>
@@ -398,7 +398,7 @@ details p{margin:0 0 14px;color:var(--body2);max-width:46em}
 
 <dialog id="big"><img id="bigimg" alt="PagerView screenshot"><p id="bigcap"></p></dialog>
 <script>
-const NOTES = "## What's new in 0.10.12\n\n### Strong signals are handled for you\n- **Automatic gain backoff:** when a dongle's ADC sits in the red for 3 seconds, PagerView turns its gain down one step (Auto drops to 29.7 dB) and keeps stepping until it's clear. Each step is noted in dongle-log.txt. Turn it off under Settings > Radio.\n\n### Email alerts send the whole page\n- No more 160-character cut. Phones join long texts, so the whole page goes out.\n- Text-message addresses (like @tmomail.net) get the page with no subject. Ordinary email gets the full page plus its details. This is decided per address, so the old \"Short message\" option is gone.\n- Only pages the Favorites window shows are emailed. A damaged page that **Hide damaged pages** keeps off the screen isn't sent either.\n\n### FCC Search\n- In Statistics, right-click a frequency > **Look it up in FCC Search**.\n- For a 929-932 MHz frequency with no tower on file, FCC Search explains that nationwide paging channels often list no towers.\n\n### Recording\n- **Record** asks which channel to record, centres on it, and puts the MHz in the file name.\n\n### Favorites report\n- Always opens in a dark theme.\n- A **↑ Top** button takes you back to the top of a long report.\n\n### Phone and tablet view\n- Fix: on iPhone Safari, empty space no longer sits at the bottom. On phones the whole page scrolls and the header stays at the top.\n\n### Fixes\n- Clicking the waterfall or scrolling the frequency digits no longer removes a saved channel from the decode list. That's how 929.9375 could vanish and a neighbouring frequency show up in its place.\n\nDownload **PagerView-0.10.12-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
+const NOTES = "## What's new in 0.10.13\n\n### Long messages stay together, even when the end arrives late\n\nLong FLEX pager messages are sent in pieces. PagerView used to wait about a minute for the next piece. If that piece arrived later, you could end up with two parts: the first half showing `[...]`, and the rest as a separate page. If your favorite rule matched a word in the first half, the second half might not be a favorite at all, because that word was not in it.\n\nNow PagerView holds on to an unfinished message for up to 2 hours. When the missing piece arrives, it is added to the same message in your list. The message does not jump to a new time or appear twice, and the favorite rules are checked again on the complete text. So a word in the first piece still keeps the whole message in Favorites, even if the last piece never repeats it.\n\n- **History is tidied too.** Search history and the Favorites report now put already-split pieces back together into one message. The recent pages restored at start-up do the same. Your log files are not rewritten; the joining happens when they are read.\n- **It does not guess.** In old history, pieces up to 90 seconds apart are always joined. Pieces further apart (up to 2 hours) are only joined when the message matches a rule. If there are two unfinished messages from the same capcode, PagerView leaves them alone rather than risk mixing them up.\n- **What is not fixed by this:** if the last piece was never received, the message stays marked `[...]`. And if \"Hide damaged pages\" is on, a joined message that was damaged will still be hidden from the list, just as before.\n\nNew log entries now remember which pieces belong to the same message, so an unfinished preview and its later complete version are read as one page.\n\nDownload **PagerView-0.10.13-win-x64.zip**, unzip it and run PagerView.exe. Or use Help > Check for updates.";
 {
   const shots = [['messages-only','Waterfall off: just the messages'],['theme-dark','Dark, with the combined waterfall'],['theme-windows95','Windows 95'],['theme-vista','Vista'],['page-window','Page window: email pages tidied up'],['page-window-rule','Page window: which favorite matched'],['touch-waterfall','Touch mode'],['touch-hidden','Touch mode: Hidden tab'],['settings','Settings']];
   const t = document.getElementById('thumbs'), d = document.getElementById('big');
@@ -413,7 +413,7 @@ const NOTES = "## What's new in 0.10.12\n\n### Strong signals are handled for yo
   d.addEventListener('click', () => d.close());
 
   // ---- What's new: read the latest GitHub release, fall back to the notes baked in here ----
-  const fallback = { tag: 'Version0.10.12', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
+  const fallback = { tag: 'Version0.10.13', url: 'https://github.com/YYC-CDN/PagerView/releases/latest', body: NOTES };
   const esc = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
   const render = r => {

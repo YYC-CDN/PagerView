@@ -16,6 +16,11 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
+**New in 0.10.13:**
+- **Whole messages, even when the last piece is late.** PagerView keeps an unfinished message for up to two hours and fills in the same row when the missing piece arrives.
+- **Text favorites stay matched.** Rules check the whole joined message, so a word in the first piece still counts when the later piece doesn't repeat it.
+- **Older split messages are repaired in History.** Search history and the Favorites report show them as one message.
+
 **New in 0.10.12:**
 - **Strong signals handled for you.** When a dongle overloads, PagerView turns its gain down until it's out of the red.
 - **Whole pages by email.** No more 160-character cut. Text addresses get the page alone, and email gets the full details.
