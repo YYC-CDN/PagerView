@@ -24,7 +24,7 @@ public sealed partial class MainForm : Form
     private FilterSet _filters = new();
     private int _ignoredCount;
     private bool _filtersDirty;
-    private readonly List<(long Capcode, string Text, DateTime Time)> _recent = new();
+    private readonly List<PagerMessage> _recent = new();
     private TimeSpan SamePageWindow => TimeSpan.FromMinutes(Math.Clamp(_settings.SamePageMinutes, 1, 60));
     private readonly object _hubLock = new();
     private DecoderHub? _hub;
@@ -2047,7 +2047,23 @@ public sealed partial class MainForm : Form
             {
                 result = FilterResult.None;
             }
-            if (_dropDuplicates.Checked && IsRepeat(m))
+            bool repeat = false;
+            if (_dropDuplicates.Checked)
+            {
+                repeat = IsRepeat(m, out PagerMessage? recentCopy, out int recentIndex);
+                if (repeat && recentCopy != null && m.PageId > 0 && !m.IsPreview && IsCleaner(m, recentCopy))
+                {
+                    if (TryReplaceRepeat(m, recentCopy, recentIndex))
+                    {
+                        continue;
+                    }
+                    // The earlier copy was hidden, so there is no row to replace: let the cleaner copy
+                    // go through the normal filters as a new page.
+                    _recent[recentIndex] = m;
+                    repeat = false;
+                }
+            }
+            if (repeat)
             {
                 _duplicateCount++;
                 hidden = "repeat";
@@ -2157,6 +2173,7 @@ public sealed partial class MainForm : Form
 
         DecoderHub? hub = _hub;
         RadioTick();
+        LogFrameDiagnostics();
         if (_running && _engine != null)
         {
             UpdateSyncLabel();
@@ -2281,29 +2298,32 @@ public sealed partial class MainForm : Form
         }
     }
 
-    // The same page to the same pager again within the window (paging systems resend), even with a few garbled characters.
-    private bool IsRepeat(PagerMessage m)
+    // The same page to the same pager again within the window (paging systems resend), even with a few
+    // garbled characters. When it matches, previous/previousIndex identify the copy that was kept.
+    private bool IsRepeat(PagerMessage m, out PagerMessage? previous, out int previousIndex)
     {
         TimeSpan window = SamePageWindow;
         _recent.RemoveAll(r => m.Time - r.Time > window);
-        bool repeat = false;
+        previous = null;
+        previousIndex = -1;
         for (int i = _recent.Count - 1; i >= 0; i--)
         {
             if (_recent[i].Capcode == m.Capcode && PageTidy.SamePage(_recent[i].Text, m.Text))
             {
-                repeat = true;
-                break;
+                previous = _recent[i];
+                previousIndex = i;
+                return true;
             }
         }
-        if (!repeat && m.Text.Trim().Length > 0)
+        if (m.Text.Trim().Length > 0)
         {
-            _recent.Add((m.Capcode, m.Text, m.Time));
+            _recent.Add(m);
         }
         if (_recent.Count > 3000)
         {
             _recent.RemoveRange(0, _recent.Count - 3000);
         }
-        return repeat;
+        return false;
     }
 
     private bool Passes(Entry e)

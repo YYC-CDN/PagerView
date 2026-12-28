@@ -50,6 +50,8 @@ public sealed class DecoderHub
     private readonly (HighPassCompensator Compensator, FlexDecoder Decoder)[] _chains;
     private readonly Dictionary<(int, int), Pending> _pending = new();
     private long _samples;
+    private int _diagFrames, _diagMessages, _diagDamagedMessages, _diagDamagedFrames;
+    private long _diagValidWords;
 
     private sealed class Pending
     {
@@ -197,12 +199,43 @@ public sealed class DecoderHub
             Pending p = _pending[key];
             _pending.Remove(key);
             FramesDecoded++;
+            CountDiagnostics(p.Best);
             LastCorrectionHz = Chains[p.Chain].CornerHz;
             FrameInfo?.Invoke($"FLEX {p.Best.Mode} {p.Best.Cycle:D2}.{p.Best.Frame:D3}: {p.Best.ValidWords} valid words, correction {Chains[p.Chain].CornerHz} Hz{(Chains[p.Chain].Feedback ? " + feedback" : "")}");
             foreach (PagerMessage m in p.Best.Messages)
             {
                 _joiner.Add(m, _samples / SampleRate);
             }
+        }
+    }
+
+    // Returns the frame/page counters gathered since the previous call (used by frame-log.txt).
+    public void TakeDiagnostics(out int frames, out long validWords, out int messages, out int damagedMessages, out int damagedFrames)
+    {
+        frames = Interlocked.Exchange(ref _diagFrames, 0);
+        validWords = Interlocked.Exchange(ref _diagValidWords, 0);
+        messages = Interlocked.Exchange(ref _diagMessages, 0);
+        damagedMessages = Interlocked.Exchange(ref _diagDamagedMessages, 0);
+        damagedFrames = Interlocked.Exchange(ref _diagDamagedFrames, 0);
+    }
+
+    private void CountDiagnostics(FlexFrame frame)
+    {
+        Interlocked.Increment(ref _diagFrames);
+        Interlocked.Add(ref _diagValidWords, frame.ValidWords);
+        bool bad = false;
+        foreach (PagerMessage m in frame.Messages)
+        {
+            Interlocked.Increment(ref _diagMessages);
+            if (m.HasErrors)
+            {
+                Interlocked.Increment(ref _diagDamagedMessages);
+                bad = true;
+            }
+        }
+        if (bad)
+        {
+            Interlocked.Increment(ref _diagDamagedFrames);
         }
     }
 }

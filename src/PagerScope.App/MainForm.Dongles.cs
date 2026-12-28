@@ -29,6 +29,7 @@ public sealed partial class MainForm
         public int PeggedRows;
         public int Rows0;
         public bool PeggedRestartTried;
+        public int LoggedDrops;
     }
 
     private readonly List<Radio> _radios = new();
@@ -1457,6 +1458,7 @@ public sealed partial class MainForm
             _level.Caption = "no channel";
         }
         UpdateLoadText();
+        LogNewDrops();
         int dropped = _radios.Sum(r => r.Engine.Dropped);
         if (dropped > 0)
         {

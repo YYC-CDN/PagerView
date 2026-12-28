@@ -47,6 +47,8 @@ public sealed class RadioEngine : IDisposable
     }
 
     private readonly BlockingCollection<(byte[] Data, int Count)> _queue = new(boundedCapacity: 64);
+    private int _dropped;
+    private long _lastDropUtcTicks;
     private readonly Thread _thread;
     private readonly Spectrum _spectrum;
     private volatile Channel[] _channels = Array.Empty<Channel>();
@@ -305,8 +307,18 @@ public sealed class RadioEngine : IDisposable
     private long _adcClip;
     private long _adcCount;
 
-    // Blocks dropped because processing fell behind.
-    public int Dropped { get; private set; }
+    // Blocks dropped because processing fell behind. The counter is cumulative; LastDropUtc is the
+    // time of the newest drop so the app can put a timestamp on each logged batch (MrBungle, 2026-12-27).
+    public int Dropped => Volatile.Read(ref _dropped);
+
+    public DateTime LastDropUtc
+    {
+        get
+        {
+            long ticks = Interlocked.Read(ref _lastDropUtcTicks);
+            return ticks == 0 ? DateTime.MinValue : new DateTime(ticks, DateTimeKind.Utc);
+        }
+    }
 
     public event Action<PagerMessage>? MessageDecoded;
 
@@ -348,7 +360,8 @@ public sealed class RadioEngine : IDisposable
     {
         if (!_queue.TryAdd((data, count)))
         {
-            Dropped++;
+            Interlocked.Increment(ref _dropped);
+            Interlocked.Exchange(ref _lastDropUtcTicks, DateTime.UtcNow.Ticks);
         }
     }
 
