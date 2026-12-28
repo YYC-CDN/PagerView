@@ -28,7 +28,14 @@ public static class FavoritesReport
     public static List<Item> Collect(string folder, DateTime from, DateTime to, FilterSet rules, bool useIgnoreRules, TimeSpan samePage)
     {
         var items = new List<Item>();
-        foreach (PagerMessage m in MessageLog.Read(folder, from, to))
+        // A split page whose parts are minutes apart is put back together only when a rule cares about
+        // it. Evaluating the candidate tells PageStitcher whether the long gap is worth bridging.
+        bool Important(PagerMessage page)
+        {
+            FilterResult r = rules.Evaluate(page, useIgnoreRules, countHit: false);
+            return r.FavoriteRule != null || r.RejectRule != null;
+        }
+        foreach (PagerMessage m in MessageLog.Read(folder, from, to, Important))
         {
             if (ToItem(m, rules, useIgnoreRules) is Item item)
             {

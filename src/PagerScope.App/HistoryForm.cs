@@ -42,14 +42,24 @@ public sealed class HistoryForm : Form
     };
     private List<Hit> _hits = new();
     private CancellationTokenSource? _cts;
+    private readonly Func<PagerMessage, bool>? _important;
 
     private sealed record Hit(PagerMessage Page, string Label);
 
-    public HistoryForm(string logFolder, Theme theme, IEnumerable<SavedFrequency> saved, Func<double, string> nameOf)
+    public HistoryForm(string logFolder, Theme theme, IEnumerable<SavedFrequency> saved, Func<double, string> nameOf,
+        FilterSet? rules = null, bool useIgnoreRules = true)
     {
         _folder = logFolder;
         _theme = theme;
         _nameOf = nameOf;
+        if (rules != null)
+        {
+            _important = m =>
+            {
+                FilterResult r = rules.Evaluate(m, useIgnoreRules, countHit: false);
+                return r.FavoriteRule != null || r.RejectRule != null;
+            };
+        }
         Text = "Search history";
         Icon = Branding.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
@@ -232,57 +242,44 @@ public sealed class HistoryForm : Form
             hits = await Task.Run(() =>
             {
                 var found = new List<Hit>();
-                for (DateTime day = to; day >= from; day = day.AddDays(-1))
+                for (DateTime day = from; day <= to; day = day.AddDays(1))
+                {
+                    string path = Path.Combine(_folder, "pages-" + day.ToString("yyyy-MM-dd") + ".txt");
+                    if (File.Exists(path))
+                    {
+                        days++;
+                    }
+                }
+                // The logs are read once across the whole range, with the older split pages put back
+                // together (and new preview/update pairs reduced to their newest row) before searching.
+                foreach (LoggedPage row in MessageLog.ReadRecords(_folder, from, to.AddDays(1), _important))
                 {
                     cts.Token.ThrowIfCancellationRequested();
-                    string path = Path.Combine(_folder, "pages-" + day.ToString("yyyy-MM-dd") + ".txt");
-                    if (!File.Exists(path))
+                    PagerMessage m = row.Message;
+                    if (!damaged && m.HasErrors)
                     {
                         continue;
                     }
-                    days++;
-                    var dayHits = new List<Hit>();
-                    try
+                    if (freq > 0 && Math.Abs(m.FrequencyHz - freq) >= 1000)
                     {
-                        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        using var sr = new StreamReader(fs, Encoding.UTF8);
-                        string? line;
-                        while ((line = sr.ReadLine()) != null)
-                        {
-                            if (MessageLog.ParseLine(line) is not PagerMessage m)
-                            {
-                                continue;
-                            }
-                            if (!damaged && m.HasErrors)
-                            {
-                                continue;
-                            }
-                            if (freq > 0 && Math.Abs(m.FrequencyHz - freq) >= 1000)
-                            {
-                                continue;
-                            }
-                            if (caps.Length > 0 && !caps.Any(c => m.CapcodeText.TrimStart('0').Contains(c, StringComparison.Ordinal)))
-                            {
-                                continue;
-                            }
-                            string label = line.Split('\t') is { Length: > 6 } f ? f[6] : "";
-                            if (want.Any(w => !m.Text.Contains(w, StringComparison.OrdinalIgnoreCase) && !label.Contains(w, StringComparison.OrdinalIgnoreCase)))
-                            {
-                                continue;
-                            }
-                            if (skip.Any(w => m.Text.Contains(w, StringComparison.OrdinalIgnoreCase)))
-                            {
-                                continue;
-                            }
-                            dayHits.Add(new Hit(m, label));
-                        }
+                        continue;
                     }
-                    catch (IOException)
+                    if (caps.Length > 0 && !caps.Any(c => m.CapcodeText.TrimStart('0').Contains(c, StringComparison.Ordinal)))
                     {
+                        continue;
                     }
-                    dayHits.Reverse(); // newest first
-                    found.AddRange(dayHits);
+                    string label = row.Label;
+                    if (want.Any(w => !m.Text.Contains(w, StringComparison.OrdinalIgnoreCase) && !label.Contains(w, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+                    if (skip.Any(w => m.Text.Contains(w, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+                    found.Add(new Hit(m, label));
                 }
+                found.Reverse(); // newest first
                 return found;
             }, cts.Token);
         }

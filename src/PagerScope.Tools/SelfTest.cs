@@ -70,6 +70,8 @@ public static class SelfTest
         failures += MeterChecks();
         failures += SoftChecks();
         failures += PocsagChecks();
+        failures += FragmentChecks();
+        failures += StitchChecks();
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         return failures == 0 ? 0 : 1;
     }
@@ -384,6 +386,186 @@ public static class SelfTest
             foreach (var g in got.Where(g => !PocsagPages.Any(p => g.Capcode == p.Capcode && g.Text == p.Text))) Console.WriteLine($"     got {g.Protocol} {g.Capcode} {g.Type} '{g.Text}'{(g.HasErrors ? " ERR" : "")}");
         }
         return fails;
+    }
+
+    private static PagerMessage Fragment(long capcode, int fragment, bool more, string text, DateTime time)
+    {
+        return new PagerMessage
+        {
+            Time = time,
+            Protocol = "FLEX 1600/4",
+            Capcode = capcode,
+            Type = PageType.Alpha,
+            Text = text,
+            Detail = more ? "frag F" : fragment == 3 ? "frag K" : "frag C",
+            Fragment = fragment,
+            MoreFollows = more,
+        };
+    }
+
+    private static PagerMessage Logged(string text, DateTime time, string detail, long capcode = 4444444, bool errors = false)
+    {
+        return new PagerMessage
+        {
+            Time = time,
+            Protocol = "FLEX 1600/4",
+            Capcode = capcode,
+            Type = PageType.Alpha,
+            Text = text,
+            Detail = detail,
+            HasErrors = errors,
+            FrequencyHz = 929937500,
+        };
+    }
+
+    // Late fragments and keyword rules (MrBungle, 2026-12-27).
+    public static int FragmentChecks()
+    {
+        int failures = 0;
+        var t0 = new DateTime(2026, 12, 27, 16, 27, 18);
+        void Check(string name, bool ok)
+        {
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} join: {name}");
+            if (!ok)
+            {
+                failures++;
+            }
+        }
+
+        {
+            var j = new FragmentJoiner();
+            var got = new List<PagerMessage>();
+            j.MessageReady += got.Add;
+            j.Add(Fragment(1111111, 3, true, "Hello wor", t0), 0);
+            j.Add(Fragment(1111111, 0, false, "ld!", t0.AddSeconds(10)), 10);
+            Check("two parts join inside 75 s", got.Count == 1 && got[0].Text == "Hello world!" && !got[0].IsPreview && !got[0].IsUpdate && got[0].PageId > 0);
+        }
+
+        {
+            var j = new FragmentJoiner();
+            var got = new List<PagerMessage>();
+            j.MessageReady += got.Add;
+            j.Add(Fragment(2222222, 3, true, "Needle first", t0), 0);
+            j.Poll(76);
+            bool preview = got.Count == 1 && got[0].IsPreview && !got[0].IsUpdate && got[0].Text == "Needle first [...]";
+            j.Add(Fragment(2222222, 3, false, "other page", t0.AddSeconds(100)), 100);
+            j.Add(Fragment(2222222, 0, false, " tail", t0.AddSeconds(1900)), 1900);
+            PagerMessage last = got[^1];
+            Check("late tail replaces the preview (31m40s, other page in between)",
+                preview && got.Count == 3 && last.PageId == got[0].PageId && last.Text == "Needle first tail" && last.IsUpdate && !last.IsPreview && last.Time == t0);
+            var set = new FilterSet();
+            set.Rules.Add(new FilterRule { Kind = FilterKind.Text, Text = "Needle" });
+            Check("keyword from the head still favorites the joined page", set.Evaluate(last).Favorite);
+        }
+
+        {
+            var j = new FragmentJoiner { LateSeconds = 100 };
+            var got = new List<PagerMessage>();
+            j.MessageReady += got.Add;
+            j.Add(Fragment(3333333, 3, true, "Old", t0), 0);
+            j.Poll(76);
+            j.Add(Fragment(3333333, 0, false, " tail", t0.AddSeconds(300)), 300);
+            Check("a tail past LateSeconds is not guessed onto the old page",
+                got.Count == 2 && got[0].IsPreview && got[1].PageId != got[0].PageId && got[1].Text.StartsWith("[...]", StringComparison.Ordinal) && !got[1].IsUpdate);
+        }
+
+        {
+            var j = new FragmentJoiner();
+            var got = new List<PagerMessage>();
+            j.MessageReady += got.Add;
+            j.Add(Fragment(5555555, 3, true, "aaa", t0), 0);
+            j.Add(Fragment(5555555, 0, true, "bbb", t0.AddSeconds(10)), 10);
+            j.Add(Fragment(5555555, 1, false, "ccc", t0.AddSeconds(20)), 20);
+            Check("three parts assemble in fragment-number order",
+                got.Count == 1 && got[0].Text == "aaabbbccc" && got[0].Detail.Contains("(3 parts)", StringComparison.Ordinal) && !got[0].IsPreview);
+        }
+
+        {
+            var j = new FragmentJoiner();
+            var got = new List<PagerMessage>();
+            j.MessageReady += got.Add;
+            j.Add(Fragment(6666666, 3, true, "Old", t0), 0);
+            j.Add(Fragment(6666666, 3, false, "New page", t0.AddSeconds(100)), 100);
+            j.Add(Fragment(6666666, 0, false, " tail", t0.AddSeconds(200)), 200);
+            Check("a new first fragment does not throw away the old page for good",
+                got.Count == 3 && got[0].IsPreview && got[0].PageId != got[1].PageId && got[2].PageId == got[0].PageId && got[2].IsUpdate && got[2].Text == "Old tail");
+        }
+
+        {
+            var j = new FragmentJoiner();
+            var got = new List<PagerMessage>();
+            j.MessageReady += got.Add;
+            j.Add(Fragment(7777777, 0, true, "mid", t0), 0);
+            j.Add(Fragment(7777777, 1, false, "end", t0.AddSeconds(10)), 10);
+            Check("a chain whose head was missed keeps the [...] marker",
+                got.Count == 1 && got[0].Text == "[...] midend" && !got[0].IsUpdate && !got[0].IsPreview);
+        }
+
+        return failures;
+    }
+
+    // Existing split rows in the daily logs (MrBungle, 2026-12-27).
+    public static int StitchChecks()
+    {
+        int failures = 0;
+        var t0 = new DateTime(2026, 12, 27, 16, 27, 18);
+        void Check(string name, bool ok)
+        {
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} stitch: {name}");
+            if (!ok)
+            {
+                failures++;
+            }
+        }
+
+        {
+            var head = new LoggedPage { Message = Logged("Hello wor [...]", t0, "frag F incomplete"), Label = "Fav" };
+            var tail = new LoggedPage { Message = Logged("[...] ld!", t0.AddSeconds(65), "frag C", errors: true) };
+            List<LoggedPage> got = PageStitcher.Stitch(new[] { head, tail });
+            Check("a short-gap split row is rejoined",
+                got.Count == 1 && got[0].Message.Text == "Hello world!" && got[0].Label == "Fav" && got[0].Message.HasErrors && got[0].Message.Time == t0);
+        }
+
+        {
+            var head = new LoggedPage { Message = Logged("Needle first [...]", t0, "frag F incomplete"), Label = "Fav" };
+            var tail = new LoggedPage { Message = Logged("[...]  tail", t0.AddSeconds(1900), "frag C") };
+            List<LoggedPage> cold = PageStitcher.Stitch(new[] { head, tail });
+            List<LoggedPage> warm = PageStitcher.Stitch(new[] { head, tail }, important: m => m.Text.Contains("Needle", StringComparison.OrdinalIgnoreCase));
+            Check("a long gap is left alone unless a rule cares",
+                cold.Count == 2 && warm.Count == 1 && warm[0].Message.Text == "Needle first tail" && warm[0].Message.Time == t0);
+        }
+
+        {
+            var preview = new LoggedPage
+            {
+                Message = new PagerMessage
+                {
+                    Time = t0, Protocol = "FLEX 1600/4", Capcode = 8888888, Type = PageType.Alpha,
+                    Text = "Half [...]", Detail = "frag F incomplete", Fragment = 3, PageId = 0x1234, IsPreview = true,
+                },
+            };
+            var final = new LoggedPage
+            {
+                Message = new PagerMessage
+                {
+                    Time = t0, Protocol = "FLEX 1600/4", Capcode = 8888888, Type = PageType.Alpha,
+                    Text = "Half complete", Detail = "frag F (2 parts)", Fragment = 3, PageId = 0x1234, IsUpdate = true,
+                },
+            };
+            List<LoggedPage> got = PageStitcher.Stitch(new[] { preview, final });
+            Check("new-format preview/update rows collapse to the newest",
+                got.Count == 1 && got[0].Message.Text == "Half complete" && got[0].Message.IsUpdate && got[0].Message.PageId == 0x1234);
+        }
+
+        {
+            var one = new LoggedPage { Message = Logged("[...] one [...]", t0, "frag F incomplete", 9999999) };
+            var two = new LoggedPage { Message = Logged("[...] two", t0.AddSeconds(30), "frag C", 9999999) };
+            List<LoggedPage> got = PageStitcher.Stitch(new[] { one, two });
+            Check("a missed head still gets its available parts joined",
+                got.Count == 1 && got[0].Message.Text == "[...] onetwo");
+        }
+
+        return failures;
     }
 
     private static int ReleaseChecks()

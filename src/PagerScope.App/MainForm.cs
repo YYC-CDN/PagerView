@@ -2031,6 +2031,13 @@ public sealed partial class MainForm : Form
         {
             QuietPageArrived();
             CarrierPageArrived(m.FrequencyHz);
+            // A late continuation of a page that was already shown incomplete: replace that row and judge
+            // the rules again on the whole text instead of adding a separate "[...]" page (MrBungle, 2026-12-27).
+            if (m.PageId > 0 && m.IsUpdate && ApplyFragmentUpdate(m))
+            {
+                added = true;
+                continue;
+            }
             // Seen before repeat-dropping, so a page on a steady timer is recognised even when its copies are dropped.
             bool housekeeping = _housekeeping.IsTimedRepeat(m) || Housekeeping.LooksLikeTest(m.Text);
             string? hidden = null;
@@ -2604,10 +2611,15 @@ public sealed partial class MainForm : Form
             FilterSet rules = _filters;
             DateTime? favCleared = _settings.FavoritesClearedAt, msgCleared = _settings.MessagesClearedAt;
             var deleted = _settings.DeletedPages.ToHashSet();
+            bool Important(PagerMessage page)
+            {
+                FilterResult r = rules.Evaluate(page, useIgnore, countHit: false);
+                return r.FavoriteRule != null || r.RejectRule != null;
+            }
             // Reading and rule-matching a day of pages can take a moment: do it off the UI thread.
             List<Entry> found = await Task.Run(() =>
             {
-                List<PagerMessage> pages = MessageLog.Read(folder, now.AddHours(-12), now);
+                List<PagerMessage> pages = MessageLog.Read(folder, now.AddHours(-12), now, Important);
                 if (pages.Count > MaxRows)
                 {
                     pages = pages.GetRange(pages.Count - MaxRows, MaxRows);
@@ -2877,7 +2889,8 @@ public sealed partial class MainForm : Form
             return;
         }
         _historyForm = new HistoryForm(_log.Folder, _theme, _settings.SavedFrequencies,
-            hz => _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name))?.Name ?? "");
+            hz => _settings.SavedFrequencies.FirstOrDefault(f => Math.Abs(f.Hz - hz) < 1000 && !string.IsNullOrWhiteSpace(f.Name))?.Name ?? "",
+            _filters, _settings.UseIgnoreRules);
         _historyForm.Show(this);
     }
 

@@ -1,6 +1,7 @@
 // Produced by MrBungle
 // 2026-12-10
 
+using System.Globalization;
 using System.Text;
 using PagerScope.Core;
 
@@ -29,7 +30,12 @@ public sealed class MessageLog
                 label.Replace('\t', ' '),
                 m.Text.Replace('\t', ' '),
                 // Added in 0.9.3, after the text so older readers still see the same first 8 columns.
-                m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture) : "");
+                m.FrequencyHz > 0 ? (m.FrequencyHz / 1e6).ToString("0.0000", CultureInfo.InvariantCulture) : "",
+                // Added in 0.10.13: an incomplete preview and the later complete update of the same page
+                // share an id, and the last row with that id wins when the log is read. Older readers ignore
+                // the two extra columns. "I" means the page was still incomplete; "C" means it was not.
+                m.PageId > 0 ? m.PageId.ToString("X16", CultureInfo.InvariantCulture) : "",
+                m.PageId > 0 ? (m.IsPreview ? "I" : "C") : "");
             File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
             LastError = null;
         }
@@ -40,20 +46,30 @@ public sealed class MessageLog
     }
 
     // Reads one line written by Write back into a page (null if the line is not a page line).
-    public static PagerMessage? ParseLine(string line)
+    public static PagerMessage? ParseLine(string line) => ParseLine(line, out _);
+
+    public static PagerMessage? ParseLine(string line, out string label)
     {
+        label = "";
         string[] f = line.TrimEnd('\r').Split('\t');
-        if (f.Length < 8 || !DateTime.TryParseExact(f[0], "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out DateTime time))
+        if (f.Length < 8 || !DateTime.TryParseExact(f[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out DateTime time))
         {
             return null;
         }
-        if (!long.TryParse(f[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long capcode))
+        if (!long.TryParse(f[2], NumberStyles.None, CultureInfo.InvariantCulture, out long capcode))
         {
             return null;
         }
+        label = f[6];
         Enum.TryParse(f[3], out PageType type);
-        double.TryParse(f.Length > 8 ? f[8] : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double mhz);
+        double.TryParse(f.Length > 8 ? f[8] : "", NumberStyles.Float, CultureInfo.InvariantCulture, out double mhz);
+        long pageId = 0;
+        if (f.Length > 9)
+        {
+            long.TryParse(f[9], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out pageId);
+        }
+        bool preview = pageId > 0 && f.Length > 10 && f[10] == "I";
         return new PagerMessage
         {
             Time = time,
@@ -65,14 +81,26 @@ public sealed class MessageLog
             HasErrors = f[5] == "ERR",
             Text = f[7],
             FrequencyHz = mhz * 1e6,
+            PageId = pageId,
+            IsPreview = preview,
         };
     }
 
-    // Every logged page from 'from' up to (not including) 'to', oldest first. The log may be open for writing.
-    public static List<PagerMessage> Read(string folder, DateTime from, DateTime to)
+    // Every logged page from 'from' up to (not including) 'to', oldest first, with the rule label that was
+    // written beside it. Split pages already in the logs are put back together by PageStitcher. Enough of
+    // the older logs are read to find the head of a tail whose head is just before 'from'.
+    public static List<LoggedPage> ReadRecords(string folder, DateTime from, DateTime to, Func<PagerMessage, bool>? important = null)
     {
-        var pages = new List<PagerMessage>();
-        for (DateTime day = from.Date; day <= to.Date; day = day.AddDays(1))
+        var result = new List<LoggedPage>();
+        if (to <= from)
+        {
+            return result;
+        }
+        DateTime earliest = from > DateTime.MinValue.AddDays(1)
+            ? from - TimeSpan.FromSeconds(PageStitcher.DefaultLongGapSeconds)
+            : from;
+        var rows = new List<LoggedPage>();
+        for (DateTime day = earliest.Date; day <= to.Date; day = day.AddDays(1))
         {
             string path = Path.Combine(folder, "pages-" + day.ToString("yyyy-MM-dd") + ".txt");
             if (!File.Exists(path))
@@ -86,9 +114,9 @@ public sealed class MessageLog
                 string? line;
                 while ((line = sr.ReadLine()) != null)
                 {
-                    if (ParseLine(line) is PagerMessage m && m.Time >= from && m.Time < to)
+                    if (ParseLine(line, out string label) is PagerMessage m)
                     {
-                        pages.Add(m);
+                        rows.Add(new LoggedPage { Message = m, Label = label });
                     }
                 }
             }
@@ -96,6 +124,20 @@ public sealed class MessageLog
             {
             }
         }
-        return pages;
+        foreach (LoggedPage page in PageStitcher.Stitch(rows, important: important))
+        {
+            if (page.Message.Time >= from && page.Message.Time < to)
+            {
+                result.Add(page);
+            }
+        }
+        return result;
+    }
+
+    // Every logged page in the range, oldest first (the rule-free shortcut used by callers that do not
+    // need the labels or a rule-based long-gap decision).
+    public static List<PagerMessage> Read(string folder, DateTime from, DateTime to, Func<PagerMessage, bool>? important = null)
+    {
+        return ReadRecords(folder, from, to, important).Select(p => p.Message).ToList();
     }
 }

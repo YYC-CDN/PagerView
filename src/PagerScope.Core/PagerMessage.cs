@@ -31,6 +31,14 @@ public sealed class PagerMessage
     public int Fragment { get; init; } = -1;
     public bool MoreFollows { get; init; }
 
+    // Identity of one logical page across an incomplete preview and the later update(s) that replace it.
+    // 0 means not assigned (messages read from older logs, and non-FLEX messages).
+    public long PageId { get; init; }
+    // True when this is an incomplete preview that a later message with the same PageId can replace.
+    public bool IsPreview { get; init; }
+    // True when this message replaces an earlier preview with the same PageId (used by the live list).
+    public bool IsUpdate { get; init; }
+
     // Radio frequency the page was received on, when PagerScope tuned it itself (0 = unknown).
     public double FrequencyHz { get; set; }
 

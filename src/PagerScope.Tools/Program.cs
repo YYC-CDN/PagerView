@@ -12,6 +12,7 @@ if (args.Length == 0)
     Console.WriteLine("pagerscope-cli decode <file.wav>");
     Console.WriteLine("pagerscope-cli gen <flex1600-2|flex1600-4|flex3200-2|flex3200-4> <out.wav> [--rate N] [--noise X] [--invert] [--ppm N]");
     Console.WriteLine("pagerscope-cli selftest");
+    Console.WriteLine("pagerscope-cli joincheck");
     return 1;
 }
 
@@ -246,6 +247,8 @@ switch (args[0])
         return 0;
     case "selftest":
         return SelfTest.Run();
+    case "joincheck":
+        return SelfTest.FragmentChecks() + SelfTest.StitchChecks();
     default:
         Console.Error.WriteLine("unknown command");
         return 1;
