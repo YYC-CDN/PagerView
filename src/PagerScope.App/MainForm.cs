@@ -793,7 +793,7 @@ public sealed partial class MainForm : Form
         filters.DropDownItems.Add("Start a new empty rule list...", null, (_, _) => StartFreshFilters());
 
         var help = new ToolStripMenuItem("&Help");
-        help.DropDownItems.Add("Getting started...", null, (_, _) => MessageBox.Show(this, SetupHelp, "Getting started with PagerView"));
+        help.DropDownItems.Add("Getting started...", null, (_, _) => ShowGettingStarted());
         // MrBungle, 2026-12-23: one click to each folder PagerView keeps files in.
         var folders = new ToolStripMenuItem("PagerView's folders");
         string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PagerView");
@@ -961,17 +961,26 @@ public sealed partial class MainForm : Form
     }
 
     // Rewritten 2026-12-23 for the current window (Channels button, FCC Search, Settings).
+    // 2026-12-28: shown in the themed GettingStartedForm using the app's UI font, and explains the marks
+    // in a page in plain language.
     private const string SetupHelp =
-        "1. Plug in your RTL-SDR dongle. It needs the WinUSB driver (Zadig), the same one SDR# uses. Close SDR# first:\n" +
-        "    only one program can use a dongle at a time.\n\n" +
+        "1. Plug in your RTL-SDR dongle. It needs the WinUSB driver (Zadig), the same one SDR# uses. Close SDR# first: only one program can use a dongle at a time.\n\n" +
         "2. Press Start (F5). The waterfall shows what the dongle hears.\n\n" +
-        "3. Pick what to decode: press Channels (Ctrl+K), add your pager frequencies and tick them. Every ticked\n" +
-        "    channel is decoded at the same time. Don't know your frequencies? FCC Search lists the paging licenses\n" +
-        "    near you, and Radio > Decode everything listens to every channel your dongles cover.\n\n" +
-        "4. Pages appear in the top list. Right-click a page to make a favorite or ignore rule; favorites also show in\n" +
-        "    the lower list. Search history (Ctrl+H) finds older pages.\n\n" +
+        "3. Pick what to decode: press Channels (Ctrl+K), add your pager frequencies and tick them. Every ticked channel is decoded at the same time. Don't know your frequencies? FCC Search lists the paging licenses near you, and Radio > Decode everything listens to every channel your dongles cover.\n\n" +
+        "4. Pages appear in the top list. Right-click a page to make a favorite or ignore rule; favorites also show in the lower list. Search history (Ctrl+H) finds older pages.\n\n" +
         "5. Everything else (gain, Bias-T for an LNA, alerts, themes, backups) is in Settings.\n\n" +
+        "What the marks in a page mean:\n" +
+        "   [...] at the start: the beginning of a multi-part page was missed. PagerView only got the later part.\n" +
+        "   [...] at the end: PagerView was still waiting for the rest, or never got it.\n" +
+        "   ??? inside the text: those characters were received, but they couldn't be corrected. That's different from [...].\n" +
+        "   (weak signal: N word(s) repaired): the page had errors, but PagerView was able to fix them.\n\n" +
         "More help and the FAQ: pagerview.com";
+
+    private void ShowGettingStarted()
+    {
+        using var form = new GettingStartedForm(SetupHelp, _theme, Font);
+        form.ShowDialog(this);
+    }
 
     private void LoadFilters()
     {
