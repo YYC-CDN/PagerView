@@ -65,7 +65,9 @@ public sealed partial class MainForm
             }
             _alerts.Notify(m, notifyRule, m.FrequencyHz > 0 ? ReportFreqName(m.FrequencyHz) : "");
         }
-        if (entry.InFavPane && !old.InFavPane && _settings.BeepOnFavorite)
+        bool wasShownFavorite = old.InFavPane && Passes(old);
+        bool isShownFavorite = entry.InFavPane && Passes(entry);
+        if (isShownFavorite && !wasShownFavorite && _settings.BeepOnFavorite)
         {
             PlayFavoriteSound();
         }

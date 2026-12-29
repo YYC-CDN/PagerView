@@ -2141,15 +2141,14 @@ public sealed partial class MainForm : Form
                 }
                 _alerts.Notify(m, notifyRule, m.FrequencyHz > 0 ? ReportFreqName(m.FrequencyHz) : "");
             }
-            if (entry.InFavPane)
+            if (Passes(entry))
             {
-                if (_settings.BeepOnFavorite)
+                // Only chime when the favorite is actually going to be shown. Display filters such as
+                // "Hide damaged pages" or "Hide tone" can otherwise swallow it after the rule matched.
+                if (entry.InFavPane && _settings.BeepOnFavorite)
                 {
                     PlayFavoriteSound();
                 }
-            }
-            if (Passes(entry))
-            {
                 AddRow(entry);
                 added = true;
             }
