@@ -15,6 +15,7 @@ public sealed class MessageViewForm : Form
     // text as a complete single fragment ("frag K"). Show a gentle hint for long clean single-fragment
     // alpha pages; it is not a reception error.
     private const int PossibleSenderCutLength = 235;
+    private const int PossibleSenderCutVisibleLength = 180;
 
     // touch (0.10.6, MrBungle 2026-12-12): opened from touch mode, so it gets the same dark look, big text and big
     // finger-sized buttons, and the carrier name on top. carrier = the channel's saved name (or MHz).
@@ -224,12 +225,23 @@ public sealed class MessageViewForm : Form
     // Set when "Show this rule..." was pressed: the main window opens the rules editor on that rule.
     public bool ShowMatchedRule { get; private set; }
 
-    private static bool MayBeCutShortBySender(PagerMessage m) =>
-        m.Type == PageType.Alpha
-        && !m.IsPreview
-        && !m.HasErrors
-        && m.Detail.Contains("frag K", StringComparison.Ordinal)
-        && m.Text.Trim().Length >= PossibleSenderCutLength;
+    private static bool MayBeCutShortBySender(PagerMessage m)
+    {
+        if (m.Type != PageType.Alpha
+            || m.IsPreview
+            || m.HasErrors
+            || !m.Detail.Contains("frag K", StringComparison.Ordinal)
+            || m.Text.Trim().Length < PossibleSenderCutLength)
+        {
+            return false;
+        }
+        // A Google Voice footer/link can make a short complete message fill the fragment. Measure the
+        // tidied text (the same clean-up the message window uses) so hidden boilerplate can't trigger
+        // the hint; the real truncated favorite keeps 195 visible characters, the short complete one 37.
+        string visible = PageTidy.Clean(m.Text)
+            .Replace("<CR><LF>", "\n").Replace("<LF>", "\n").Replace("<CR>", "\n").Trim();
+        return visible.Length >= PossibleSenderCutVisibleLength;
+    }
 
     // Right-click menu for the text boxes: Copy (the highlighted part), Copy the whole message, Select all.
     private static ContextMenuStrip CopyMenu(TextBoxBase box, string whole)
