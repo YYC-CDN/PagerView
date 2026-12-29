@@ -59,7 +59,7 @@ public sealed class MessageViewForm : Form
         }
         if (MayBeCutShortBySender(m))
         {
-            header += "\nPossibly cut short by the sender (long single-fragment page).";
+            header += "\nPossibly cut short by the sender — no further parts were sent.";
         }
         // A read-only text box instead of a label, so the capcode (or anything up here) can be selected and copied.
         var top = new TextBox
