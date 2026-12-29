@@ -11,6 +11,10 @@ namespace PagerScope.App;
 public sealed class MessageViewForm : Form
 {
     private static readonly Regex UrlPattern = new(@"(https?://|www\.)[^\s<>""|]+", RegexOptions.IgnoreCase);
+    // Sender-side gateways often stop a long FLEX alpha page at about 240 characters and send the cut
+    // text as a complete single fragment ("frag K"). Show a gentle hint for long clean single-fragment
+    // alpha pages; it is not a reception error.
+    private const int PossibleSenderCutLength = 235;
 
     // touch (0.10.6, MrBungle 2026-12-12): opened from touch mode, so it gets the same dark look, big text and big
     // finger-sized buttons, and the carrier name on top. carrier = the channel's saved name (or MHz).
@@ -52,6 +56,10 @@ public sealed class MessageViewForm : Form
         if (others != null && others.Count > 0)
         {
             header += $"\nAlso sent to {others.Count} more: " + string.Join(", ", others);
+        }
+        if (MayBeCutShortBySender(m))
+        {
+            header += "\nPossibly cut short by the sender (long single-fragment page).";
         }
         // A read-only text box instead of a label, so the capcode (or anything up here) can be selected and copied.
         var top = new TextBox
@@ -215,6 +223,13 @@ public sealed class MessageViewForm : Form
 
     // Set when "Show this rule..." was pressed: the main window opens the rules editor on that rule.
     public bool ShowMatchedRule { get; private set; }
+
+    private static bool MayBeCutShortBySender(PagerMessage m) =>
+        m.Type == PageType.Alpha
+        && !m.IsPreview
+        && !m.HasErrors
+        && m.Detail.Contains("frag K", StringComparison.Ordinal)
+        && m.Text.Trim().Length >= PossibleSenderCutLength;
 
     // Right-click menu for the text boxes: Copy (the highlighted part), Copy the whole message, Select all.
     private static ContextMenuStrip CopyMenu(TextBoxBase box, string whole)
