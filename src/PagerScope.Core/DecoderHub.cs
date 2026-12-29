@@ -14,10 +14,14 @@ public sealed class DecoderHub
     // low-frequency loss the simple correction does not cover (sharper filters).
     private static readonly (double CornerHz, bool Feedback, bool Adaptive, double Baseline)[] AudioChains = BuildChains();
 
-    // Audio demodulated here from IQ has no unknown filtering, only possible slow drift from tuning error.
+    // Audio demodulated here from IQ has no unknown sound-card filtering, but the weak FLEX 3200/4
+    // signals on 929.6125 benefited from a mild high-pass correction (-80 Hz) and stronger baseline
+    // restoration (0.2). This 4-chain set was checked on real recordings (91 min Spok 929.6125 and
+    // 18 min American Messaging 929.9375, 2026-12-28) and passed the synthetic IQ checks at
+    // 30/20/14/10/8 dB and the strong-neighbour cases. Keep it small for CPU.
     private static readonly (double CornerHz, bool Feedback, bool Adaptive, double Baseline)[] IqChains =
     {
-        (0, false, false, 0), (-30, false, false, 0), (0, false, false, 0.1)
+        (0, false, false, 0), (-30, false, false, 0), (-80, false, false, 0), (0, false, false, 0.2)
     };
 
     private readonly (double CornerHz, bool Feedback, bool Adaptive, double Baseline)[] Chains;
