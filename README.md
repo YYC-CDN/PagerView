@@ -16,6 +16,13 @@ PagerView is built around FLEX. I'm a long-time PDW (and WinFlex before that) us
 modern program for watching pager traffic, with the favorites and ignore rules PDW users already know.
 It decodes POCSAG too (512, 1200 and 2400 bit/s).
 
+**New in 0.10.14:**
+- **More clean pages from weak FLEX signals.** An extra weak-signal decoding pass recovers more FLEX text, especially FLEX 3200/4, without changing gain, Bias-T or bandwidth.
+- **Favorites and alerts that behave.** Save keeps the rules editor open, and the favorite chime plays only for a favorite you can actually see.
+- **Clearer messages and help.** Long sender-cut pages get a gentle hint, and Getting Started explains `[...]`, `???` and repaired words in plain English.
+- **Better diagnostics.** Per-minute channel health lines, timestamped skipped-block entries, and a cleaner repeat now replaces a damaged copy.
+- **Small interface fixes.** The dongle selector stays visible, waterfall labels and channel-marker tooltips are clearer, and reconnects show "Dongle back at ...".
+
 **New in 0.10.13:**
 - **Whole messages, even when the last piece is late.** PagerView keeps an unfinished message for up to two hours and fills in the same row when the missing piece arrives.
 - **Text favorites stay matched.** Rules check the whole joined message, so a word in the first piece still counts when the later piece doesn't repeat it.
